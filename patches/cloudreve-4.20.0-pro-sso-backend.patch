@@ -1,0 +1,1843 @@
+diff --git a/inventory/client.go b/inventory/client.go
+index 618549e..047eba6 100644
+--- a/inventory/client.go
++++ b/inventory/client.go
+@@ -57,6 +57,24 @@ func InitializeDBClient(l logging.Logger,
+ 	} else if err != nil {
+ 		return nil, fmt.Errorf("failed to check audit log settings: %w", err)
+ 	}
++	// Add default SSO settings for installations created before SSO support.
++	// SettingClient().Set only updates existing rows, so create any missing key here.
++	for name, value := range map[string]string{
++		"logto_enabled":   "0",
++		"logto_config":    `{"direct_sign_in":true,"display_name":"vas.sso"}`,
++		"oidc_enabled":    "0",
++		"oidc_config":     `{"display_name":"vas.sso"}`,
++		"qq_login":        "0",
++		"qq_login_config": `{"direct_sign_in":false}`,
++	} {
++		if _, err := client.Setting.Query().Where(entsetting.NameEQ(name)).First(ctx); ent.IsNotFound(err) {
++			if _, err := client.Setting.Create().SetName(name).SetValue(value).Save(ctx); err != nil {
++				return nil, fmt.Errorf("failed to create default SSO setting %q: %w", name, err)
++			}
++		} else if err != nil {
++			return nil, fmt.Errorf("failed to check SSO setting %q: %w", name, err)
++		}
++	}
+ 
+ 	//createMockData(client, ctx)
+ 	return client, nil
+diff --git a/inventory/setting.go b/inventory/setting.go
+index b264f98..94d387c 100644
+--- a/inventory/setting.go
++++ b/inventory/setting.go
+@@ -669,6 +669,8 @@ var DefaultSettings = map[string]string{
+ 	"mime_mapping":                               `{".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xltx":"application/vnd.openxmlformats-officedocument.spreadsheetml.template",".potx":"application/vnd.openxmlformats-officedocument.presentationml.template",".ppsx":"application/vnd.openxmlformats-officedocument.presentationml.slideshow",".pptx":"application/vnd.openxmlformats-officedocument.presentationml.presentation",".sldx":"application/vnd.openxmlformats-officedocument.presentationml.slide",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".dotx":"application/vnd.openxmlformats-officedocument.wordprocessingml.template",".xlam":"application/vnd.ms-excel.addin.macroEnabled.12",".xlsb":"application/vnd.ms-excel.sheet.binary.macroEnabled.12",".apk":"application/vnd.android.package-archive",".hqx":"application/mac-binhex40",".cpt":"application/mac-compactpro",".doc":"application/msword",".ogg":"application/ogg",".pdf":"application/pdf",".rtf":"text/rtf",".mif":"application/vnd.mif",".xls":"application/vnd.ms-excel",".ppt":"application/vnd.ms-powerpoint",".odc":"application/vnd.oasis.opendocument.chart",".odb":"application/vnd.oasis.opendocument.database",".odf":"application/vnd.oasis.opendocument.formula",".odg":"application/vnd.oasis.opendocument.graphics",".otg":"application/vnd.oasis.opendocument.graphics-template",".odi":"application/vnd.oasis.opendocument.image",".odp":"application/vnd.oasis.opendocument.presentation",".otp":"application/vnd.oasis.opendocument.presentation-template",".ods":"application/vnd.oasis.opendocument.spreadsheet",".ots":"application/vnd.oasis.opendocument.spreadsheet-template",".odt":"application/vnd.oasis.opendocument.text",".odm":"application/vnd.oasis.opendocument.text-master",".ott":"application/vnd.oasis.opendocument.text-template",".oth":"application/vnd.oasis.opendocument.text-web",".sxw":"application/vnd.sun.xml.writer",".stw":"application/vnd.sun.xml.writer.template",".sxc":"application/vnd.sun.xml.calc",".stc":"application/vnd.sun.xml.calc.template",".sxd":"application/vnd.sun.xml.draw",".std":"application/vnd.sun.xml.draw.template",".sxi":"application/vnd.sun.xml.impress",".sti":"application/vnd.sun.xml.impress.template",".sxg":"application/vnd.sun.xml.writer.global",".sxm":"application/vnd.sun.xml.math",".sis":"application/vnd.symbian.install",".wbxml":"application/vnd.wap.wbxml",".wmlc":"application/vnd.wap.wmlc",".wmlsc":"application/vnd.wap.wmlscriptc",".bcpio":"application/x-bcpio",".torrent":"application/x-bittorrent",".bz2":"application/x-bzip2",".vcd":"application/x-cdlink",".pgn":"application/x-chess-pgn",".cpio":"application/x-cpio",".csh":"application/x-csh",".dvi":"application/x-dvi",".spl":"application/x-futuresplash",".gtar":"application/x-gtar",".hdf":"application/x-hdf",".jar":"application/x-java-archive",".jnlp":"application/x-java-jnlp-file",".js":"application/x-javascript",".ksp":"application/x-kspread",".chrt":"application/x-kchart",".kil":"application/x-killustrator",".latex":"application/x-latex",".rpm":"application/x-rpm",".sh":"application/x-sh",".shar":"application/x-shar",".swf":"application/x-shockwave-flash",".sit":"application/x-stuffit",".sv4cpio":"application/x-sv4cpio",".sv4crc":"application/x-sv4crc",".tar":"application/x-tar",".tcl":"application/x-tcl",".tex":"application/x-tex",".man":"application/x-troff-man",".me":"application/x-troff-me",".ms":"application/x-troff-ms",".ustar":"application/x-ustar",".src":"application/x-wais-source",".zip":"application/zip",".m3u":"audio/x-mpegurl",".ra":"audio/x-pn-realaudio",".wav":"audio/x-wav",".wma":"audio/x-ms-wma",".wax":"audio/x-ms-wax",".pdb":"chemical/x-pdb",".xyz":"chemical/x-xyz",".bmp":"image/bmp",".gif":"image/gif",".ief":"image/ief",".png":"image/png",".wbmp":"image/vnd.wap.wbmp",".ras":"image/x-cmu-raster",".pnm":"image/x-portable-anymap",".pbm":"image/x-portable-bitmap",".pgm":"image/x-portable-graymap",".ppm":"image/x-portable-pixmap",".rgb":"image/x-rgb",".xbm":"image/x-xbitmap",".xpm":"image/x-xpixmap",".xwd":"image/x-xwindowdump",".css":"text/css",".rtx":"text/richtext",".tsv":"text/tab-separated-values",".jad":"text/vnd.sun.j2me.app-descriptor",".wml":"text/vnd.wap.wml",".wmls":"text/vnd.wap.wmlscript",".etx":"text/x-setext",".mxu":"video/vnd.mpegurl",".flv":"video/x-flv",".wm":"video/x-ms-wm",".wmv":"video/x-ms-wmv",".wmx":"video/x-ms-wmx",".wvx":"video/x-ms-wvx",".avi":"video/x-msvideo",".movie":"video/x-sgi-movie",".ice":"x-conference/x-cooltalk",".3gp":"video/3gpp",".ai":"application/postscript",".aif":"audio/x-aiff",".aifc":"audio/x-aiff",".aiff":"audio/x-aiff",".asc":"text/plain",".atom":"application/atom+xml",".au":"audio/basic",".bin":"application/octet-stream",".cdf":"application/x-netcdf",".cgm":"image/cgm",".class":"application/octet-stream",".dcr":"application/x-director",".dif":"video/x-dv",".dir":"application/x-director",".djv":"image/vnd.djvu",".djvu":"image/vnd.djvu",".dll":"application/octet-stream",".dmg":"application/octet-stream",".dms":"application/octet-stream",".dtd":"application/xml-dtd",".dv":"video/x-dv",".dxr":"application/x-director",".eps":"application/postscript",".exe":"application/octet-stream",".ez":"application/andrew-inset",".gram":"application/srgs",".grxml":"application/srgs+xml",".gz":"application/x-gzip",".htm":"text/html",".html":"text/html",".ico":"image/x-icon",".ics":"text/calendar",".ifb":"text/calendar",".iges":"model/iges",".igs":"model/iges",".jp2":"image/jp2",".jpe":"image/jpeg",".jpeg":"image/jpeg",".jpg":"image/jpeg",".kar":"audio/midi",".lha":"application/octet-stream",".lzh":"application/octet-stream",".m4a":"audio/mp4a-latm",".m4p":"audio/mp4a-latm",".m4u":"video/vnd.mpegurl",".m4v":"video/x-m4v",".mac":"image/x-macpaint",".mathml":"application/mathml+xml",".mesh":"model/mesh",".mid":"audio/midi",".midi":"audio/midi",".mov":"video/quicktime",".mp2":"audio/mpeg",".mp3":"audio/mpeg",".mp4":"video/mp4",".mpe":"video/mpeg",".mpeg":"video/mpeg",".mpg":"video/mpeg",".mpga":"audio/mpeg",".msh":"model/mesh",".nc":"application/x-netcdf",".oda":"application/oda",".ogv":"video/ogv",".pct":"image/pict",".pic":"image/pict",".pict":"image/pict",".pnt":"image/x-macpaint",".pntg":"image/x-macpaint",".ps":"application/postscript",".qt":"video/quicktime",".qti":"image/x-quicktime",".qtif":"image/x-quicktime",".ram":"audio/x-pn-realaudio",".rdf":"application/rdf+xml",".rm":"application/vnd.rn-realmedia",".roff":"application/x-troff",".sgm":"text/sgml",".sgml":"text/sgml",".silo":"model/mesh",".skd":"application/x-koan",".skm":"application/x-koan",".skp":"application/x-koan",".skt":"application/x-koan",".smi":"application/smil",".smil":"application/smil",".snd":"audio/basic",".so":"application/octet-stream",".svg":"image/svg+xml",".t":"application/x-troff",".texi":"application/x-texinfo",".texinfo":"application/x-texinfo",".tif":"image/tiff",".tiff":"image/tiff",".tr":"application/x-troff",".txt":"text/plain; charset=utf-8",".vrml":"model/vrml",".vxml":"application/voicexml+xml",".webm":"video/webm",".wrl":"model/vrml",".xht":"application/xhtml+xml",".xhtml":"application/xhtml+xml",".xml":"application/xml",".xsl":"application/xml",".xslt":"application/xslt+xml",".xul":"application/vnd.mozilla.xul+xml",".webp":"image/webp",".323":"text/h323",".aab":"application/x-authoware-bin",".aam":"application/x-authoware-map",".aas":"application/x-authoware-seg",".acx":"application/internet-property-stream",".als":"audio/X-Alpha5",".amc":"application/x-mpeg",".ani":"application/octet-stream",".asd":"application/astound",".asf":"video/x-ms-asf",".asn":"application/astound",".asp":"application/x-asap",".asr":"video/x-ms-asf",".asx":"video/x-ms-asf",".avb":"application/octet-stream",".awb":"audio/amr-wb",".axs":"application/olescript",".bas":"text/plain",".bin ":"application/octet-stream",".bld":"application/bld",".bld2":"application/bld2",".bpk":"application/octet-stream",".c":"text/plain",".cal":"image/x-cals",".cat":"application/vnd.ms-pkiseccat",".ccn":"application/x-cnc",".cco":"application/x-cocoa",".cer":"application/x-x509-ca-cert",".cgi":"magnus-internal/cgi",".chat":"application/x-chat",".clp":"application/x-msclip",".cmx":"image/x-cmx",".co":"application/x-cult3d-object",".cod":"image/cis-cod",".conf":"text/plain",".cpp":"text/plain",".crd":"application/x-mscardfile",".crl":"application/pkix-crl",".crt":"application/x-x509-ca-cert",".csm":"chemical/x-csml",".csml":"chemical/x-csml",".cur":"application/octet-stream",".dcm":"x-lml/x-evm",".dcx":"image/x-dcx",".der":"application/x-x509-ca-cert",".dhtml":"text/html",".dot":"application/msword",".dwf":"drawing/x-dwf",".dwg":"application/x-autocad",".dxf":"application/x-autocad",".ebk":"application/x-expandedbook",".emb":"chemical/x-embl-dl-nucleotide",".embl":"chemical/x-embl-dl-nucleotide",".epub":"application/epub+zip",".eri":"image/x-eri",".es":"audio/echospeech",".esl":"audio/echospeech",".etc":"application/x-earthtime",".evm":"x-lml/x-evm",".evy":"application/envoy",".fh4":"image/x-freehand",".fh5":"image/x-freehand",".fhc":"image/x-freehand",".fif":"application/fractals",".flr":"x-world/x-vrml",".fm":"application/x-maker",".fpx":"image/x-fpx",".fvi":"video/isivideo",".gau":"chemical/x-gaussian-input",".gca":"application/x-gca-compressed",".gdb":"x-lml/x-gdb",".gps":"application/x-gps",".h":"text/plain",".hdm":"text/x-hdml",".hdml":"text/x-hdml",".hlp":"application/winhlp",".hta":"application/hta",".htc":"text/x-component",".hts":"text/html",".htt":"text/webviewhtml",".ifm":"image/gif",".ifs":"image/ifs",".iii":"application/x-iphone",".imy":"audio/melody",".ins":"application/x-internet-signup",".ips":"application/x-ipscript",".ipx":"application/x-ipix",".isp":"application/x-internet-signup",".it":"audio/x-mod",".itz":"audio/x-mod",".ivr":"i-world/i-vrml",".j2k":"image/j2k",".jam":"application/x-jam",".java":"text/plain",".jfif":"image/pipeg",".jpz":"image/jpeg",".jwc":"application/jwc",".kjx":"application/x-kjx",".lak":"x-lml/x-lak",".lcc":"application/fastman",".lcl":"application/x-digitalloca",".lcr":"application/x-digitalloca",".lgh":"application/lgh",".lml":"x-lml/x-lml",".lmlpack":"x-lml/x-lmlpack",".log":"text/plain",".lsf":"video/x-la-asf",".lsx":"video/x-la-asf",".m13":"application/x-msmediaview",".m14":"application/x-msmediaview",".m15":"audio/x-mod",".m3url":"audio/x-mpegurl",".m4b":"audio/mp4a-latm",".ma1":"audio/ma1",".ma2":"audio/ma2",".ma3":"audio/ma3",".ma5":"audio/ma5",".map":"magnus-internal/imagemap",".mbd":"application/mbedlet",".mct":"application/x-mascot",".mdb":"application/x-msaccess",".mdz":"audio/x-mod",".mel":"text/x-vmel",".mht":"message/rfc822",".mhtml":"message/rfc822",".mi":"application/x-mif",".mil":"image/x-cals",".mio":"audio/x-mio",".mmf":"application/x-skt-lbs",".mng":"video/x-mng",".mny":"application/x-msmoney",".moc":"application/x-mocha",".mocha":"application/x-mocha",".mod":"audio/x-mod",".mof":"application/x-yumekara",".mol":"chemical/x-mdl-molfile",".mop":"chemical/x-mopac-input",".mpa":"video/mpeg",".mpc":"application/vnd.mpohun.certificate",".mpg4":"video/mp4",".mpn":"application/vnd.mophun.application",".mpp":"application/vnd.ms-project",".mps":"application/x-mapserver",".mpv2":"video/mpeg",".mrl":"text/x-mrml",".mrm":"application/x-mrm",".msg":"application/vnd.ms-outlook",".mts":"application/metastream",".mtx":"application/metastream",".mtz":"application/metastream",".mvb":"application/x-msmediaview",".mzv":"application/metastream",".nar":"application/zip",".nbmp":"image/nbmp",".ndb":"x-lml/x-ndb",".ndwn":"application/ndwn",".nif":"application/x-nif",".nmz":"application/x-scream",".nokia-op-logo":"image/vnd.nok-oplogo-color",".npx":"application/x-netfpx",".nsnd":"audio/nsnd",".nva":"application/x-neva1",".nws":"message/rfc822",".oom":"application/x-AtlasMate-Plugin",".p10":"application/pkcs10",".p12":"application/x-pkcs12",".p7b":"application/x-pkcs7-certificates",".p7c":"application/x-pkcs7-mime",".p7m":"application/x-pkcs7-mime",".p7r":"application/x-pkcs7-certreqresp",".p7s":"application/x-pkcs7-signature",".pac":"audio/x-pac",".pae":"audio/x-epac",".pan":"application/x-pan",".pcx":"image/x-pcx",".pda":"image/x-pda",".pfr":"application/font-tdpfr",".pfx":"application/x-pkcs12",".pko":"application/ynd.ms-pkipko",".pm":"application/x-perl",".pma":"application/x-perfmon",".pmc":"application/x-perfmon",".pmd":"application/x-pmd",".pml":"application/x-perfmon",".pmr":"application/x-perfmon",".pmw":"application/x-perfmon",".pnz":"image/png",".pot,":"application/vnd.ms-powerpoint",".pps":"application/vnd.ms-powerpoint",".pqf":"application/x-cprplayer",".pqi":"application/cprplayer",".prc":"application/x-prc",".prf":"application/pics-rules",".prop":"text/plain",".proxy":"application/x-ns-proxy-autoconfig",".ptlk":"application/listenup",".pub":"application/x-mspublisher",".pvx":"video/x-pv-pvx",".qcp":"audio/vnd.qcelp",".r3t":"text/vnd.rn-realtext3d",".rar":"application/octet-stream",".rc":"text/plain",".rf":"image/vnd.rn-realflash",".rlf":"application/x-richlink",".rmf":"audio/x-rmf",".rmi":"audio/mid",".rmm":"audio/x-pn-realaudio",".rmvb":"audio/x-pn-realaudio",".rnx":"application/vnd.rn-realplayer",".rp":"image/vnd.rn-realpix",".rt":"text/vnd.rn-realtext",".rte":"x-lml/x-gps",".rtg":"application/metastream",".rv":"video/vnd.rn-realvideo",".rwc":"application/x-rogerwilco",".s3m":"audio/x-mod",".s3z":"audio/x-mod",".sca":"application/x-supercard",".scd":"application/x-msschedule",".sct":"text/scriptlet",".sdf":"application/e-score",".sea":"application/x-stuffit",".setpay":"application/set-payment_old-initiation",".setreg":"application/set-registration-initiation",".shtml":"text/html",".shtm":"text/html",".shw":"application/presentations",".si6":"image/si6",".si7":"image/vnd.stiwap.sis",".si9":"image/vnd.lgtwap.sis",".slc":"application/x-salsa",".smd":"audio/x-smd",".smp":"application/studiom",".smz":"audio/x-smd",".spc":"application/x-pkcs7-certificates",".spr":"application/x-sprite",".sprite":"application/x-sprite",".sdp":"application/sdp",".spt":"application/x-spt",".sst":"application/vnd.ms-pkicertstore",".stk":"application/hyperstudio",".stl":"application/vnd.ms-pkistl",".stm":"text/html",".svf":"image/vnd",".svh":"image/svh",".svr":"x-world/x-svr",".swfl":"application/x-shockwave-flash",".tad":"application/octet-stream",".talk":"text/x-speech",".taz":"application/x-tar",".tbp":"application/x-timbuktu",".tbt":"application/x-timbuktu",".tgz":"application/x-compressed",".thm":"application/vnd.eri.thm",".tki":"application/x-tkined",".tkined":"application/x-tkined",".toc":"application/toc",".toy":"image/toy",".trk":"x-lml/x-gps",".trm":"application/x-msterminal",".tsi":"audio/tsplayer",".tsp":"application/dsptype",".ttf":"application/octet-stream",".ttz":"application/t-time",".uls":"text/iuls",".ult":"audio/x-mod",".uu":"application/x-uuencode",".uue":"application/x-uuencode",".vcf":"text/x-vcard",".vdo":"video/vdo",".vib":"audio/vib",".viv":"video/vivo",".vivo":"video/vivo",".vmd":"application/vocaltec-media-desc",".vmf":"application/vocaltec-media-file",".vmi":"application/x-dreamcast-vms-info",".vms":"application/x-dreamcast-vms",".vox":"audio/voxware",".vqe":"audio/x-twinvq-plugin",".vqf":"audio/x-twinvq",".vql":"audio/x-twinvq",".vre":"x-world/x-vream",".vrt":"x-world/x-vrt",".vrw":"x-world/x-vream",".vts":"workbook/formulaone",".wcm":"application/vnd.ms-works",".wdb":"application/vnd.ms-works",".web":"application/vnd.xara",".wi":"image/wavelet",".wis":"application/x-InstallShield",".wks":"application/vnd.ms-works",".wmd":"application/x-ms-wmd",".wmf":"application/x-msmetafile",".wmlscript":"text/vnd.wap.wmlscript",".wmz":"application/x-ms-wmz",".wpng":"image/x-up-wpng",".wps":"application/vnd.ms-works",".wpt":"x-lml/x-gps",".wri":"application/x-mswrite",".wrz":"x-world/x-vrml",".ws":"text/vnd.wap.wmlscript",".wsc":"application/vnd.wap.wmlscriptc",".wv":"video/wavelet",".wxl":"application/x-wxl",".x-gzip":"application/x-gzip",".xaf":"x-world/x-vrml",".xar":"application/vnd.xara",".xdm":"application/x-xdma",".xdma":"application/x-xdma",".xdw":"application/vnd.fujixerox.docuworks",".xhtm":"application/xhtml+xml",".xla":"application/vnd.ms-excel",".xlc":"application/vnd.ms-excel",".xll":"application/x-excel",".xlm":"application/vnd.ms-excel",".xlt":"application/vnd.ms-excel",".xlw":"application/vnd.ms-excel",".xm":"audio/x-mod",".xmz":"audio/x-mod",".xof":"x-world/x-vrml",".xpi":"application/x-xpinstall",".xsit":"text/xml",".yz1":"application/x-yz1",".z":"application/x-compress",".zac":"application/x-zaurus-zac",".json":"application/json"}`,
+ 	"logto_enabled":                              "0",
+ 	"logto_config":                               `{"direct_sign_in":true,"display_name":"vas.sso"}`,
++	"oidc_enabled":                               "0",
++	"oidc_config":                                `{"display_name":"vas.sso"}`,
+ 	"qq_login":                                   `0`,
+ 	"qq_login_config":                            `{"direct_sign_in":false}`,
+ 	"license":                                    "",
+diff --git a/middleware/auditlog.go b/middleware/auditlog.go
+index 9f85568..b6b9827 100644
+--- a/middleware/auditlog.go
++++ b/middleware/auditlog.go
+@@ -99,13 +99,23 @@ func redactAuditValue(v any) any {
+ 		for i := range value {
+ 			value[i] = redactAuditValue(value[i])
+ 		}
++	case string:
++		trimmed := strings.TrimSpace(value)
++		if len(trimmed) > 1 && (trimmed[0] == '{' || trimmed[0] == '[') {
++			var parsed any
++			if err := json.Unmarshal([]byte(trimmed), &parsed); err == nil {
++				if encoded, err := json.Marshal(redactAuditValue(parsed)); err == nil {
++					return string(encoded)
++				}
++			}
++		}
+ 	}
+ 	return v
+ }
+ 
+ func sensitiveAuditKey(key string) bool {
+ 	key = strings.ToLower(key)
+-	for _, part := range []string{"password", "passwd", "token", "secret", "credential", "authorization", "private_key", "access_key", "api_key", "appkey", "signkey"} {
++	for _, part := range []string{"password", "passwd", "token", "secret", "credential", "authorization", "private_key", "access_key", "api_key", "appkey", "signkey", "sso_code"} {
+ 		if strings.Contains(key, part) {
+ 			return true
+ 		}
+@@ -233,6 +243,8 @@ func classifyAuditEvent(method, fullPath string, payload any) (types.AuditLogEve
+ 		return types.AuditEventUserLogin, true
+ 	case method == http.MethodPost && path == "/session/token/2fa":
+ 		return types.AuditEventUserLogin, true
++	case method == http.MethodPost && path == "/session/sso/exchange":
++		return types.AuditEventUserLogin, true
+ 	case method == http.MethodPost && path == "/session/token/refresh":
+ 		return types.AuditEventUserTokenRefresh, true
+ 	case method == http.MethodPost && path == "/session/oauth/consent":
+diff --git a/pkg/setting/provider.go b/pkg/setting/provider.go
+index 5fb80a5..0e26d5e 100644
+--- a/pkg/setting/provider.go
++++ b/pkg/setting/provider.go
+@@ -239,6 +239,14 @@ type (
+ 		// ExposeUserEmail returns true if user email should be exposed to other
+ 		// signed-in users in redacted responses.
+ 		ExposeUserEmail(ctx context.Context) bool
++		// Logto returns the Logto SSO settings.
++		Logto(ctx context.Context) *LogtoSetting
++		// OIDC returns the generic OpenID Connect SSO settings.
++		OIDC(ctx context.Context) *OIDCSetting
++		// QQConnect returns the QQ Connect SSO settings.
++		QQConnect(ctx context.Context) *QQConnectSetting
++		// SSOProviders returns public descriptors of enabled SSO providers.
++		SSOProviders(ctx context.Context) []SSOProvider
+ 	}
+ 	UseFirstSiteUrlCtxKey = struct{}
+ )
+diff --git a/pkg/setting/sso.go b/pkg/setting/sso.go
+new file mode 100644
+index 0000000..5c5fe9b
+--- /dev/null
++++ b/pkg/setting/sso.go
+@@ -0,0 +1,116 @@
++package setting
++
++import (
++	"context"
++	"encoding/json"
++	"strings"
++)
++
++type (
++	// LogtoSetting holds the Logto SSO configuration.
++	LogtoSetting struct {
++		Enabled      bool   `json:"-"`
++		Endpoint     string `json:"endpoint"`
++		AppID        string `json:"app_id"`
++		AppSecret    string `json:"app_secret"`
++		DirectSignIn bool   `json:"direct_sign_in"`
++		DisplayName  string `json:"display_name"`
++		DirectSSO    string `json:"direct_sso"`
++	}
++
++	// OIDCSetting holds the generic OpenID Connect SSO configuration.
++	OIDCSetting struct {
++		Enabled      bool   `json:"-"`
++		WellKnownURL string `json:"well_known_url"`
++		ClientID     string `json:"client_id"`
++		ClientSecret string `json:"client_secret"`
++		Scope        string `json:"scope"`
++		DisplayName  string `json:"display_name"`
++	}
++
++	// QQConnectSetting holds the QQ Connect OAuth configuration.
++	QQConnectSetting struct {
++		Enabled      bool   `json:"-"`
++		AppID        string `json:"app_id"`
++		AppSecret    string `json:"app_secret"`
++		DirectSignIn bool   `json:"direct_sign_in"`
++	}
++
++	// SSOProvider is a public descriptor of an enabled SSO provider.
++	SSOProvider struct {
++		Type string `json:"type"`
++		Name string `json:"name"`
++	}
++)
++
++func (s *settingProvider) Logto(ctx context.Context) *LogtoSetting {
++	res := &LogtoSetting{
++		DirectSignIn: true,
++		DisplayName:  "vas.sso",
++	}
++	res.Enabled = s.getBoolean(ctx, "logto_enabled", false)
++	raw := s.getString(ctx, "logto_config", `{"direct_sign_in":true,"display_name":"vas.sso"}`)
++	if err := json.Unmarshal([]byte(raw), res); err != nil {
++		res.Endpoint = ""
++		res.AppID = ""
++		res.AppSecret = ""
++		res.DirectSSO = ""
++		res.DisplayName = "vas.sso"
++		res.DirectSignIn = true
++	}
++	res.Endpoint = strings.TrimRight(strings.TrimSpace(res.Endpoint), "/")
++	res.AppID = strings.TrimSpace(res.AppID)
++	if strings.TrimSpace(res.DisplayName) == "" {
++		res.DisplayName = "vas.sso"
++	}
++	return res
++}
++
++func (s *settingProvider) OIDC(ctx context.Context) *OIDCSetting {
++	res := &OIDCSetting{
++		DisplayName: "vas.sso",
++	}
++	res.Enabled = s.getBoolean(ctx, "oidc_enabled", false)
++	raw := s.getString(ctx, "oidc_config", `{"display_name":"vas.sso"}`)
++	if err := json.Unmarshal([]byte(raw), res); err != nil {
++		res.WellKnownURL = ""
++		res.ClientID = ""
++		res.ClientSecret = ""
++		res.Scope = ""
++		res.DisplayName = "vas.sso"
++	}
++	res.WellKnownURL = strings.TrimSpace(res.WellKnownURL)
++	res.ClientID = strings.TrimSpace(res.ClientID)
++	if strings.TrimSpace(res.DisplayName) == "" {
++		res.DisplayName = "vas.sso"
++	}
++	return res
++}
++
++func (s *settingProvider) SSOProviders(ctx context.Context) []SSOProvider {
++	res := make([]SSOProvider, 0, 3)
++	if c := s.Logto(ctx); c.Enabled && c.Endpoint != "" && c.AppID != "" && c.AppSecret != "" {
++		res = append(res, SSOProvider{Type: "logto", Name: c.DisplayName})
++	}
++	if c := s.OIDC(ctx); c.Enabled && c.WellKnownURL != "" && c.ClientID != "" {
++		res = append(res, SSOProvider{Type: "oidc", Name: c.DisplayName})
++	}
++	if c := s.QQConnect(ctx); c.Enabled && c.AppID != "" && c.AppSecret != "" {
++		res = append(res, SSOProvider{Type: "qq", Name: "vas.qqConnect"})
++	}
++	return res
++}
++
++func (s *settingProvider) QQConnect(ctx context.Context) *QQConnectSetting {
++	res := &QQConnectSetting{}
++	res.Enabled = s.getBoolean(ctx, "qq_login", false)
++	raw := s.getString(ctx, "qq_login_config", `{"direct_sign_in":false}`)
++	if err := json.Unmarshal([]byte(raw), res); err != nil {
++		res.AppID = ""
++		res.AppSecret = ""
++		res.DirectSignIn = false
++	}
++	res.AppID = strings.TrimSpace(res.AppID)
++	res.AppSecret = strings.TrimSpace(res.AppSecret)
++	return res
++}
+diff --git a/routers/controllers/user.go b/routers/controllers/user.go
+index 65e08ed..73db25d 100644
+--- a/routers/controllers/user.go
++++ b/routers/controllers/user.go
+@@ -121,6 +121,37 @@ func UserIssueToken(c *gin.Context) {
+ 	})
+ }
+ 
++// UserSSOAuthorize starts an SSO authorization flow and redirects to the provider.
++func UserSSOAuthorize(c *gin.Context) {
++	user.SSOAuthorize(c)
++}
++
++// UserSSOCallback handles the provider redirect and issues a one-time SSO ticket.
++func UserSSOCallback(c *gin.Context) {
++	user.SSOCallback(c)
++}
++
++// UserSSOExchange consumes the one-time ticket and issues a login token pair.
++func UserSSOExchange(c *gin.Context) {
++	service := &user.SSOExchangeService{}
++	if err := c.ShouldBindJSON(service); err != nil {
++		c.JSON(200, serializer.Err(c, serializer.NewError(serializer.CodeParamErr, "Invalid SSO exchange request", err)))
++		c.Abort()
++		return
++	}
++
++	resp, err := service.Exchange(c)
++	if err != nil {
++		c.JSON(200, serializer.Err(c, err))
++		c.Abort()
++		return
++	}
++
++	c.JSON(200, serializer.Response{
++		Data: resp,
++	})
++}
++
+ // UserRefreshToken refreshes token pair for user
+ func UserRefreshToken(c *gin.Context) {
+ 	service := ParametersFromContext[*user.RefreshTokenService](c, user.RefreshTokenParameterCtx{})
+diff --git a/routers/router.go b/routers/router.go
+index 3c48173..407a96a 100644
+--- a/routers/router.go
++++ b/routers/router.go
+@@ -320,6 +320,9 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
+ 				controllers.FromQuery[usersvc.PrepareLoginService](usersvc.PrepareLoginParameterCtx{}),
+ 				controllers.UserPrepareLogin,
+ 			)
++			session.GET("sso/:provider/authorize", controllers.UserSSOAuthorize)
++			session.GET("sso/:provider/callback", controllers.UserSSOCallback)
++			session.POST("sso/exchange", controllers.UserSSOExchange)
+ 
+ 			oauthRouter := session.Group("oauth")
+ 			{
+diff --git a/service/admin/site.go b/service/admin/site.go
+index 20498fa..7cce5a5 100644
+--- a/service/admin/site.go
++++ b/service/admin/site.go
+@@ -7,6 +7,7 @@ import (
+ 	"fmt"
+ 	"net/url"
+ 	"reflect"
++	"strconv"
+ 	"strings"
+ 	"time"
+ 
+@@ -200,6 +201,7 @@ func (s *GetSettingService) GetSetting(c *gin.Context) (map[string]string, error
+ 		return nil, serializer.NewError(serializer.CodeDBError, "Failed to get settings", err)
+ 	}
+ 
++	sanitizeSSOSettings(res)
+ 	return res, nil
+ }
+ 
+@@ -214,9 +216,15 @@ type (
+ 
+ var (
+ 	preprocessors = map[string]SettingPreProcessor{
+-		"siteURL":      siteUrlPreProcessor,
+-		"mime_mapping": mimeMappingPreProcessor,
+-		"secret_key":   secretKeyPreProcessor,
++		"siteURL":         siteUrlPreProcessor,
++		"mime_mapping":    mimeMappingPreProcessor,
++		"secret_key":      secretKeyPreProcessor,
++		"logto_enabled":   logtoSettingsPreProcessor,
++		"logto_config":    logtoSettingsPreProcessor,
++		"oidc_enabled":    oidcSettingsPreProcessor,
++		"oidc_config":     oidcSettingsPreProcessor,
++		"qq_login":        qqSettingsPreProcessor,
++		"qq_login_config": qqSettingsPreProcessor,
+ 	}
+ 	postprocessors = map[string]SettingPostProcessor{
+ 		"mime_mapping":                               mimeMappingPostProcessor,
+@@ -271,6 +279,9 @@ var (
+ 		"fts_tika_endpoint":                          tikaPostProcessor,
+ 		"fts_tika_exts":                              tikaPostProcessor,
+ 		"fts_tika_max_file_size":                     tikaPostProcessor,
++		"logto_config":                               ssoConfigPostProcessor,
++		"oidc_config":                                ssoConfigPostProcessor,
++		"qq_login_config":                            ssoConfigPostProcessor,
+ 	}
+ )
+ 
+@@ -332,9 +343,302 @@ func (s *SetSettingService) SetSetting(c *gin.Context) (map[string]string, error
+ 		}
+ 	}
+ 
++	sanitizeSSOSettings(s.Settings)
+ 	return s.Settings, nil
+ }
+ 
++type logtoConfigPatch struct {
++	Endpoint     *string `json:"endpoint"`
++	AppID        *string `json:"app_id"`
++	AppSecret    *string `json:"app_secret"`
++	DirectSignIn *bool   `json:"direct_sign_in"`
++	DisplayName  *string `json:"display_name"`
++	DirectSSO    *string `json:"direct_sso"`
++}
++
++type oidcConfigPatch struct {
++	WellKnownURL *string `json:"well_known_url"`
++	ClientID     *string `json:"client_id"`
++	ClientSecret *string `json:"client_secret"`
++	Scope        *string `json:"scope"`
++	DisplayName  *string `json:"display_name"`
++}
++
++type qqConfigPatch struct {
++	AppID        *string `json:"app_id"`
++	AppSecret    *string `json:"app_secret"`
++	DirectSignIn *bool   `json:"direct_sign_in"`
++}
++
++func validateSSOURL(raw string) error {
++	u, err := url.Parse(raw)
++	if err != nil {
++		return err
++	}
++	if u.Scheme != "http" && u.Scheme != "https" {
++		return fmt.Errorf("URL must use http or https")
++	}
++	if u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
++		return fmt.Errorf("URL must be an absolute http(s) URL without query, fragment or user info")
++	}
++	return nil
++}
++
++func parseSSOEnabled(raw string) (bool, error) {
++	enabled, err := strconv.ParseBool(raw)
++	if err != nil {
++		return false, fmt.Errorf("invalid boolean %q", raw)
++	}
++	return enabled, nil
++}
++
++func logtoSettingsPreProcessor(ctx context.Context, settings map[string]string) error {
++	_, enabledInRequest := settings["logto_enabled"]
++	rawConfig, configInRequest := settings["logto_config"]
++	if !enabledInRequest && !configInRequest {
++		return nil
++	}
++
++	dep := dependency.FromContext(ctx)
++	current := *dep.SettingProvider().Logto(ctx)
++	merged := current
++	if enabledInRequest {
++		enabled, err := parseSSOEnabled(settings["logto_enabled"])
++		if err != nil {
++			return err
++		}
++		merged.Enabled = enabled
++	}
++	if configInRequest {
++		var patch logtoConfigPatch
++		if err := json.Unmarshal([]byte(rawConfig), &patch); err != nil {
++			return fmt.Errorf("invalid logto_config JSON: %w", err)
++		}
++		if patch.Endpoint != nil {
++			merged.Endpoint = strings.TrimRight(strings.TrimSpace(*patch.Endpoint), "/")
++			validateEndpoint := ""
++			if merged.Endpoint != "" {
++				if err := validateSSOURL(merged.Endpoint); err != nil {
++					return fmt.Errorf("invalid Logto endpoint: %w", err)
++				}
++				validateEndpoint = merged.Endpoint
++			}
++			merged.Endpoint = validateEndpoint
++		}
++		if patch.AppID != nil {
++			merged.AppID = strings.TrimSpace(*patch.AppID)
++			if len(merged.AppID) > 512 {
++				return fmt.Errorf("Logto App ID is too long")
++			}
++		}
++		if patch.DirectSignIn != nil {
++			merged.DirectSignIn = *patch.DirectSignIn
++		}
++		if patch.DisplayName != nil {
++			merged.DisplayName = strings.TrimSpace(*patch.DisplayName)
++			if merged.DisplayName == "" {
++				merged.DisplayName = "vas.sso"
++			}
++			if len([]rune(merged.DisplayName)) > 100 {
++				return fmt.Errorf("display name is too long")
++			}
++		}
++		if patch.DirectSSO != nil {
++			merged.DirectSSO = strings.TrimSpace(*patch.DirectSSO)
++			if len(merged.DirectSSO) > 200 {
++				return fmt.Errorf("direct SSO connector is too long")
++			}
++		}
++		appIDChanged := merged.AppID != current.AppID
++		secretProvided := patch.AppSecret != nil && strings.TrimSpace(*patch.AppSecret) != ""
++		if secretProvided {
++			merged.AppSecret = strings.TrimSpace(*patch.AppSecret)
++			if len(merged.AppSecret) > 4096 {
++				return fmt.Errorf("Logto App Secret is too long")
++			}
++		} else if appIDChanged {
++			merged.AppSecret = ""
++		} else {
++			// Keep the existing secret when the admin form submits a blank placeholder.
++			merged.AppSecret = current.AppSecret
++		}
++	}
++	if merged.Enabled && (merged.Endpoint == "" || merged.AppID == "" || merged.AppSecret == "") {
++		return fmt.Errorf("Logto endpoint, App ID and App Secret are required when Logto sign-in is enabled")
++	}
++	if configInRequest {
++		encoded, err := json.Marshal(merged)
++		if err != nil {
++			return err
++		}
++		settings["logto_config"] = string(encoded)
++	}
++	return nil
++}
++
++func oidcSettingsPreProcessor(ctx context.Context, settings map[string]string) error {
++	_, enabledInRequest := settings["oidc_enabled"]
++	rawConfig, configInRequest := settings["oidc_config"]
++	if !enabledInRequest && !configInRequest {
++		return nil
++	}
++
++	dep := dependency.FromContext(ctx)
++	current := *dep.SettingProvider().OIDC(ctx)
++	merged := current
++	if enabledInRequest {
++		enabled, err := parseSSOEnabled(settings["oidc_enabled"])
++		if err != nil {
++			return err
++		}
++		merged.Enabled = enabled
++	}
++	if configInRequest {
++		var patch oidcConfigPatch
++		if err := json.Unmarshal([]byte(rawConfig), &patch); err != nil {
++			return fmt.Errorf("invalid oidc_config JSON: %w", err)
++		}
++		if patch.WellKnownURL != nil {
++			merged.WellKnownURL = strings.TrimSpace(*patch.WellKnownURL)
++			if merged.WellKnownURL != "" {
++				if err := validateSSOURL(merged.WellKnownURL); err != nil {
++					return fmt.Errorf("invalid OIDC discovery URL: %w", err)
++				}
++			}
++		}
++		if patch.ClientID != nil {
++			merged.ClientID = strings.TrimSpace(*patch.ClientID)
++			if len(merged.ClientID) > 512 {
++				return fmt.Errorf("OIDC client ID is too long")
++			}
++		}
++		if patch.Scope != nil {
++			merged.Scope = strings.TrimSpace(*patch.Scope)
++			if len(merged.Scope) > 512 {
++				return fmt.Errorf("OIDC scope is too long")
++			}
++		}
++		if patch.DisplayName != nil {
++			merged.DisplayName = strings.TrimSpace(*patch.DisplayName)
++			if merged.DisplayName == "" {
++				merged.DisplayName = "vas.sso"
++			}
++			if len([]rune(merged.DisplayName)) > 100 {
++				return fmt.Errorf("display name is too long")
++			}
++		}
++		clientIDChanged := merged.ClientID != current.ClientID
++		secretProvided := patch.ClientSecret != nil && strings.TrimSpace(*patch.ClientSecret) != ""
++		if secretProvided {
++			merged.ClientSecret = strings.TrimSpace(*patch.ClientSecret)
++			if len(merged.ClientSecret) > 4096 {
++				return fmt.Errorf("OIDC client secret is too long")
++			}
++		} else if clientIDChanged {
++			merged.ClientSecret = ""
++		} else {
++			// Keep the existing secret when the admin form submits a blank placeholder.
++			merged.ClientSecret = current.ClientSecret
++		}
++	}
++	if merged.Enabled && (merged.WellKnownURL == "" || merged.ClientID == "") {
++		return fmt.Errorf("OIDC discovery URL and client ID are required when OIDC sign-in is enabled")
++	}
++	if configInRequest {
++		encoded, err := json.Marshal(merged)
++		if err != nil {
++			return err
++		}
++		settings["oidc_config"] = string(encoded)
++	}
++	return nil
++}
++
++func sanitizeSSOSettings(settings map[string]string) {
++	for _, key := range []string{"logto_config", "oidc_config", "qq_login_config"} {
++		raw, ok := settings[key]
++		if !ok {
++			continue
++		}
++		var parsed map[string]any
++		if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
++			continue
++		}
++		for field := range parsed {
++			if strings.Contains(strings.ToLower(field), "secret") {
++				parsed[field] = ""
++			}
++		}
++		encoded, err := json.Marshal(parsed)
++		if err == nil {
++			settings[key] = string(encoded)
++		}
++	}
++}
++
++func qqSettingsPreProcessor(ctx context.Context, settings map[string]string) error {
++	_, enabledInRequest := settings["qq_login"]
++	rawConfig, configInRequest := settings["qq_login_config"]
++	if !enabledInRequest && !configInRequest {
++		return nil
++	}
++
++	dep := dependency.FromContext(ctx)
++	current := *dep.SettingProvider().QQConnect(ctx)
++	merged := current
++	if enabledInRequest {
++		enabled, err := parseSSOEnabled(settings["qq_login"])
++		if err != nil {
++			return err
++		}
++		merged.Enabled = enabled
++	}
++	if configInRequest {
++		var patch qqConfigPatch
++		if err := json.Unmarshal([]byte(rawConfig), &patch); err != nil {
++			return fmt.Errorf("invalid qq_login_config JSON: %w", err)
++		}
++		if patch.AppID != nil {
++			merged.AppID = strings.TrimSpace(*patch.AppID)
++			if len(merged.AppID) > 512 {
++				return fmt.Errorf("QQ Connect App ID is too long")
++			}
++		}
++		if patch.DirectSignIn != nil {
++			merged.DirectSignIn = *patch.DirectSignIn
++		}
++		appIDChanged := merged.AppID != current.AppID
++		secretProvided := patch.AppSecret != nil && strings.TrimSpace(*patch.AppSecret) != ""
++		if secretProvided {
++			merged.AppSecret = strings.TrimSpace(*patch.AppSecret)
++			if len(merged.AppSecret) > 4096 {
++				return fmt.Errorf("QQ Connect App Secret is too long")
++			}
++		} else if appIDChanged {
++			merged.AppSecret = ""
++		} else {
++			// Keep the existing secret when the admin form submits a blank placeholder.
++			merged.AppSecret = current.AppSecret
++		}
++	}
++	if merged.Enabled && (merged.AppID == "" || merged.AppSecret == "") {
++		return fmt.Errorf("QQ Connect App ID and App Secret are required when QQ Connect is enabled")
++	}
++	if configInRequest {
++		encoded, err := json.Marshal(merged)
++		if err != nil {
++			return err
++		}
++		settings["qq_login_config"] = string(encoded)
++	}
++	return nil
++}
++
++func ssoConfigPostProcessor(ctx context.Context, settings map[string]string) error {
++	sanitizeSSOSettings(settings)
++	return nil
++}
++
+ func siteUrlPreProcessor(ctx context.Context, settings map[string]string) error {
+ 	siteURL := settings["siteURL"]
+ 	urls := strings.Split(siteURL, ",")
+diff --git a/service/basic/site.go b/service/basic/site.go
+index c689524..c7f2b33 100644
+--- a/service/basic/site.go
++++ b/service/basic/site.go
+@@ -30,19 +30,20 @@ type SiteConfig struct {
+ 	CustomHTML     *setting.CustomHTML     `json:"custom_html,omitempty"`
+ 
+ 	// Login Section
+-	LoginCaptcha     bool                `json:"login_captcha,omitempty"`
+-	RegCaptcha       bool                `json:"reg_captcha,omitempty"`
+-	ForgetCaptcha    bool                `json:"forget_captcha,omitempty"`
+-	Authn            bool                `json:"authn,omitempty"`
+-	ReCaptchaKey     string              `json:"captcha_ReCaptchaKey,omitempty"`
+-	CaptchaType      setting.CaptchaType `json:"captcha_type,omitempty"`
+-	TurnstileSiteID  string              `json:"turnstile_site_id,omitempty"`
+-	CapInstanceURL   string              `json:"captcha_cap_instance_url,omitempty"`
+-	CapSiteKey       string              `json:"captcha_cap_site_key,omitempty"`
+-	CapAssetServer   string              `json:"captcha_cap_asset_server,omitempty"`
+-	RegisterEnabled  bool                `json:"register_enabled,omitempty"`
+-	TosUrl           string              `json:"tos_url,omitempty"`
+-	PrivacyPolicyUrl string              `json:"privacy_policy_url,omitempty"`
++	LoginCaptcha     bool                  `json:"login_captcha,omitempty"`
++	RegCaptcha       bool                  `json:"reg_captcha,omitempty"`
++	ForgetCaptcha    bool                  `json:"forget_captcha,omitempty"`
++	Authn            bool                  `json:"authn,omitempty"`
++	ReCaptchaKey     string                `json:"captcha_ReCaptchaKey,omitempty"`
++	CaptchaType      setting.CaptchaType   `json:"captcha_type,omitempty"`
++	TurnstileSiteID  string                `json:"turnstile_site_id,omitempty"`
++	CapInstanceURL   string                `json:"captcha_cap_instance_url,omitempty"`
++	CapSiteKey       string                `json:"captcha_cap_site_key,omitempty"`
++	CapAssetServer   string                `json:"captcha_cap_asset_server,omitempty"`
++	RegisterEnabled  bool                  `json:"register_enabled,omitempty"`
++	TosUrl           string                `json:"tos_url,omitempty"`
++	PrivacyPolicyUrl string                `json:"privacy_policy_url,omitempty"`
++	SSOProviders     []setting.SSOProvider `json:"sso_providers,omitempty"`
+ 
+ 	// Explorer section
+ 	Icons                string                     `json:"icons,omitempty"`
+@@ -99,6 +100,7 @@ func (s *GetSettingService) GetSiteConfig(c *gin.Context) (*SiteConfig, error) {
+ 			RegisterEnabled:  settings.RegisterEnabled(c),
+ 			PrivacyPolicyUrl: legalDocs.PrivacyPolicy,
+ 			TosUrl:           legalDocs.TermsOfService,
++			SSOProviders:     settings.SSOProviders(c),
+ 		}, nil
+ 	case "explorer":
+ 		explorerSettings := settings.ExplorerFrontendSettings(c)
+diff --git a/service/user/login.go b/service/user/login.go
+index d466ccd..f0756e2 100644
+--- a/service/user/login.go
++++ b/service/user/login.go
+@@ -258,8 +258,11 @@ func (service *PrepareLoginService) Prepare(c *gin.Context) (*PrepareLoginRespon
+ 		return nil, serializer.NewError(serializer.CodeNotFound, "User not found", err)
+ 	}
+ 
++	providers := dep.SettingProvider().SSOProviders(c)
+ 	return &PrepareLoginResponse{
+ 		WebAuthnEnabled: len(expectedUser.Edges.Passkey) > 0,
+ 		PasswordEnabled: expectedUser.Password != "",
++		SSOEnabled:      len(providers) > 0,
++		SSOProviders:    providers,
+ 	}, nil
+ }
+diff --git a/service/user/response.go b/service/user/response.go
+index ac063a0..100d62f 100644
+--- a/service/user/response.go
++++ b/service/user/response.go
+@@ -12,6 +12,7 @@ import (
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/auth"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/boolset"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/hashid"
++	"github.com/cloudreve/Cloudreve/v4/pkg/setting"
+ 	"github.com/go-webauthn/webauthn/protocol"
+ 	"github.com/go-webauthn/webauthn/webauthn"
+ 	"github.com/samber/lo"
+@@ -141,8 +142,10 @@ type WebAuthnCredentials struct {
+ }
+ 
+ type PrepareLoginResponse struct {
+-	WebAuthnEnabled bool `json:"webauthn_enabled"`
+-	PasswordEnabled bool `json:"password_enabled"`
++	WebAuthnEnabled bool                  `json:"webauthn_enabled"`
++	PasswordEnabled bool                  `json:"password_enabled"`
++	SSOEnabled      bool                  `json:"sso_enabled"`
++	SSOProviders    []setting.SSOProvider `json:"sso_providers,omitempty"`
+ }
+ 
+ // BuildWebAuthnList 构建设置页面凭证列表
+diff --git a/service/user/sso.go b/service/user/sso.go
+new file mode 100644
+index 0000000..c186835
+--- /dev/null
++++ b/service/user/sso.go
+@@ -0,0 +1,1121 @@
++package user
++
++import (
++	"context"
++	"crypto/ecdsa"
++	"crypto/ed25519"
++	"crypto/elliptic"
++	"crypto/rand"
++	"crypto/rsa"
++	"crypto/sha256"
++	"crypto/subtle"
++	"encoding/base64"
++	"encoding/gob"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"io"
++	"math/big"
++	"net/http"
++	"net/mail"
++	"net/url"
++	"strings"
++	"time"
++	"unicode/utf8"
++
++	"github.com/cloudreve/Cloudreve/v4/application/dependency"
++	"github.com/cloudreve/Cloudreve/v4/ent"
++	userent "github.com/cloudreve/Cloudreve/v4/ent/user"
++	"github.com/cloudreve/Cloudreve/v4/inventory"
++	"github.com/cloudreve/Cloudreve/v4/pkg/cache"
++	"github.com/cloudreve/Cloudreve/v4/pkg/serializer"
++	"github.com/cloudreve/Cloudreve/v4/pkg/setting"
++	"github.com/cloudreve/Cloudreve/v4/pkg/util"
++	"github.com/gin-gonic/gin"
++	"github.com/golang-jwt/jwt/v5"
++)
++
++const (
++	ssoStateKeyPrefix  = "sso_state_"
++	ssoTicketKeyPrefix = "sso_ticket_"
++	ssoStateCookie     = "cr_sso_state"
++	ssoStateTTL        = 600
++	ssoTicketTTL       = 120
++	ssoHTTPTimeout     = 15 * time.Second
++
++	qqAuthorizeEndpoint = "https://graph.qq.com/oauth2.0/authorize"
++	qqTokenEndpoint     = "https://graph.qq.com/oauth2.0/token"
++	qqOpenIDEndpoint    = "https://graph.qq.com/oauth2.0/me"
++	qqUserInfoEndpoint  = "https://graph.qq.com/user/get_user_info"
++)
++
++type (
++	ssoState struct {
++		Provider    string
++		Verifier    string
++		Nonce       string
++		CallbackURL string
++		Redirect    string
++	}
++	ssoTicket struct {
++		UserID int
++	}
++	ssoProviderConfig struct {
++		Provider       string
++		DiscoveryURL   string
++		ClientID       string
++		ClientSecret   string
++		Scope          string
++		DirectSignIn   bool
++		DirectSSO      string
++		ExpectedIssuer string
++	}
++	ssoDiscovery struct {
++		Issuer                string `json:"issuer"`
++		AuthorizationEndpoint string `json:"authorization_endpoint"`
++		TokenEndpoint         string `json:"token_endpoint"`
++		UserInfoEndpoint      string `json:"userinfo_endpoint"`
++		JWKSURI               string `json:"jwks_uri"`
++	}
++	ssoTokenResponse struct {
++		AccessToken string `json:"access_token"`
++		IDToken     string `json:"id_token"`
++		TokenType   string `json:"token_type"`
++	}
++	ssoIDTokenClaims struct {
++		Email             string `json:"email"`
++		EmailVerified     any    `json:"email_verified"`
++		Name              string `json:"name"`
++		PreferredUsername string `json:"preferred_username"`
++		Nonce             string `json:"nonce"`
++		jwt.RegisteredClaims
++	}
++	ssoJWK struct {
++		Kty string `json:"kty"`
++		Kid string `json:"kid"`
++		Use string `json:"use"`
++		Alg string `json:"alg"`
++		N   string `json:"n"`
++		E   string `json:"e"`
++		Crv string `json:"crv"`
++		X   string `json:"x"`
++		Y   string `json:"y"`
++	}
++	ssoJWKS struct {
++		Keys []ssoJWK `json:"keys"`
++	}
++	ssoUserInfo struct {
++		Sub               string `json:"sub"`
++		Email             string `json:"email"`
++		EmailVerified     any    `json:"email_verified"`
++		Name              string `json:"name"`
++		PreferredUsername string `json:"preferred_username"`
++	}
++	ssoQQToken struct {
++		AccessToken      string `json:"access_token"`
++		ExpiresIn        int64  `json:"expires_in"`
++		RefreshToken     string `json:"refresh_token"`
++		Error            any    `json:"error"`
++		ErrorDescription string `json:"error_description"`
++	}
++	ssoQQOpenID struct {
++		ClientID         string `json:"client_id"`
++		OpenID           string `json:"openid"`
++		Error            any    `json:"error"`
++		ErrorDescription string `json:"error_description"`
++	}
++	ssoQQUserInfo struct {
++		Ret              int    `json:"ret"`
++		Msg              string `json:"msg"`
++		Nickname         string `json:"nickname"`
++		FigureURLQQ2     string `json:"figureurl_qq_2"`
++		Error            any    `json:"error"`
++		ErrorDescription string `json:"error_description"`
++	}
++)
++
++func init() {
++	gob.Register(ssoState{})
++	gob.Register(ssoTicket{})
++}
++
++type (
++	SSOExchangeService struct {
++		Code string `json:"sso_code" binding:"required"`
++	}
++)
++
++// SSOAuthorize starts the OIDC authorization code + PKCE flow.
++func SSOAuthorize(c *gin.Context) {
++	dep := dependency.FromContext(c)
++	providerName := strings.ToLower(c.Param("provider"))
++	redirect := sanitizeSSORedirect(c.Query("redirect"))
++
++	cfg, err := ssoProviderConfigFor(dep.SettingProvider(), c, providerName)
++	if err != nil {
++		redirectSSOError(c, dep, redirect, err)
++		return
++	}
++	isQQ := cfg.Provider == "qq"
++	var discovery *ssoDiscovery
++	if !isQQ {
++		discovery, err = fetchSSODiscovery(c, cfg.DiscoveryURL)
++		if err != nil {
++			redirectSSOError(c, dep, redirect, fmt.Errorf("failed to fetch SSO discovery document: %w", err))
++			return
++		}
++		if err := validateSSODiscovery(discovery, cfg); err != nil {
++			redirectSSOError(c, dep, redirect, err)
++			return
++		}
++	}
++
++	state, err := randomSSOString(32)
++	if err != nil {
++		redirectSSOError(c, dep, redirect, fmt.Errorf("failed to generate SSO state"))
++		return
++	}
++	var verifier, nonce string
++	if !isQQ {
++		verifier, err = randomSSOString(48)
++		if err != nil {
++			redirectSSOError(c, dep, redirect, fmt.Errorf("failed to generate PKCE verifier"))
++			return
++		}
++		nonce, err = randomSSOString(32)
++		if err != nil {
++			redirectSSOError(c, dep, redirect, fmt.Errorf("failed to generate SSO nonce"))
++			return
++		}
++	}
++
++	callbackURL := ssoCallbackURL(c, dep, providerName)
++	st := ssoState{
++		Provider:    providerName,
++		Verifier:    verifier,
++		Nonce:       nonce,
++		CallbackURL: callbackURL,
++		Redirect:    redirect,
++	}
++	if err := dep.KV().Set(ssoStateKeyPrefix+state, st, ssoStateTTL); err != nil {
++		redirectSSOError(c, dep, redirect, fmt.Errorf("failed to persist SSO state"))
++		return
++	}
++
++	secure := strings.EqualFold(dep.SettingProvider().SiteURL(c).Scheme, "https")
++	c.SetSameSite(http.SameSiteLaxMode)
++	c.SetCookie(ssoStateCookie, state, ssoStateTTL, "/", "", secure, true)
++
++	if isQQ {
++		authURL, _ := url.Parse(qqAuthorizeEndpoint)
++		q := authURL.Query()
++		q.Set("response_type", "code")
++		q.Set("client_id", cfg.ClientID)
++		q.Set("redirect_uri", callbackURL)
++		q.Set("state", state)
++		q.Set("scope", "get_user_info")
++		authURL.RawQuery = q.Encode()
++		c.Redirect(http.StatusFound, authURL.String())
++		return
++	}
++
++	authURL, err := url.Parse(discovery.AuthorizationEndpoint)
++	if err != nil {
++		redirectSSOError(c, dep, redirect, fmt.Errorf("invalid SSO authorization endpoint"))
++		return
++	}
++	q := authURL.Query()
++	q.Set("response_type", "code")
++	q.Set("client_id", cfg.ClientID)
++	q.Set("redirect_uri", callbackURL)
++	q.Set("scope", normalizeSSOScope(cfg.Scope))
++	q.Set("state", state)
++	q.Set("nonce", nonce)
++	q.Set("code_challenge", pkceChallenge(verifier))
++	q.Set("code_challenge_method", "S256")
++	if cfg.Provider == "logto" && cfg.DirectSignIn && cfg.DirectSSO != "" {
++		q.Set("direct_sign_in", cfg.DirectSSO)
++	}
++	authURL.RawQuery = q.Encode()
++	c.Redirect(http.StatusFound, authURL.String())
++}
++
++// SSOCallback verifies the provider response and creates a one-time login ticket.
++func SSOCallback(c *gin.Context) {
++	dep := dependency.FromContext(c)
++	providerName := strings.ToLower(c.Param("provider"))
++	state := c.Query("state")
++	cookieState, _ := c.Cookie(ssoStateCookie)
++	kv := dep.KV()
++
++	secure := strings.EqualFold(dep.SettingProvider().SiteURL(c).Scheme, "https")
++	c.SetSameSite(http.SameSiteLaxMode)
++	c.SetCookie(ssoStateCookie, "", -1, "/", "", secure, true)
++
++	var st ssoState
++	stateValid := false
++	if state != "" {
++		st, stateValid = getSSOState(kv, state)
++	}
++	redirect := ""
++	if stateValid {
++		redirect = st.Redirect
++	}
++
++	if providerErr := c.Query("error"); providerErr != "" {
++		redirectSSOError(c, dep, redirect, fmt.Errorf("SSO provider returned an error: %s", truncateSSOMessage(providerErr)))
++		return
++	}
++	if state == "" || cookieState == "" || subtle.ConstantTimeCompare([]byte(state), []byte(cookieState)) != 1 {
++		redirectSSOError(c, dep, "", fmt.Errorf("SSO state is invalid or expired"))
++		return
++	}
++	if !stateValid || st.Provider != providerName {
++		redirectSSOError(c, dep, "", fmt.Errorf("SSO state is invalid or expired"))
++		return
++	}
++	_ = kv.Delete(ssoStateKeyPrefix, state)
++
++	code := c.Query("code")
++	if code == "" {
++		redirectSSOError(c, dep, redirect, fmt.Errorf("SSO provider did not return an authorization code"))
++		return
++	}
++
++	cfg, err := ssoProviderConfigFor(dep.SettingProvider(), c, providerName)
++	if err != nil {
++		redirectSSOError(c, dep, redirect, err)
++		return
++	}
++	if st.CallbackURL != ssoCallbackURL(c, dep, providerName) {
++		redirectSSOError(c, dep, redirect, fmt.Errorf("SSO callback URL changed during sign-in"))
++		return
++	}
++	var identity *ssoIdentity
++	if cfg.Provider == "qq" {
++		identity, err = exchangeSSOQQCode(c, cfg, code, st.CallbackURL)
++	} else {
++		discovery, err := fetchSSODiscovery(c, cfg.DiscoveryURL)
++		if err != nil {
++			redirectSSOError(c, dep, redirect, fmt.Errorf("failed to fetch SSO discovery document: %w", err))
++			return
++		}
++		if err := validateSSODiscovery(discovery, cfg); err != nil {
++			redirectSSOError(c, dep, redirect, err)
++			return
++		}
++		tokenResp, err := exchangeSSOCode(c, cfg, discovery, code, st.CallbackURL, st.Verifier)
++		if err != nil {
++			redirectSSOError(c, dep, redirect, err)
++			return
++		}
++		identity, err = validateSSOIDToken(c, cfg, discovery, st, tokenResp)
++	}
++	if err != nil {
++		redirectSSOError(c, dep, redirect, err)
++		return
++	}
++
++	allowAutoCreate := dep.SettingProvider().RegisterEnabled(c)
++	if cfg.Provider == "qq" {
++		allowAutoCreate = cfg.DirectSignIn
++	}
++	u, err := resolveSSOUser(c, dep, identity.email, identity.nickname, allowAutoCreate)
++	if err != nil {
++		redirectSSOError(c, dep, redirect, err)
++		return
++	}
++	ticket, err := randomSSOString(32)
++	if err != nil {
++		redirectSSOError(c, dep, redirect, fmt.Errorf("failed to generate SSO login ticket"))
++		return
++	}
++	if err := kv.Set(ssoTicketKeyPrefix+ticket, ssoTicket{UserID: u.ID}, ssoTicketTTL); err != nil {
++		redirectSSOError(c, dep, redirect, fmt.Errorf("failed to persist SSO login state"))
++		return
++	}
++
++	site := strings.TrimRight(dep.SettingProvider().SiteURL(c).String(), "/")
++	q := url.Values{}
++	q.Set("sso_ticket", ticket)
++	if redirect != "" {
++		q.Set("redirect", redirect)
++	}
++	c.Redirect(http.StatusFound, site+"/session?"+q.Encode())
++}
++
++// Exchange consumes a one-time SSO ticket and issues a normal login token pair.
++func (s *SSOExchangeService) Exchange(c *gin.Context) (*BuiltinLoginResponse, error) {
++	dep := dependency.FromContext(c)
++	if s.Code == "" {
++		return nil, serializer.NewError(serializer.CodeParamErr, "Missing SSO code", nil)
++	}
++	raw, ok := dep.KV().Get(ssoTicketKeyPrefix + s.Code)
++	if !ok {
++		return nil, serializer.NewError(serializer.CodeParamErr, "SSO login session is invalid or has expired", nil)
++	}
++	_ = dep.KV().Delete(ssoTicketKeyPrefix, s.Code)
++
++	var ticket ssoTicket
++	switch value := raw.(type) {
++	case ssoTicket:
++		ticket = value
++	case *ssoTicket:
++		if value == nil {
++			return nil, serializer.NewError(serializer.CodeParamErr, "SSO login session is invalid or has expired", nil)
++		}
++		ticket = *value
++	default:
++		return nil, serializer.NewError(serializer.CodeParamErr, "SSO login session is invalid or has expired", nil)
++	}
++
++	u, err := dep.UserClient().GetLoginUserByID(c, ticket.UserID)
++	if err != nil {
++		return nil, serializer.NewError(serializer.CodeUserNotActivated, "This account is no longer active", err)
++	}
++	util.WithValue(c, inventory.UserCtx{}, u)
++	return IssueToken(c)
++}
++
++func ssoProviderConfigFor(settings setting.Provider, ctx context.Context, provider string) (*ssoProviderConfig, error) {
++	switch provider {
++	case "logto":
++		cfg := settings.Logto(ctx)
++		if !cfg.Enabled {
++			return nil, fmt.Errorf("Logto sign-in is not enabled")
++		}
++		endpoint := strings.TrimRight(strings.TrimSpace(cfg.Endpoint), "/")
++		if endpoint == "" || cfg.AppID == "" || cfg.AppSecret == "" {
++			return nil, fmt.Errorf("Logto sign-in is not fully configured")
++		}
++		discoveryURL := endpoint + "/oidc/.well-known/openid-configuration"
++		expectedIssuer := endpoint + "/oidc"
++		if strings.HasSuffix(endpoint, "/oidc") {
++			discoveryURL = endpoint + "/.well-known/openid-configuration"
++			expectedIssuer = endpoint
++		}
++		return &ssoProviderConfig{
++			Provider:       provider,
++			DiscoveryURL:   discoveryURL,
++			ClientID:       cfg.AppID,
++			ClientSecret:   cfg.AppSecret,
++			Scope:          "openid profile email",
++			DirectSignIn:   cfg.DirectSignIn,
++			DirectSSO:      cfg.DirectSSO,
++			ExpectedIssuer: expectedIssuer,
++		}, nil
++	case "oidc":
++		cfg := settings.OIDC(ctx)
++		if !cfg.Enabled {
++			return nil, fmt.Errorf("OIDC sign-in is not enabled")
++		}
++		if cfg.WellKnownURL == "" || cfg.ClientID == "" {
++			return nil, fmt.Errorf("OIDC sign-in is not fully configured")
++		}
++		return &ssoProviderConfig{
++			Provider:     provider,
++			DiscoveryURL: cfg.WellKnownURL,
++			ClientID:     cfg.ClientID,
++			ClientSecret: cfg.ClientSecret,
++			Scope:        cfg.Scope,
++		}, nil
++	case "qq":
++		cfg := settings.QQConnect(ctx)
++		if !cfg.Enabled {
++			return nil, fmt.Errorf("QQ Connect sign-in is not enabled")
++		}
++		if cfg.AppID == "" || cfg.AppSecret == "" {
++			return nil, fmt.Errorf("QQ Connect sign-in is not fully configured")
++		}
++		return &ssoProviderConfig{
++			Provider:     provider,
++			ClientID:     cfg.AppID,
++			ClientSecret: cfg.AppSecret,
++			DirectSignIn: cfg.DirectSignIn,
++		}, nil
++	default:
++		return nil, fmt.Errorf("unsupported SSO provider")
++	}
++}
++
++func ssoCallbackURL(c *gin.Context, dep dependency.Dep, provider string) string {
++	site := strings.TrimRight(dep.SettingProvider().SiteURL(c).String(), "/")
++	return site + "/api/v4/session/sso/" + provider + "/callback"
++}
++
++func normalizeSSOScope(scope string) string {
++	scope = strings.TrimSpace(scope)
++	if scope == "" {
++		return "openid profile email"
++	}
++	fields := strings.Fields(scope)
++	hasOpenID := false
++	for _, field := range fields {
++		if field == "openid" {
++			hasOpenID = true
++			break
++		}
++	}
++	if !hasOpenID {
++		fields = append([]string{"openid"}, fields...)
++	}
++	return strings.Join(fields, " ")
++}
++
++func sanitizeSSORedirect(raw string) string {
++	raw = strings.TrimSpace(raw)
++	if raw == "" || len(raw) > 1024 {
++		return ""
++	}
++	if !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.ContainsAny(raw, "\\\r\n") {
++		return ""
++	}
++	u, err := url.Parse(raw)
++	if err != nil || u.IsAbs() || u.Host != "" || u.User != nil || strings.Contains(u.Path, "\\") {
++		return ""
++	}
++	return raw
++}
++
++func truncateSSOMessage(raw string) string {
++	raw = strings.NewReplacer("\r", " ", "\n", " ").Replace(raw)
++	runes := []rune(raw)
++	if len(runes) > 300 {
++		return string(runes[:300])
++	}
++	return raw
++}
++
++func redirectSSOError(c *gin.Context, dep dependency.Dep, redirect string, err error) {
++	site := strings.TrimRight(dep.SettingProvider().SiteURL(c).String(), "/")
++	q := url.Values{}
++	q.Set("sso_error", truncateSSOMessage(err.Error()))
++	if redirect != "" {
++		q.Set("redirect", redirect)
++	}
++	c.Redirect(http.StatusFound, site+"/session?"+q.Encode())
++}
++
++func randomSSOString(n int) (string, error) {
++	buf := make([]byte, n)
++	if _, err := rand.Read(buf); err != nil {
++		return "", err
++	}
++	return base64.RawURLEncoding.EncodeToString(buf), nil
++}
++
++func pkceChallenge(verifier string) string {
++	sum := sha256.Sum256([]byte(verifier))
++	return base64.RawURLEncoding.EncodeToString(sum[:])
++}
++
++func getSSOState(kv cache.Driver, state string) (ssoState, bool) {
++	raw, ok := kv.Get(ssoStateKeyPrefix + state)
++	if !ok {
++		return ssoState{}, false
++	}
++	switch value := raw.(type) {
++	case ssoState:
++		return value, true
++	case *ssoState:
++		if value != nil {
++			return *value, true
++		}
++	}
++	return ssoState{}, false
++}
++
++func validSSOEndpoint(raw string) bool {
++	u, err := url.Parse(raw)
++	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil {
++		return false
++	}
++	return true
++}
++
++func validateSSODiscovery(discovery *ssoDiscovery, cfg *ssoProviderConfig) error {
++	if strings.TrimSpace(discovery.Issuer) == "" {
++		return fmt.Errorf("SSO discovery document has no issuer")
++	}
++	if cfg.ExpectedIssuer != "" && strings.TrimRight(discovery.Issuer, "/") != strings.TrimRight(cfg.ExpectedIssuer, "/") {
++		return fmt.Errorf("SSO discovery issuer does not match the configured provider")
++	}
++	if !validSSOEndpoint(discovery.AuthorizationEndpoint) || !validSSOEndpoint(discovery.TokenEndpoint) ||
++		!validSSOEndpoint(discovery.JWKSURI) {
++		return fmt.Errorf("SSO discovery document contains invalid endpoints")
++	}
++	if discovery.UserInfoEndpoint != "" && !validSSOEndpoint(discovery.UserInfoEndpoint) {
++		return fmt.Errorf("SSO discovery document contains an invalid userinfo endpoint")
++	}
++	return nil
++}
++
++func ssoHTTPClient() *http.Client {
++	return &http.Client{Timeout: ssoHTTPTimeout}
++}
++
++func fetchSSODiscovery(ctx context.Context, target string) (*ssoDiscovery, error) {
++	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
++	if err != nil {
++		return nil, err
++	}
++	req.Header.Set("Accept", "application/json")
++	req.Header.Set("User-Agent", "Cloudreve-SSO/4.20")
++	resp, err := ssoHTTPClient().Do(req)
++	if err != nil {
++		return nil, err
++	}
++	defer resp.Body.Close()
++	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
++	if err != nil {
++		return nil, err
++	}
++	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
++		return nil, fmt.Errorf("discovery endpoint returned HTTP %d", resp.StatusCode)
++	}
++	var discovery ssoDiscovery
++	if err := json.Unmarshal(body, &discovery); err != nil {
++		return nil, fmt.Errorf("invalid discovery document: %w", err)
++	}
++	return &discovery, nil
++}
++
++func exchangeSSOCode(ctx context.Context, cfg *ssoProviderConfig, discovery *ssoDiscovery,
++	code, callbackURL, verifier string) (*ssoTokenResponse, error) {
++	form := url.Values{}
++	form.Set("grant_type", "authorization_code")
++	form.Set("code", code)
++	form.Set("redirect_uri", callbackURL)
++	form.Set("client_id", cfg.ClientID)
++	if cfg.ClientSecret != "" {
++		form.Set("client_secret", cfg.ClientSecret)
++	}
++	form.Set("code_verifier", verifier)
++
++	req, err := http.NewRequestWithContext(ctx, http.MethodPost, discovery.TokenEndpoint,
++		strings.NewReader(form.Encode()))
++	if err != nil {
++		return nil, err
++	}
++	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
++	req.Header.Set("Accept", "application/json")
++	req.Header.Set("User-Agent", "Cloudreve-SSO/4.20")
++	resp, err := ssoHTTPClient().Do(req)
++	if err != nil {
++		return nil, fmt.Errorf("failed to exchange SSO authorization code: %w", err)
++	}
++	defer resp.Body.Close()
++	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
++	if err != nil {
++		return nil, err
++	}
++	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
++		var oauthErr struct {
++			Error            string `json:"error"`
++			ErrorDescription string `json:"error_description"`
++		}
++		_ = json.Unmarshal(body, &oauthErr)
++		if oauthErr.Error != "" {
++			if oauthErr.ErrorDescription != "" {
++				return nil, fmt.Errorf("SSO token exchange failed: %s (%s)",
++					truncateSSOMessage(oauthErr.Error), truncateSSOMessage(oauthErr.ErrorDescription))
++			}
++			return nil, fmt.Errorf("SSO token exchange failed: %s", truncateSSOMessage(oauthErr.Error))
++		}
++		return nil, fmt.Errorf("SSO token endpoint returned HTTP %d", resp.StatusCode)
++	}
++	var tokenResp ssoTokenResponse
++	if err := json.Unmarshal(body, &tokenResp); err != nil {
++		return nil, fmt.Errorf("invalid SSO token response: %w", err)
++	}
++	if tokenResp.IDToken == "" {
++		return nil, fmt.Errorf("SSO provider did not return an ID token")
++	}
++	return &tokenResp, nil
++}
++
++func qqSyntheticEmail(openid string) string {
++	sum := sha256.Sum256([]byte(openid))
++	return "qq-" + hex.EncodeToString(sum[:16]) + "@qq-connect.invalid"
++}
++
++func readQQJSON(body []byte, target any) error {
++	text := strings.TrimSpace(string(body))
++	if strings.HasPrefix(text, "callback(") {
++		text = strings.TrimSpace(strings.TrimPrefix(text, "callback("))
++		text = strings.TrimSpace(strings.TrimSuffix(text, ");"))
++		text = strings.TrimSpace(strings.TrimSuffix(text, ")"))
++	}
++	return json.Unmarshal([]byte(text), target)
++}
++
++func qqErrorDetail(v any) string {
++	if v == nil {
++		return ""
++	}
++	return truncateSSOMessage(fmt.Sprint(v))
++}
++
++// exchangeSSOQQCode exchanges a QQ Connect authorization code for an identity.
++// QQ Connect does not provide an email address; a stable synthetic address is
++// derived from the OpenID so the account can be matched on subsequent logins.
++func exchangeSSOQQCode(ctx context.Context, cfg *ssoProviderConfig, code, callbackURL string) (*ssoIdentity, error) {
++	tokenQuery := url.Values{}
++	tokenQuery.Set("grant_type", "authorization_code")
++	tokenQuery.Set("code", code)
++	tokenQuery.Set("client_id", cfg.ClientID)
++	tokenQuery.Set("client_secret", cfg.ClientSecret)
++	tokenQuery.Set("redirect_uri", callbackURL)
++	tokenQuery.Set("fmt", "json")
++	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
++		qqTokenEndpoint+"?"+tokenQuery.Encode(), nil)
++	if err != nil {
++		return nil, err
++	}
++	req.Header.Set("Accept", "application/json")
++	req.Header.Set("User-Agent", "Cloudreve-SSO/4.20")
++	resp, err := ssoHTTPClient().Do(req)
++	if err != nil {
++		return nil, fmt.Errorf("failed to exchange QQ Connect authorization code: %w", err)
++	}
++	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
++	resp.Body.Close()
++	if err != nil {
++		return nil, err
++	}
++	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
++		return nil, fmt.Errorf("QQ Connect token endpoint returned HTTP %d", resp.StatusCode)
++	}
++
++	var token ssoQQToken
++	if err := json.Unmarshal(body, &token); err != nil {
++		values, parseErr := url.ParseQuery(strings.TrimSpace(string(body)))
++		if parseErr != nil {
++			return nil, fmt.Errorf("invalid QQ Connect token response")
++		}
++		token.AccessToken = values.Get("access_token")
++		token.Error = values.Get("error")
++		token.ErrorDescription = values.Get("error_description")
++	}
++	if token.Error != nil {
++		detail := qqErrorDetail(token.Error)
++		if token.ErrorDescription != "" {
++			detail += ": " + truncateSSOMessage(token.ErrorDescription)
++		}
++		return nil, fmt.Errorf("QQ Connect token exchange failed: %s", detail)
++	}
++	if token.AccessToken == "" {
++		return nil, fmt.Errorf("QQ Connect did not return an access token")
++	}
++
++	openIDQuery := url.Values{}
++	openIDQuery.Set("access_token", token.AccessToken)
++	openIDQuery.Set("fmt", "json")
++	req, err = http.NewRequestWithContext(ctx, http.MethodGet,
++		qqOpenIDEndpoint+"?"+openIDQuery.Encode(), nil)
++	if err != nil {
++		return nil, err
++	}
++	req.Header.Set("Accept", "application/json")
++	req.Header.Set("User-Agent", "Cloudreve-SSO/4.20")
++	resp, err = ssoHTTPClient().Do(req)
++	if err != nil {
++		return nil, fmt.Errorf("failed to fetch QQ Connect OpenID: %w", err)
++	}
++	body, err = io.ReadAll(io.LimitReader(resp.Body, 2<<20))
++	resp.Body.Close()
++	if err != nil {
++		return nil, err
++	}
++	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
++		return nil, fmt.Errorf("QQ Connect OpenID endpoint returned HTTP %d", resp.StatusCode)
++	}
++	var me ssoQQOpenID
++	if err := readQQJSON(body, &me); err != nil {
++		return nil, fmt.Errorf("invalid QQ Connect OpenID response")
++	}
++	if me.Error != nil {
++		detail := qqErrorDetail(me.Error)
++		if me.ErrorDescription != "" {
++			detail += ": " + truncateSSOMessage(me.ErrorDescription)
++		}
++		return nil, fmt.Errorf("QQ Connect OpenID lookup failed: %s", detail)
++	}
++	if me.OpenID == "" {
++		return nil, fmt.Errorf("QQ Connect did not return an OpenID")
++	}
++	if me.ClientID != "" && me.ClientID != cfg.ClientID {
++		return nil, fmt.Errorf("QQ Connect OpenID does not belong to this App ID")
++	}
++
++	infoQuery := url.Values{}
++	infoQuery.Set("access_token", token.AccessToken)
++	infoQuery.Set("oauth_consumer_key", cfg.ClientID)
++	infoQuery.Set("openid", me.OpenID)
++	req, err = http.NewRequestWithContext(ctx, http.MethodGet,
++		qqUserInfoEndpoint+"?"+infoQuery.Encode(), nil)
++	if err != nil {
++		return nil, err
++	}
++	req.Header.Set("Accept", "application/json")
++	req.Header.Set("User-Agent", "Cloudreve-SSO/4.20")
++	resp, err = ssoHTTPClient().Do(req)
++	if err != nil {
++		return nil, fmt.Errorf("failed to fetch QQ Connect profile: %w", err)
++	}
++	body, err = io.ReadAll(io.LimitReader(resp.Body, 2<<20))
++	resp.Body.Close()
++	if err != nil {
++		return nil, err
++	}
++	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
++		return nil, fmt.Errorf("QQ Connect profile endpoint returned HTTP %d", resp.StatusCode)
++	}
++	var info ssoQQUserInfo
++	if err := readQQJSON(body, &info); err != nil {
++		return nil, fmt.Errorf("invalid QQ Connect profile response")
++	}
++	if info.Error != nil {
++		detail := qqErrorDetail(info.Error)
++		if info.ErrorDescription != "" {
++			detail += ": " + truncateSSOMessage(info.ErrorDescription)
++		}
++		return nil, fmt.Errorf("QQ Connect profile lookup failed: %s", detail)
++	}
++	if info.Ret != 0 {
++		detail := truncateSSOMessage(info.Msg)
++		if detail == "" {
++			detail = fmt.Sprintf("return code %d", info.Ret)
++		}
++		return nil, fmt.Errorf("QQ Connect profile lookup failed: %s", detail)
++	}
++
++	return &ssoIdentity{
++		email:    qqSyntheticEmail(me.OpenID),
++		nickname: truncateSSOMessage(strings.TrimSpace(info.Nickname)),
++	}, nil
++}
++
++func fetchSSOUserInfo(ctx context.Context, endpoint, accessToken string) (*ssoUserInfo, error) {
++	if endpoint == "" || accessToken == "" {
++		return nil, fmt.Errorf("SSO userinfo endpoint is unavailable")
++	}
++	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
++	if err != nil {
++		return nil, err
++	}
++	req.Header.Set("Accept", "application/json")
++	req.Header.Set("Authorization", "Bearer "+accessToken)
++	req.Header.Set("User-Agent", "Cloudreve-SSO/4.20")
++	resp, err := ssoHTTPClient().Do(req)
++	if err != nil {
++		return nil, fmt.Errorf("failed to fetch SSO user info: %w", err)
++	}
++	defer resp.Body.Close()
++	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
++	if err != nil {
++		return nil, err
++	}
++	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
++		return nil, fmt.Errorf("SSO userinfo endpoint returned HTTP %d", resp.StatusCode)
++	}
++	var info ssoUserInfo
++	if err := json.Unmarshal(body, &info); err != nil {
++		return nil, fmt.Errorf("invalid SSO userinfo response: %w", err)
++	}
++	return &info, nil
++}
++
++func ssoBoolTrue(value any) bool {
++	switch v := value.(type) {
++	case bool:
++		return v
++	case string:
++		return strings.EqualFold(strings.TrimSpace(v), "true")
++	case float64:
++		return v == 1
++	case json.Number:
++		return v.String() == "1"
++	default:
++		return false
++	}
++}
++
++func normalizeSSOEmail(raw string) (string, error) {
++	trimmed := strings.TrimSpace(raw)
++	addr, err := mail.ParseAddress(trimmed)
++	if err != nil || addr.Name != "" || !strings.EqualFold(addr.Address, trimmed) {
++		return "", fmt.Errorf("SSO provider returned an invalid email address")
++	}
++	email := strings.ToLower(addr.Address)
++	if len(email) > 255 {
++		return "", fmt.Errorf("SSO provider returned an email address that is too long")
++	}
++	return email, nil
++}
++
++func (k ssoJWK) publicKey(alg string) (any, error) {
++	if k.Alg != "" && k.Alg != alg {
++		return nil, fmt.Errorf("signing key algorithm mismatch")
++	}
++	switch k.Kty {
++	case "RSA":
++		if !strings.HasPrefix(alg, "RS") && !strings.HasPrefix(alg, "PS") {
++			return nil, fmt.Errorf("RSA key cannot verify %s", alg)
++		}
++		nBytes, err := base64.RawURLEncoding.DecodeString(k.N)
++		if err != nil {
++			return nil, fmt.Errorf("invalid RSA modulus")
++		}
++		eBytes, err := base64.RawURLEncoding.DecodeString(k.E)
++		if err != nil || len(eBytes) == 0 {
++			return nil, fmt.Errorf("invalid RSA exponent")
++		}
++		eInt := new(big.Int).SetBytes(eBytes)
++		if eInt.Sign() <= 0 || eInt.BitLen() > 31 {
++			return nil, fmt.Errorf("invalid RSA exponent")
++		}
++		e := int(eInt.Int64())
++		if e < 3 || e%2 == 0 {
++			return nil, fmt.Errorf("invalid RSA exponent")
++		}
++		pub := &rsa.PublicKey{N: new(big.Int).SetBytes(nBytes), E: e}
++		if pub.N.BitLen() < 2048 {
++			return nil, fmt.Errorf("RSA signing key is too small")
++		}
++		return pub, nil
++	case "EC":
++		if !strings.HasPrefix(alg, "ES") {
++			return nil, fmt.Errorf("EC key cannot verify %s", alg)
++		}
++		var curve elliptic.Curve
++		switch k.Crv {
++		case "P-256":
++			curve = elliptic.P256()
++		case "P-384":
++			curve = elliptic.P384()
++		case "P-521":
++			curve = elliptic.P521()
++		default:
++			return nil, fmt.Errorf("unsupported EC curve")
++		}
++		xBytes, err := base64.RawURLEncoding.DecodeString(k.X)
++		if err != nil {
++			return nil, fmt.Errorf("invalid EC coordinate")
++		}
++		yBytes, err := base64.RawURLEncoding.DecodeString(k.Y)
++		if err != nil {
++			return nil, fmt.Errorf("invalid EC coordinate")
++		}
++		pub := &ecdsa.PublicKey{
++			Curve: curve,
++			X:     new(big.Int).SetBytes(xBytes),
++			Y:     new(big.Int).SetBytes(yBytes),
++		}
++		if !curve.IsOnCurve(pub.X, pub.Y) {
++			return nil, fmt.Errorf("EC public key is not on its curve")
++		}
++		return pub, nil
++	case "OKP":
++		if k.Crv != "Ed25519" || alg != "EdDSA" {
++			return nil, fmt.Errorf("unsupported OKP key")
++		}
++		xBytes, err := base64.RawURLEncoding.DecodeString(k.X)
++		if err != nil || len(xBytes) != ed25519.PublicKeySize {
++			return nil, fmt.Errorf("invalid Ed25519 public key")
++		}
++		return ed25519.PublicKey(xBytes), nil
++	default:
++		return nil, fmt.Errorf("unsupported signing key type")
++	}
++}
++
++func ssoJWKSKeyFunc(jwks *ssoJWKS) jwt.Keyfunc {
++	return func(token *jwt.Token) (any, error) {
++		kid, _ := token.Header["kid"].(string)
++		var matches []any
++		for _, key := range jwks.Keys {
++			if key.Use != "" && key.Use != "sig" {
++				continue
++			}
++			if kid != "" && key.Kid != kid {
++				continue
++			}
++			pub, err := key.publicKey(token.Method.Alg())
++			if err != nil {
++				continue
++			}
++			matches = append(matches, pub)
++		}
++		if len(matches) == 0 {
++			return nil, fmt.Errorf("no matching signing key for ID token")
++		}
++		if len(matches) > 1 {
++			return nil, fmt.Errorf("ambiguous signing key for ID token")
++		}
++		return matches[0], nil
++	}
++}
++
++func validateSSOIDToken(ctx context.Context, cfg *ssoProviderConfig, discovery *ssoDiscovery,
++	st ssoState, tokenResp *ssoTokenResponse) (*ssoIdentity, error) {
++	req, err := http.NewRequestWithContext(ctx, http.MethodGet, discovery.JWKSURI, nil)
++	if err != nil {
++		return nil, err
++	}
++	req.Header.Set("Accept", "application/json")
++	req.Header.Set("User-Agent", "Cloudreve-SSO/4.20")
++	resp, err := ssoHTTPClient().Do(req)
++	if err != nil {
++		return nil, fmt.Errorf("failed to fetch SSO signing keys: %w", err)
++	}
++	defer resp.Body.Close()
++	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
++	if err != nil {
++		return nil, err
++	}
++	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
++		return nil, fmt.Errorf("SSO signing key endpoint returned HTTP %d", resp.StatusCode)
++	}
++	var jwks ssoJWKS
++	if err := json.Unmarshal(body, &jwks); err != nil {
++		return nil, fmt.Errorf("invalid SSO signing keys: %w", err)
++	}
++	if len(jwks.Keys) == 0 {
++		return nil, fmt.Errorf("SSO provider returned no signing keys")
++	}
++
++	claims := &ssoIDTokenClaims{}
++	parsed, err := jwt.ParseWithClaims(tokenResp.IDToken, claims, ssoJWKSKeyFunc(&jwks),
++		jwt.WithValidMethods([]string{"RS256", "RS384", "RS512", "PS256", "PS384", "PS512",
++			"ES256", "ES384", "ES512", "EdDSA"}),
++		jwt.WithIssuer(discovery.Issuer),
++		jwt.WithAudience(cfg.ClientID),
++		jwt.WithExpirationRequired(),
++		jwt.WithLeeway(30*time.Second),
++	)
++	if err != nil || parsed == nil || !parsed.Valid {
++		return nil, fmt.Errorf("invalid SSO ID token: %w", err)
++	}
++	if subtle.ConstantTimeCompare([]byte(claims.Nonce), []byte(st.Nonce)) != 1 {
++		return nil, fmt.Errorf("SSO ID token nonce mismatch")
++	}
++	if claims.Subject == "" {
++		return nil, fmt.Errorf("SSO ID token has no subject")
++	}
++
++	email := strings.TrimSpace(claims.Email)
++	verified := email != "" && ssoBoolTrue(claims.EmailVerified)
++	nickname := strings.TrimSpace(claims.Name)
++	if nickname == "" {
++		nickname = strings.TrimSpace(claims.PreferredUsername)
++	}
++
++	if discovery.UserInfoEndpoint != "" && tokenResp.AccessToken != "" {
++		info, err := fetchSSOUserInfo(ctx, discovery.UserInfoEndpoint, tokenResp.AccessToken)
++		if err != nil {
++			if !verified {
++				return nil, err
++			}
++		} else {
++			if info.Sub != "" && info.Sub != claims.Subject {
++				return nil, fmt.Errorf("SSO userinfo subject does not match ID token")
++			}
++			if (!verified || email == "") && strings.TrimSpace(info.Email) != "" {
++				if ssoBoolTrue(info.EmailVerified) {
++					email = strings.TrimSpace(info.Email)
++					verified = true
++				}
++			}
++			if nickname == "" {
++				nickname = strings.TrimSpace(info.Name)
++			}
++			if nickname == "" {
++				nickname = strings.TrimSpace(info.PreferredUsername)
++			}
++		}
++	}
++	if email == "" || !verified {
++		return nil, fmt.Errorf("SSO provider did not return a verified email address")
++	}
++	normalizedEmail, err := normalizeSSOEmail(email)
++	if err != nil {
++		return nil, err
++	}
++	return &ssoIdentity{email: normalizedEmail, nickname: sanitizeSSONickname(nickname)}, nil
++}
++
++type ssoIdentity struct {
++	email    string
++	nickname string
++}
++
++func sanitizeSSONickname(raw string) string {
++	raw = strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ", "\t", " ").Replace(raw))
++	if utf8.RuneCountInString(raw) > 100 {
++		raw = string([]rune(raw)[:100])
++	}
++	return raw
++}
++
++func ssoLanguage(c *gin.Context) string {
++	accept := strings.ToLower(c.GetHeader("Accept-Language"))
++	if strings.HasPrefix(strings.TrimSpace(strings.Split(accept, ",")[0]), "zh") {
++		return "zh-CN"
++	}
++	return "en-US"
++}
++
++func resolveSSOUser(c *gin.Context, dep dependency.Dep, email, nickname string, allowAutoCreate bool) (*ent.User, error) {
++	loadCtx := context.WithValue(c.Request.Context(), inventory.LoadUserGroup{}, true)
++	u, err := dep.UserClient().GetByEmail(loadCtx, email)
++	if err == nil {
++		switch u.Status {
++		case userent.StatusManualBanned, userent.StatusSysBanned:
++			return nil, serializer.NewError(serializer.CodeUserBaned, "This account has been blocked", nil)
++		case userent.StatusInactive:
++			return nil, serializer.NewError(serializer.CodeUserNotActivated, "This account is not activated", nil)
++		case userent.StatusActive:
++			if u.TwoFactorSecret != "" {
++				return nil, serializer.NewError(serializer.CodeParamErr,
++					"This account requires two-factor authentication. Please sign in with your password.", nil)
++			}
++			return u, nil
++		default:
++			return nil, serializer.NewError(serializer.CodeUserBaned, "This account is not available", nil)
++		}
++	}
++	if !ent.IsNotFound(err) {
++		return nil, serializer.NewError(serializer.CodeDBError, "Failed to load SSO user", err)
++	}
++	if !allowAutoCreate {
++		return nil, serializer.NewError(serializer.CodeNotFound,
++			"No account is linked to this SSO identity and automatic account creation is disabled", nil)
++	}
++
++	nick := sanitizeSSONickname(nickname)
++	if nick == "" {
++		local := strings.Split(email, "@")[0]
++		nick = sanitizeSSONickname(local)
++	}
++	created, err := dep.UserClient().Create(loadCtx, &inventory.NewUserArgs{
++		Email:         email,
++		Nick:          nick,
++		PlainPassword: "",
++		Status:        userent.StatusActive,
++		GroupID:       dep.SettingProvider().DefaultGroup(c),
++		Language:      ssoLanguage(c),
++	})
++	if err != nil {
++		// A concurrent callback may have created the account already.
++		if existing, getErr := dep.UserClient().GetByEmail(loadCtx, email); getErr == nil &&
++			existing.Status == userent.StatusActive {
++			return existing, nil
++		}
++		return nil, serializer.NewError(serializer.CodeDBError, "Failed to create SSO user", err)
++	}
++	if reloaded, err := dep.UserClient().GetByEmail(loadCtx, email); err == nil {
++		return reloaded, nil
++	}
++	return created, nil
++}

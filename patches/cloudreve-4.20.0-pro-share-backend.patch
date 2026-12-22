@@ -1,0 +1,553 @@
+diff --git a/inventory/types/types.go b/inventory/types/types.go
+index dd71b2d..45d2843 100644
+--- a/inventory/types/types.go
++++ b/inventory/types/types.go
+@@ -1,6 +1,8 @@
+ package types
+ 
+ import (
++	"fmt"
++	"strings"
+ 	"time"
+ )
+ 
+@@ -36,6 +38,8 @@ type (
+ 		MaxWalkedFiles        int                    `json:"max_walked_files,omitempty"`
+ 		TrashRetention        int                    `json:"trash_retention,omitempty"`
+ 		RedirectedSource      bool                   `json:"redirected_source,omitempty"`
++		// EscalateAnonymity allows members of this group to grant write permissions to anonymous share visitors.
++		EscalateAnonymity bool `json:"esclate_anonymity,omitempty"`
+ 		// AllowedStoragePolicies lists storage policies this group may use other than its default one.
+ 		AllowedStoragePolicies []int `json:"allowed_storage_policies,omitempty"`
+ 	}
+@@ -231,6 +235,8 @@ type (
+ 		ShowReadMe bool `json:"show_read_me,omitempty"`
+ 		// Owner-private note for identifying this share link
+ 		Note string `json:"note,omitempty"`
++		// Permissions granted to visitors of this share link (create, upload, modify, delete).
++		Permissions []string `json:"permissions,omitempty"`
+ 	}
+ 
+ 	OAuthClientProps struct {
+@@ -269,6 +275,50 @@ const (
+ 	GroupPermissionUniqueRedirectDirectLink
+ )
+ 
++const (
++	SharePermissionCreate = "create"
++	SharePermissionUpload = "upload"
++	SharePermissionModify = "modify"
++	SharePermissionDelete = "delete"
++)
++
++// NormalizeSharePermissions validates and de-duplicates permissions granted to share visitors.
++func NormalizeSharePermissions(input []string) ([]string, error) {
++	allowed := map[string]bool{
++		SharePermissionCreate: true,
++		SharePermissionUpload: true,
++		SharePermissionModify: true,
++		SharePermissionDelete: true,
++	}
++	seen := make(map[string]bool, len(input))
++	for _, raw := range input {
++		permission := strings.ToLower(strings.TrimSpace(raw))
++		if permission == "" {
++			continue
++		}
++		if !allowed[permission] {
++			return nil, fmt.Errorf("invalid share permission %q", raw)
++		}
++		if !seen[permission] {
++			seen[permission] = true
++		}
++	}
++
++	result := make([]string, 0, len(seen))
++	for _, permission := range []string{
++		SharePermissionCreate,
++		SharePermissionUpload,
++		SharePermissionModify,
++		SharePermissionDelete,
++	} {
++		if seen[permission] {
++			result = append(result, permission)
++		}
++	}
++
++	return result, nil
++}
++
+ const (
+ 	NodeCapabilityNone NodeCapability = iota
+ 	NodeCapabilityCreateArchive
+diff --git a/pkg/filemanager/fs/dbfs/dbfs.go b/pkg/filemanager/fs/dbfs/dbfs.go
+index e82c78e..1b37929 100644
+--- a/pkg/filemanager/fs/dbfs/dbfs.go
++++ b/pkg/filemanager/fs/dbfs/dbfs.go
+@@ -80,6 +80,7 @@ type DBFS struct {
+ 	cache               cache.Driver
+ 	stateKv             cache.Driver
+ 	mu                  sync.Mutex
++	shareWriteAuth      bool
+ 	encryptorFactory    encrypt.CryptorFactory
+ 	eventHub            eventhub.EventHub
+ }
+@@ -451,7 +452,7 @@ func (f *DBFS) Get(ctx context.Context, path *fs.URI, opts ...fs.Option) (fs.Fil
+ 
+ 	// Calculate folder summary if requested
+ 	if o.loadFolderSummary && target != nil && target.Type() == types.FileTypeFolder {
+-		if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && target.OwnerID() != f.user.ID {
++		if !f.bypassOwnerCheck(ctx) && target.OwnerID() != f.user.ID {
+ 			return nil, fs.ErrOwnerOnly
+ 		}
+ 
+@@ -547,7 +548,7 @@ func (f *DBFS) Walk(ctx context.Context, path *fs.URI, depth int, walk fs.WalkFu
+ 	}
+ 
+ 	// Require Read permission
+-	if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && target.OwnerID() != f.user.ID {
++	if !f.bypassOwnerCheck(ctx) && target.OwnerID() != f.user.ID {
+ 		return fs.ErrOwnerOnly
+ 	}
+ 
+@@ -745,6 +746,7 @@ func (f *DBFS) getNavigator(ctx context.Context, path *fs.URI, requiredCapabilit
+ 	)
+ 	f.mu.Lock()
+ 	defer f.mu.Unlock()
++	f.shareWriteAuth = false
+ 	if navigator, ok := f.navigators[navigatorId]; ok {
+ 		res = navigator
+ 	} else {
+@@ -781,6 +783,16 @@ func (f *DBFS) getNavigator(ctx context.Context, path *fs.URI, requiredCapabilit
+ 		res = n
+ 	}
+ 
++	// Share capabilities depend on the link's stored permissions, so load the share before
++	// checking the requested capabilities.
++	if shareNav, ok := res.(*shareNavigator); ok {
++		if shareNav.shareRoot == nil || shareNav.share == nil {
++			if _, err := shareNav.Root(ctx, path); err != nil {
++				return nil, err
++			}
++		}
++	}
++
+ 	// Check fs capabilities
+ 	capabilities := res.Capabilities(false).Capability
+ 	for _, capability := range requiredCapabilities {
+@@ -789,6 +801,17 @@ func (f *DBFS) getNavigator(ctx context.Context, path *fs.URI, requiredCapabilit
+ 		}
+ 	}
+ 
++	if pathFs == constants.FileSystemShare {
++		if shareNav, ok := res.(*shareNavigator); ok && !shareNav.singleFileShare && shareNav.canWrite() {
++			for _, capability := range requiredCapabilities {
++				if isShareWriteCapability(capability) {
++					f.shareWriteAuth = true
++					break
++				}
++			}
++		}
++	}
++
+ 	return res, nil
+ }
+ 
+@@ -858,3 +881,25 @@ func allAncestors(targets []*File) []*ent.File {
+ func WithBypassOwnerCheck(ctx context.Context) context.Context {
+ 	return context.WithValue(ctx, ByPassOwnerCheckCtxKey{}, true)
+ }
++
++// bypassOwnerCheck reports whether ownership checks can be skipped for this operation.
++// Share visitors are allowed through only after getNavigator validated a write capability
++// granted by the share link.
++func (f *DBFS) bypassOwnerCheck(ctx context.Context) bool {
++	if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); ok {
++		return true
++	}
++
++	return f.shareWriteAuth
++}
++
++func isShareWriteCapability(capability NavigatorCapability) bool {
++	switch capability {
++	case NavigatorCapabilityCreateFile, NavigatorCapabilityRenameFile,
++		NavigatorCapabilityUploadFile, NavigatorCapabilityUpdateMetadata,
++		NavigatorCapabilityDeleteFile, NavigatorCapabilitySoftDelete:
++		return true
++	default:
++		return false
++	}
++}
+diff --git a/pkg/filemanager/fs/dbfs/lock.go b/pkg/filemanager/fs/dbfs/lock.go
+index cee880f..b133753 100644
+--- a/pkg/filemanager/fs/dbfs/lock.go
++++ b/pkg/filemanager/fs/dbfs/lock.go
+@@ -76,7 +76,7 @@ func (f *DBFS) Lock(ctx context.Context, d time.Duration, requester *ent.User, z
+ 	}
+ 
+ 	// Lock require create or update permission
+-	if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && ancestor.Owner().ID != requester.ID {
++	if !f.bypassOwnerCheck(ctx) && ancestor.Owner().ID != requester.ID {
+ 		return nil, fs.ErrOwnerOnly
+ 	}
+ 
+diff --git a/pkg/filemanager/fs/dbfs/manage.go b/pkg/filemanager/fs/dbfs/manage.go
+index fae69cf..5a7bd87 100644
+--- a/pkg/filemanager/fs/dbfs/manage.go
++++ b/pkg/filemanager/fs/dbfs/manage.go
+@@ -57,7 +57,7 @@ func (f *DBFS) Create(ctx context.Context, path *fs.URI, fileType types.FileType
+ 			WithError(fmt.Errorf("object with the same name but different type %v already exist", ancestor.Type()))
+ 	}
+ 
+-	if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && ancestor.Owner().ID != f.user.ID {
++	if !f.bypassOwnerCheck(ctx) && ancestor.Owner().ID != f.user.ID {
+ 		return nil, fs.ErrOwnerOnly
+ 	}
+ 
+@@ -162,7 +162,7 @@ func (f *DBFS) Rename(ctx context.Context, path *fs.URI, newName string) (fs.Fil
+ 	}
+ 	oldName := target.Name()
+ 
+-	if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && target.Owner().ID != f.user.ID {
++	if !f.bypassOwnerCheck(ctx) && target.Owner().ID != f.user.ID {
+ 		return nil, nil, fs.ErrOwnerOnly
+ 	}
+ 
+@@ -265,7 +265,7 @@ func (f *DBFS) SoftDelete(ctx context.Context, path ...*fs.URI) error {
+ 			continue
+ 		}
+ 
+-		if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && target.Owner().ID != f.user.ID {
++		if !f.bypassOwnerCheck(ctx) && target.Owner().ID != f.user.ID {
+ 			ae.Add(p.String(), fs.ErrOwnerOnly.WithError(fmt.Errorf("only file owner can delete file without trash bin")))
+ 			continue
+ 		}
+@@ -358,7 +358,7 @@ func (f *DBFS) Delete(ctx context.Context, path []*fs.URI, opts ...fs.Option) ([
+ 			continue
+ 		}
+ 
+-		if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !o.SysSkipSoftDelete && !ok && target.Owner().ID != f.user.ID {
++		if !o.SysSkipSoftDelete && !f.bypassOwnerCheck(ctx) && target.Owner().ID != f.user.ID {
+ 			ae.Add(p.String(), fs.ErrOwnerOnly)
+ 			continue
+ 		}
+@@ -421,7 +421,7 @@ func (f *DBFS) VersionControl(ctx context.Context, path *fs.URI, versionId int,
+ 		return nil, fmt.Errorf("failed to get target file: %w", err)
+ 	}
+ 
+-	if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && target.Owner().ID != f.user.ID {
++	if !f.bypassOwnerCheck(ctx) && target.Owner().ID != f.user.ID {
+ 		return nil, fs.ErrOwnerOnly
+ 	}
+ 
+@@ -538,7 +538,7 @@ func (f *DBFS) MoveOrCopy(ctx context.Context, path []*fs.URI, dst *fs.URI, isCo
+ 		return nil, fmt.Errorf("faield to get destination folder: %w", err)
+ 	}
+ 
+-	if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && destination.Owner().ID != f.user.ID {
++	if !f.bypassOwnerCheck(ctx) && destination.Owner().ID != f.user.ID {
+ 		return nil, fs.ErrOwnerOnly
+ 	}
+ 
+@@ -574,7 +574,7 @@ func (f *DBFS) MoveOrCopy(ctx context.Context, path []*fs.URI, dst *fs.URI, isCo
+ 			continue
+ 		}
+ 
+-		if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && target.Owner().ID != f.user.ID {
++		if !f.bypassOwnerCheck(ctx) && target.Owner().ID != f.user.ID {
+ 			ae.Add(p.String(), fs.ErrOwnerOnly)
+ 			continue
+ 		}
+diff --git a/pkg/filemanager/fs/dbfs/policy.go b/pkg/filemanager/fs/dbfs/policy.go
+index 88f82f8..f598fdb 100644
+--- a/pkg/filemanager/fs/dbfs/policy.go
++++ b/pkg/filemanager/fs/dbfs/policy.go
+@@ -75,7 +75,7 @@ func (f *DBFS) SetStoragePolicy(ctx context.Context, uri *fs.URI, policyID int)
+ 		return fs.ErrNotSupportedAction.WithError(fmt.Errorf("storage policy can only be assigned to a folder"))
+ 	}
+ 
+-	if _, byPass := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !byPass && target.OwnerID() != f.user.ID {
++	if !f.bypassOwnerCheck(ctx) && target.OwnerID() != f.user.ID {
+ 		return fs.ErrOwnerOnly.WithError(fmt.Errorf("only file owner can modify the directory storage policy"))
+ 	}
+ 
+diff --git a/pkg/filemanager/fs/dbfs/props.go b/pkg/filemanager/fs/dbfs/props.go
+index 04b3964..eb31e87 100644
+--- a/pkg/filemanager/fs/dbfs/props.go
++++ b/pkg/filemanager/fs/dbfs/props.go
+@@ -72,7 +72,7 @@ func (f *DBFS) PatchMetadata(ctx context.Context, path []*fs.URI, metas ...fs.Me
+ 		}
+ 
+ 		// Require Update permission
+-		if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && target.OwnerID() != f.user.ID {
++		if !f.bypassOwnerCheck(ctx) && target.OwnerID() != f.user.ID {
+ 			return fs.ErrOwnerOnly.WithError(fmt.Errorf("permission denied"))
+ 		}
+ 
+diff --git a/pkg/filemanager/fs/dbfs/share_navigator.go b/pkg/filemanager/fs/dbfs/share_navigator.go
+index 0caf021..df07577 100644
+--- a/pkg/filemanager/fs/dbfs/share_navigator.go
++++ b/pkg/filemanager/fs/dbfs/share_navigator.go
+@@ -125,6 +125,7 @@ func (n *shareNavigator) Root(ctx context.Context, path *fs.URI) (*File, error)
+ 	}
+ 
+ 	n.owner = share.Edges.User
++	n.share = share
+ 
+ 	// Check password
+ 	if share.Password != "" && share.Password != path.Password() {
+@@ -268,8 +269,36 @@ func (n *shareNavigator) latestSharedSingleFile(ctx context.Context) (*File, err
+ }
+ 
+ func (n *shareNavigator) Capabilities(isSearching bool) *fs.NavigatorProps {
++	// Start from the read-only capabilities available to share visitors.
++	capabilities := boolset.BooleanSet(append([]byte(nil), (*shareNavigatorCapability)...))
++	if n.share != nil && n.share.Props != nil && !n.singleFileShare {
++		hasWritePermission := false
++		for _, permission := range n.share.Props.Permissions {
++			switch permission {
++			case types.SharePermissionCreate:
++				boolset.Set(NavigatorCapabilityCreateFile, true, &capabilities)
++				hasWritePermission = true
++			case types.SharePermissionUpload:
++				boolset.Set(NavigatorCapabilityUploadFile, true, &capabilities)
++				hasWritePermission = true
++			case types.SharePermissionModify:
++				boolset.Set(NavigatorCapabilityRenameFile, true, &capabilities)
++				boolset.Set(NavigatorCapabilityUpdateMetadata, true, &capabilities)
++				hasWritePermission = true
++			case types.SharePermissionDelete:
++				boolset.Set(NavigatorCapabilitySoftDelete, true, &capabilities)
++				hasWritePermission = true
++			}
++		}
++		// All write operations first acquire a lock on the target/ancestor and the
++		// DBFS write paths request LockFile alongside their write capability.
++		if hasWritePermission {
++			boolset.Set(NavigatorCapabilityLockFile, true, &capabilities)
++		}
++	}
++
+ 	res := &fs.NavigatorProps{
+-		Capability:            shareNavigatorCapability,
++		Capability:            &capabilities,
+ 		OrderDirectionOptions: fullOrderDirectionOption,
+ 		OrderByOptions:        fullOrderByOption,
+ 		MaxPageSize:           n.config.MaxPageSize,
+@@ -283,6 +312,10 @@ func (n *shareNavigator) Capabilities(isSearching bool) *fs.NavigatorProps {
+ 	return res
+ }
+ 
++func (n *shareNavigator) canWrite() bool {
++	return n.share != nil && n.share.Props != nil && len(n.share.Props.Permissions) > 0
++}
++
+ func (n *shareNavigator) FollowTx(ctx context.Context) (func(), error) {
+ 	if _, ok := ctx.Value(inventory.TxCtx{}).(*inventory.Tx); !ok {
+ 		return nil, fmt.Errorf("navigator: no inherited transaction found in context")
+diff --git a/pkg/filemanager/fs/dbfs/upload.go b/pkg/filemanager/fs/dbfs/upload.go
+index 29e9378..b5c0b5d 100644
+--- a/pkg/filemanager/fs/dbfs/upload.go
++++ b/pkg/filemanager/fs/dbfs/upload.go
+@@ -8,6 +8,7 @@ import (
+ 	"path"
+ 	"time"
+ 
++	"github.com/cloudreve/Cloudreve/v4/application/constants"
+ 	"github.com/cloudreve/Cloudreve/v4/ent"
+ 	"github.com/cloudreve/Cloudreve/v4/inventory"
+ 	"github.com/cloudreve/Cloudreve/v4/inventory/types"
+@@ -34,8 +35,8 @@ func (f *DBFS) PreValidateUpload(ctx context.Context, dst *fs.URI, files ...fs.P
+ 	}
+ 
+ 	// check ownership
+-	if f.user.ID != dstFile.OwnerID() {
+-		return fmt.Errorf("failed to evaluate permission: %w", err)
++	if !f.bypassOwnerCheck(ctx) && f.user.ID != dstFile.OwnerID() {
++		return fs.ErrOwnerOnly
+ 	}
+ 
+ 	total := int64(0)
+@@ -107,7 +108,7 @@ func (f *DBFS) PrepareUpload(ctx context.Context, req *fs.UploadRequest, opts ..
+ 		return nil, fs.ErrPathNotExist
+ 	}
+ 
+-	if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && ancestor.OwnerID() != f.user.ID {
++	if !f.bypassOwnerCheck(ctx) && ancestor.OwnerID() != f.user.ID {
+ 		return nil, fs.ErrOwnerOnly
+ 	}
+ 
+@@ -400,6 +401,13 @@ func (f *DBFS) CancelUploadSession(ctx context.Context, path *fs.URI, sessionID
+ 		return nil, nil, serializer.NewError(serializer.CodeNotFound, "Upload session not found", nil)
+ 	}
+ 
++	// Share visitors may cancel their own upload if the link allows uploading.
++	if path.FileSystem() == constants.FileSystemShare {
++		if _, err := f.getNavigator(ctx, path, NavigatorCapabilityUploadFile); err != nil {
++			return nil, nil, err
++		}
++	}
++
+ 	// Confirm locks on placeholder file
+ 	if session != nil && session.LockToken != "" {
+ 		release, ls, err := f.ConfirmLock(ctx, file, file.Uri(false), session.LockToken)
+@@ -409,7 +417,7 @@ func (f *DBFS) CancelUploadSession(ctx context.Context, path *fs.URI, sessionID
+ 		}
+ 	}
+ 
+-	if _, ok := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !ok && filePrivate.OwnerID() != f.user.ID {
++	if !f.bypassOwnerCheck(ctx) && filePrivate.OwnerID() != f.user.ID {
+ 		return nil, nil, fs.ErrOwnerOnly
+ 	}
+ 
+diff --git a/pkg/filemanager/manager/manager.go b/pkg/filemanager/manager/manager.go
+index 6459f5e..20f0d4f 100644
+--- a/pkg/filemanager/manager/manager.go
++++ b/pkg/filemanager/manager/manager.go
+@@ -128,6 +128,7 @@ type (
+ 		ShareView       bool
+ 		ShowReadMe      bool
+ 		Note            string
++		Permissions     []string
+ 	}
+ 
+ 	FullTextSearchResults struct {
+diff --git a/pkg/filemanager/manager/operation.go b/pkg/filemanager/manager/operation.go
+index e4082aa..b81d6d2 100644
+--- a/pkg/filemanager/manager/operation.go
++++ b/pkg/filemanager/manager/operation.go
+@@ -330,6 +330,13 @@ func (l *manager) CreateOrUpdateShare(ctx context.Context, path *fs.URI, args *C
+ 		return nil, serializer.NewError(serializer.CodeNoPermissionErr, "cannot share symbolic file", nil)
+ 	}
+ 
++	permissions, err := types.NormalizeSharePermissions(args.Permissions)
++	if err != nil {
++		return nil, serializer.NewError(serializer.CodeParamErr, err.Error(), err)
++	}
++	if len(permissions) > 0 && file.Type() != types.FileTypeFolder {
++		return nil, serializer.NewError(serializer.CodeParamErr, "permissions can only be granted for folder shares", nil)
++	}
+ 	var existed *ent.Share
+ 	shareClient := l.dep.ShareClient()
+ 	if args.ExistedShareID != 0 {
+@@ -344,6 +351,27 @@ func (l *manager) CreateOrUpdateShare(ctx context.Context, path *fs.URI, args *C
+ 		}
+ 	}
+ 
++	if len(permissions) > 0 {
++		group := l.user.Edges.Group
++		groupAllowed := group != nil && group.Settings != nil && group.Settings.EscalateAnonymity
++		if !groupAllowed {
++			// Permissions already granted to an existing share may be kept or revoked, but new
++			// write permissions cannot be granted while the group disallows escalation.
++			existingPermissions := map[string]bool{}
++			if existed != nil && existed.Props != nil {
++				for _, permission := range existed.Props.Permissions {
++					existingPermissions[permission] = true
++				}
++			}
++			for _, permission := range permissions {
++				if !existingPermissions[permission] {
++					return nil, serializer.NewError(serializer.CodeGroupNotAllowed,
++						"Group does not allow granting write permissions to anonymous share visitors", nil)
++				}
++			}
++		}
++	}
++
+ 	password := ""
+ 	if args.IsPrivate {
+ 		password = args.Password
+@@ -353,9 +381,10 @@ func (l *manager) CreateOrUpdateShare(ctx context.Context, path *fs.URI, args *C
+ 	}
+ 
+ 	props := &types.ShareProps{
+-		ShareView:  args.ShareView,
+-		ShowReadMe: args.ShowReadMe,
+-		Note:       sanitizeShareNote(args.Note),
++		ShareView:   args.ShareView,
++		ShowReadMe:  args.ShowReadMe,
++		Note:        sanitizeShareNote(args.Note),
++		Permissions: permissions,
+ 	}
+ 
+ 	share, err := shareClient.Upsert(ctx, &inventory.CreateShareParams{
+diff --git a/service/explorer/response.go b/service/explorer/response.go
+index 3d84254..51c2023 100644
+--- a/service/explorer/response.go
++++ b/service/explorer/response.go
+@@ -333,6 +333,7 @@ type Share struct {
+ 	Url               string          `json:"url"`
+ 	ShowReadMe        bool            `json:"show_readme,omitempty"`
+ 	Size              int64           `json:"size"`
++	Permissions       []string        `json:"permissions,omitempty"`
+ 
+ 	// Only viewable by owner
+ 	IsPrivate bool   `json:"is_private,omitempty"`
+@@ -362,6 +363,9 @@ func BuildShare(ctx context.Context, s *ent.Share, base *url.URL, hasher hashid.
+ 		SourceType:        util.ToPtr(t),
+ 		PasswordProtected: s.Password != "",
+ 	}
++	if s.Props != nil {
++		res.Permissions = s.Props.Permissions
++	}
+ 
+ 	if unlocked {
+ 		res.RemainDownloads = s.RemainDownloads
+diff --git a/service/share/manage.go b/service/share/manage.go
+index 5aa679d..a8480be 100644
+--- a/service/share/manage.go
++++ b/service/share/manage.go
+@@ -20,14 +20,15 @@ import (
+ type (
+ 	// ShareCreateService 创建新分享服务
+ 	ShareCreateService struct {
+-		Uri             string `json:"uri" binding:"required"`
+-		IsPrivate       bool   `json:"is_private"`
+-		Password        string `json:"password" binding:"omitempty,max=32,alphanum"`
+-		RemainDownloads int    `json:"downloads"`
+-		Expire          int    `json:"expire"`
+-		ShareView       bool   `json:"share_view"`
+-		ShowReadMe      bool   `json:"show_readme"`
+-		Note            string `json:"note" binding:"omitempty,max=100"`
++		Uri             string   `json:"uri" binding:"required"`
++		IsPrivate       bool     `json:"is_private"`
++		Password        string   `json:"password" binding:"omitempty,max=32,alphanum"`
++		RemainDownloads int      `json:"downloads"`
++		Expire          int      `json:"expire"`
++		ShareView       bool     `json:"share_view"`
++		ShowReadMe      bool     `json:"show_readme"`
++		Note            string   `json:"note" binding:"omitempty,max=100"`
++		Permissions     []string `json:"permissions"`
+ 	}
+ 	ShareCreateParamCtx struct{}
+ 
+@@ -92,6 +93,7 @@ func (service *ShareCreateService) Upsert(c *gin.Context, existed int) (string,
+ 		ShareView:       service.ShareView,
+ 		ShowReadMe:      service.ShowReadMe,
+ 		Note:            service.Note,
++		Permissions:     service.Permissions,
+ 	})
+ 	if err != nil {
+ 		return "", err
+diff --git a/service/user/response.go b/service/user/response.go
+index 100d62f..a89cac9 100644
+--- a/service/user/response.go
++++ b/service/user/response.go
+@@ -127,6 +127,7 @@ type Group struct {
+ 	Permission          *boolset.BooleanSet `json:"permission,omitempty"`
+ 	DirectLinkBatchSize int                 `json:"direct_link_batch_size,omitempty"`
+ 	TrashRetention      int                 `json:"trash_retention,omitempty"`
++	EsclateAnonymity    bool                `json:"esclate_anonymity,omitempty"`
+ }
+ 
+ type storage struct {
+@@ -216,6 +217,7 @@ func BuildGroup(group *ent.Group, idEncoder hashid.Encoder) *Group {
+ 		Permission:          group.Permissions,
+ 		DirectLinkBatchSize: group.Settings.SourceBatchSize,
+ 		TrashRetention:      group.Settings.TrashRetention,
++		EsclateAnonymity:    group.Settings.EscalateAnonymity,
+ 	}
+ }
+ 

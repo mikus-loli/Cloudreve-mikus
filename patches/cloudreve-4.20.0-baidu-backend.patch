@@ -1,0 +1,2247 @@
+diff --git a/application/application.go b/application/application.go
+index 0380872aa25c2336c4899544b24f5f0ad7e18b69..b80e6d537d9c3c65e9d096031810e62400e9a601 100644
+--- a/application/application.go
++++ b/application/application.go
+@@ -17,6 +17,7 @@ import (
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/conf"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/crontab"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/email"
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/baidu"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/onedrive"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/logging"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/setting"
+@@ -91,8 +92,13 @@ func (s *server) Start() error {
+ 		if err != nil {
+ 			return fmt.Errorf("faield to retrieve OneDrive credentials for CredManager: %w", err)
+ 		}
++		baiduCredentials, err := baidu.RetrieveBaiduCredentials(context.Background(), s.dep.StoragePolicyClient())
++		if err != nil {
++			return fmt.Errorf("failed to retrieve Baidu Netdisk credentials for CredManager: %w", err)
++		}
++		credentials = append(credentials, baiduCredentials...)
+ 		if err := s.dep.CredManager().Upsert(context.Background(), credentials...); err != nil {
+-			return fmt.Errorf("failed to upsert OneDrive credentials to CredManager: %w", err)
++			return fmt.Errorf("failed to upsert OAuth credentials to CredManager: %w", err)
+ 		}
+ 		crontab.Register(setting.CronTypeOauthCredRefresh, func(ctx context.Context) {
+ 			dep := dependency.FromContext(ctx)
+diff --git a/inventory/policy.go b/inventory/policy.go
+index 285c01b1aa3472319cf4ccd821b693ea4248fef9..10ae3994a0334d99c81cf268a1b09d6b47bb523f 100644
+--- a/inventory/policy.go
++++ b/inventory/policy.go
+@@ -125,7 +125,7 @@ func (c *storagePolicyClient) Upsert(ctx context.Context, policy *ent.StoragePol
+ 		SetSettings(policy.Settings).
+ 		SetNillableNodeID(nodeId)
+ 
+-	if policy.Type != types.PolicyTypeOd {
++	if policy.Type != types.PolicyTypeOd && policy.Type != types.PolicyTypeBaidu {
+ 		updateQuery.SetAccessKey(policy.AccessKey)
+ 	}
+ 
+diff --git a/inventory/types/types.go b/inventory/types/types.go
+index 7c858e3a36fe3d1937e13d5697026a7458b6971e..fb121ee28e42246a6cf942e5d7ae71d88881484e 100644
+--- a/inventory/types/types.go
++++ b/inventory/types/types.go
+@@ -60,6 +60,8 @@ type (
+ 		InternalProxy bool `json:"internal_proxy,omitempty"`
+ 		// OdDriver OneDrive 驱动器定位符
+ 		OdDriver string `json:"od_driver,omitempty"`
++		// BaiduRoot is the application root directory on Baidu Netdisk.
++		BaiduRoot string `json:"baidu_root,omitempty"`
+ 		// Region 区域代码
+ 		Region string `json:"region,omitempty"`
+ 		// ServerSideEndpoint 服务端请求使用的 Endpoint，为空时使用 Policy.Server 字段
+@@ -311,6 +313,7 @@ const (
+ 	PolicyTypeOd     = "onedrive"
+ 	PolicyTypeRemote = "remote"
+ 	PolicyTypeObs    = "obs"
++	PolicyTypeBaidu  = "baidu"
+ )
+ 
+ const (
+diff --git a/pkg/credmanager/credmanager.go b/pkg/credmanager/credmanager.go
+index b47deb0c3780c4275024afae110829faef3f615b..86a8b9c1b8e0a263de1f7a36b4a1be0b6aaba4fa 100644
+--- a/pkg/credmanager/credmanager.go
++++ b/pkg/credmanager/credmanager.go
+@@ -82,22 +82,16 @@ func (m *credManager) Upsert(ctx context.Context, cred ...Credential) error {
+ }
+ 
+ func (m *credManager) Obtain(ctx context.Context, key string) (Credential, error) {
+-	m.mu.RLock()
++	l := logging.FromContext(ctx)
++	lock := m.keyLock(key)
++	lock.Lock()
++	defer lock.Unlock()
++
+ 	itemRaw, ok := m.kv.Get(key)
+ 	if !ok {
+-		m.mu.RUnlock()
+ 		return nil, fmt.Errorf("credential not found for key %q: %w", key, ErrNotFound)
+ 	}
+-
+-	l := logging.FromContext(ctx)
+-
+ 	item := itemRaw.(Credential)
+-	if _, ok := m.locks[key]; !ok {
+-		m.locks[key] = &sync.Mutex{}
+-	}
+-	m.locks[key].Lock()
+-	defer m.locks[key].Unlock()
+-	m.mu.RUnlock()
+ 
+ 	if item.Expiry().After(time.Now()) {
+ 		// Credential is still valid
+@@ -119,19 +113,35 @@ func (m *credManager) Obtain(ctx context.Context, key string) (Credential, error
+ 	return newCred, nil
+ }
+ 
++func (m *credManager) keyLock(key string) *sync.Mutex {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	lock, ok := m.locks[key]
++	if !ok {
++		lock = &sync.Mutex{}
++		m.locks[key] = lock
++	}
++	return lock
++}
++
+ func (m *credManager) RefreshAll(ctx context.Context) {
+ 	m.mu.RLock()
+-	defer m.mu.RUnlock()
++	keys := make([]string, 0, len(m.locks))
++	for key := range m.locks {
++		keys = append(keys, key)
++	}
++	m.mu.RUnlock()
+ 
+ 	l := logging.FromContext(ctx)
+-	for key := range m.locks {
++	for _, key := range keys {
+ 		l.Info("Refreshing credential for key %q...", key)
+-		m.locks[key].Lock()
+-		defer m.locks[key].Unlock()
++		lock := m.keyLock(key)
++		lock.Lock()
+ 
+ 		itemRaw, ok := m.kv.Get(key)
+ 		if !ok {
+ 			l.Warning("Credential not found for key %q", key)
++			lock.Unlock()
+ 			continue
+ 		}
+ 
+@@ -139,6 +149,7 @@ func (m *credManager) RefreshAll(ctx context.Context) {
+ 		newCred, err := item.Refresh(ctx)
+ 		if err != nil {
+ 			l.Warning("Failed to refresh credential for key %q: %s", key, err)
++			lock.Unlock()
+ 			continue
+ 		}
+ 
+@@ -146,6 +157,7 @@ func (m *credManager) RefreshAll(ctx context.Context) {
+ 		if err := m.kv.Set(key, newCred, 0); err != nil {
+ 			l.Warning("Failed to update credential in KV for key %q: %s", key, err)
+ 		}
++		lock.Unlock()
+ 	}
+ }
+ 
+diff --git a/pkg/filemanager/driver/baidu/baidu.go b/pkg/filemanager/driver/baidu/baidu.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..582595ad56ba42abc6e60d15ec607b6262d170a4
+--- /dev/null
++++ b/pkg/filemanager/driver/baidu/baidu.go
+@@ -0,0 +1,243 @@
++package baidu
++
++import (
++	"context"
++	"errors"
++	"net/http"
++	"os"
++	"path"
++	"strings"
++	"time"
++
++	"github.com/cloudreve/Cloudreve/v4/ent"
++	"github.com/cloudreve/Cloudreve/v4/inventory/types"
++	"github.com/cloudreve/Cloudreve/v4/pkg/boolset"
++	"github.com/cloudreve/Cloudreve/v4/pkg/conf"
++	"github.com/cloudreve/Cloudreve/v4/pkg/credmanager"
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver"
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/fs"
++	"github.com/cloudreve/Cloudreve/v4/pkg/logging"
++	"github.com/cloudreve/Cloudreve/v4/pkg/setting"
++)
++
++const defaultRoot = "/apps/cloudreve"
++
++var features = &boolset.BooleanSet{}
++
++func init() {
++	boolset.Sets(map[driver.HandlerCapability]bool{
++		driver.HandlerCapabilityProxyRequired: true,
++	}, features)
++}
++
++// Driver is the Baidu Netdisk storage policy adapter. Uploads are relayed
++// through Cloudreve and files are always downloaded via Cloudreve's internal
++// proxy so the storage credential stays on the server.
++type Driver struct {
++	policy *ent.StoragePolicy
++	client *apiClient
++	l      logging.Logger
++}
++
++func New(ctx context.Context, policy *ent.StoragePolicy, settings setting.Provider,
++	config conf.ConfigProvider, l logging.Logger, cred credmanager.CredManager) (*Driver, error) {
++	if policy.Settings == nil {
++		policy.Settings = &types.PolicySetting{}
++	}
++	return &Driver{
++		policy: policy,
++		client: newAPIClient(policy, cred),
++		l:      l,
++	}, nil
++}
++
++// Capabilities implements driver.Handler.
++func (d *Driver) Capabilities() *driver.Capabilities {
++	return &driver.Capabilities{
++		StaticFeatures:      features,
++		MaxSourceExpire:     30 * time.Minute,
++		MinSourceExpire:     0,
++		ThumbProxy:          true,
++		MediaMetaProxy:      false,
++		ThumbSupportAllExts: false,
++	}
++}
++
++func (d *Driver) root() string {
++	root := strings.TrimSpace(d.policy.Settings.BaiduRoot)
++	if root == "" {
++		return defaultRoot
++	}
++	if root == "/" {
++		return "/"
++	}
++	return pathClean(root)
++}
++
++func (d *Driver) remotePath(relative string) string {
++	root := d.root()
++	clean := pathClean(relative)
++	if root == "/" {
++		return clean
++	}
++	if clean == "/" {
++		return root
++	}
++	return path.Join(root, clean)
++}
++
++func (d *Driver) relativePath(remote string) string {
++	root := d.root()
++	remote = pathClean(remote)
++	if root == "/" {
++		return strings.TrimPrefix(remote, "/")
++	}
++	if remote == root {
++		return ""
++	}
++	return strings.TrimPrefix(strings.TrimPrefix(remote, root), "/")
++}
++
++// List lists the remote folder. The returned Source values are relative to the
++// storage policy root so they can be stored directly as Cloudreve entity sources.
++func (d *Driver) List(ctx context.Context, base string, onProgress driver.ListProgressFunc, recursive bool) ([]fs.PhysicalObject, error) {
++	rootBase := strings.Trim(pathClean(base), "/")
++	if base == "/" {
++		rootBase = ""
++	}
++
++	var walk func(relBase string, listThis bool) ([]fs.PhysicalObject, error)
++	walk = func(relBase string, listThis bool) ([]fs.PhysicalObject, error) {
++		remoteDir := d.remotePath(relBase)
++		objects, err := d.client.listDir(ctx, remoteDir)
++		if err != nil {
++			return nil, err
++		}
++		res := make([]fs.PhysicalObject, 0, len(objects))
++		for _, object := range objects {
++			name := object.Name()
++			if name == "" || name == "." || name == ".." {
++				continue
++			}
++			source := name
++			if relBase != "" {
++				source = path.Join(relBase, name)
++			}
++			relative := source
++			if rootBase != "" {
++				relative = strings.TrimPrefix(source, rootBase)
++				relative = strings.TrimPrefix(relative, "/")
++			}
++			lastModify := time.Now()
++			if object.ServerMtime > 0 {
++				lastModify = time.Unix(object.ServerMtime, 0)
++			}
++			res = append(res, fs.PhysicalObject{
++				Name:         name,
++				Source:       source,
++				RelativePath: relative,
++				Size:         object.Size,
++				IsDir:        object.IsDir == 1,
++				LastModify:   lastModify,
++			})
++		}
++		if listThis && onProgress != nil {
++			onProgress(len(objects))
++		}
++		if recursive {
++			for _, object := range objects {
++				if object.IsDir != 1 {
++					continue
++				}
++				name := object.Name()
++				if name == "" || name == "." || name == ".." {
++					continue
++				}
++				subBase := name
++				if relBase != "" {
++					subBase = path.Join(relBase, name)
++				}
++				sub, err := walk(subBase, true)
++				if err != nil {
++					return res, err
++				}
++				res = append(res, sub...)
++			}
++		}
++		return res, nil
++	}
++
++	rootObjects, err := walk(rootBase, true)
++	if err != nil {
++		return nil, err
++	}
++	return rootObjects, nil
++}
++
++func (d *Driver) Put(ctx context.Context, file *fs.UploadRequest) error {
++	return d.upload(ctx, file)
++}
++
++func (d *Driver) Delete(ctx context.Context, files ...string) ([]string, error) {
++	if len(files) == 0 {
++		return nil, nil
++	}
++	remoteToRelative := make(map[string]string, len(files))
++	remote := make([]string, 0, len(files))
++	for _, f := range files {
++		r := d.remotePath(f)
++		remote = append(remote, r)
++		remoteToRelative[r] = f
++	}
++	failedRemote, err := d.client.deletePaths(ctx, remote...)
++	failed := make([]string, 0, len(failedRemote))
++	for _, f := range failedRemote {
++		if rel, ok := remoteToRelative[f]; ok {
++			failed = append(failed, rel)
++		} else {
++			failed = append(failed, d.relativePath(f))
++		}
++	}
++	return failed, err
++}
++
++func (d *Driver) Open(ctx context.Context, path string) (*os.File, error) {
++	return nil, errors.New("not implemented")
++}
++
++func (d *Driver) LocalPath(ctx context.Context, path string) string {
++	return ""
++}
++
++func (d *Driver) Thumb(ctx context.Context, expire *time.Time, ext string, e fs.Entity) (string, error) {
++	return "", errors.New("baidu netdisk does not provide native thumbnails")
++}
++
++func (d *Driver) Source(ctx context.Context, e fs.Entity, args *driver.GetSourceArgs) (string, error) {
++	return d.client.resolveDownloadSource(ctx, d.remotePath(e.Source()))
++}
++
++func (d *Driver) Token(ctx context.Context, uploadSession *fs.UploadSession, file *fs.UploadRequest) (*fs.UploadCredential, error) {
++	return nil, errors.New("baidu netdisk only supports relayed uploads")
++}
++
++func (d *Driver) CancelToken(ctx context.Context, uploadSession *fs.UploadSession) error {
++	return nil
++}
++
++func (d *Driver) CompleteUpload(ctx context.Context, session *fs.UploadSession) error {
++	// Relayed uploads are fully committed inside Put, so there is nothing left
++	// to finalize here.
++	return nil
++}
++
++func (d *Driver) SourceHeaders() http.Header {
++	h := make(http.Header)
++	h.Set("User-Agent", sourceUA)
++	h.Set("Accept-Encoding", "identity")
++	return h
++}
++
++func (d *Driver) MediaMeta(ctx context.Context, path, ext, language string) ([]driver.MediaMeta, error) {
++	return nil, errors.New("not implemented")
++}
+diff --git a/pkg/filemanager/driver/baidu/client.go b/pkg/filemanager/driver/baidu/client.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5627892a63bc7894e4a8455e5c25dcafb9371aaa
+--- /dev/null
++++ b/pkg/filemanager/driver/baidu/client.go
+@@ -0,0 +1,454 @@
++package baidu
++
++import (
++	"bytes"
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"net/http"
++	"net/url"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/cloudreve/Cloudreve/v4/ent"
++	"github.com/cloudreve/Cloudreve/v4/pkg/credmanager"
++)
++
++type apiClient struct {
++	policy     *ent.StoragePolicy
++	cred       credmanager.CredManager
++	http       *http.Client
++	noRedirect *http.Client
++}
++
++var credentialLocks sync.Map
++
++func newHTTPClient() *http.Client {
++	return &http.Client{}
++}
++
++func newAPIClient(policy *ent.StoragePolicy, cred credmanager.CredManager) *apiClient {
++	return &apiClient{
++		policy:     policy,
++		cred:       cred,
++		http:       newHTTPClient(),
++		noRedirect: &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }},
++	}
++}
++
++// sanitizeTransportError strips URL information from transport errors. URLs of
++// Baidu API requests contain access tokens, so they must never be surfaced in
++// logs or responses.
++func sanitizeTransportError(err error) error {
++	if err == nil {
++		return nil
++	}
++	var ue *url.Error
++	if errors.As(err, &ue) {
++		if ue.Err != nil {
++			return ue.Err
++		}
++		return errors.New("request failed")
++	}
++	return err
++}
++
++func (c *apiClient) base() string {
++	return apiBase(c.policy.Server)
++}
++
++func (c *apiClient) credentialLock() *sync.Mutex {
++	lock, _ := credentialLocks.LoadOrStore(CredentialKey(c.policy.ID), &sync.Mutex{})
++	return lock.(*sync.Mutex)
++}
++
++func (c *apiClient) token(ctx context.Context) (string, error) {
++	cred, err := c.cred.Obtain(ctx, CredentialKey(c.policy.ID))
++	if err != nil {
++		if errors.Is(err, credmanager.ErrNotFound) && strings.TrimSpace(c.policy.AccessKey) != "" {
++			seed := Credential{RefreshToken: c.policy.AccessKey, PolicyID: c.policy.ID}
++			fresh, refreshErr := seed.Refresh(ctx)
++			if refreshErr == nil {
++				if upsertErr := c.cred.Upsert(ctx, fresh); upsertErr == nil {
++					cred = fresh
++					err = nil
++				} else {
++					return "", fmt.Errorf("保存百度网盘访问令牌失败: %w", upsertErr)
++				}
++			}
++		}
++	}
++	if err != nil {
++		return "", fmt.Errorf("百度网盘尚未授权或授权已失效，请在存储策略中重新授权: %w", err)
++	}
++	if cred.String() == "" {
++		fresh, refreshErr := c.forceRefreshToken(ctx, "")
++		if refreshErr != nil {
++			return "", fmt.Errorf("百度网盘存储策略缺少有效的访问令牌，请完成设备授权: %w", refreshErr)
++		}
++		return fresh, nil
++	}
++	return cred.String(), nil
++}
++
++func (c *apiClient) forceRefreshToken(ctx context.Context, failedToken string) (string, error) {
++	lock := c.credentialLock()
++	lock.Lock()
++	defer lock.Unlock()
++
++	cred, err := c.cred.Obtain(ctx, CredentialKey(c.policy.ID))
++	if err != nil {
++		return "", fmt.Errorf("百度网盘授权已失效，请重新授权: %w", err)
++	}
++	// Another request may already have refreshed the token while we waited.
++	if cred.String() != "" && cred.String() != failedToken {
++		return cred.String(), nil
++	}
++	fresh, err := cred.Refresh(ctx)
++	if err != nil {
++		return "", fmt.Errorf("刷新百度网盘访问令牌失败，请重新授权: %w", err)
++	}
++	if err := c.cred.Upsert(ctx, fresh); err != nil {
++		return "", fmt.Errorf("保存百度网盘访问令牌失败: %w", err)
++	}
++	if fresh.String() == "" {
++		return "", errors.New("刷新后的百度网盘访问令牌为空")
++	}
++	return fresh.String(), nil
++}
++
++func cloneValues(in url.Values) url.Values {
++	out := make(url.Values, len(in))
++	for k, values := range in {
++		out[k] = append([]string(nil), values...)
++	}
++	return out
++}
++
++func (c *apiClient) apiRequestAt(ctx context.Context, method, base, endpoint string, query, form url.Values) ([]byte, error) {
++	token, err := c.token(ctx)
++	if err != nil {
++		return nil, err
++	}
++
++	var lastErr error
++	for attempt := 0; attempt < 2; attempt++ {
++		q := cloneValues(query)
++		q.Set("access_token", token)
++		target := strings.TrimRight(base, "/") + endpoint + "?" + q.Encode()
++
++		var body io.Reader
++		contentType := ""
++		if form != nil {
++			body = bytes.NewBufferString(form.Encode())
++			contentType = "application/x-www-form-urlencoded"
++		}
++		reqCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
++		req, reqErr := http.NewRequestWithContext(reqCtx, method, target, body)
++		if reqErr != nil {
++			cancel()
++			return nil, fmt.Errorf("failed to build baidu pan request: %w", sanitizeTransportError(reqErr))
++		}
++		req.Header.Set("User-Agent", sourceUA)
++		req.Header.Set("Accept-Encoding", "identity")
++		if contentType != "" {
++			req.Header.Set("Content-Type", contentType)
++		}
++
++		resp, doErr := c.http.Do(req)
++		if doErr != nil {
++			cancel()
++			return nil, fmt.Errorf("baidu pan request failed: %w", sanitizeTransportError(doErr))
++		}
++		respBody, readErr := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
++		resp.Body.Close()
++		cancel()
++		if readErr != nil {
++			return nil, fmt.Errorf("failed to read baidu pan response: %w", sanitizeTransportError(readErr))
++		}
++
++		var env apiEnvelope
++		_ = json.Unmarshal(respBody, &env)
++		if env.invalidToken() {
++			lastErr = env.apiError(resp.StatusCode)
++			if attempt == 0 {
++				token, err = c.forceRefreshToken(ctx, token)
++				if err != nil {
++					return nil, err
++				}
++				continue
++			}
++			return nil, lastErr
++		}
++		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
++			if env.Errno != 0 || env.ErrorCode != 0 || env.message() != "" {
++				return nil, env.apiError(resp.StatusCode)
++			}
++			return nil, &APIError{Status: resp.StatusCode, Message: fmt.Sprintf("baidu pan API returned HTTP %d", resp.StatusCode)}
++		}
++		return respBody, nil
++	}
++	if lastErr == nil {
++		lastErr = errors.New("baidu pan request failed")
++	}
++	return nil, lastErr
++}
++
++func (c *apiClient) xpan(ctx context.Context, method string, query, form url.Values) ([]byte, error) {
++	return c.apiRequestAt(ctx, method, c.base(), "/rest/2.0/xpan/file", query, form)
++}
++
++func (c *apiClient) listDir(ctx context.Context, dir string) ([]FileInfo, error) {
++	if dir == "" {
++		dir = "/"
++	}
++	var all []FileInfo
++	const limit = 1000
++	for start := 0; ; start += limit {
++		body, err := c.xpan(ctx, http.MethodGet, url.Values{
++			"method": {"list"},
++			"dir":    {dir},
++			"web":    {"web"},
++			"start":  {fmt.Sprintf("%d", start)},
++			"limit":  {fmt.Sprintf("%d", limit)},
++		}, nil)
++		if err != nil {
++			return nil, err
++		}
++		var resp struct {
++			apiEnvelope
++			List []FileInfo `json:"list"`
++		}
++		if err := json.Unmarshal(body, &resp); err != nil {
++			return nil, fmt.Errorf("invalid baidu list response: %w", err)
++		}
++		if resp.Errno == -9 {
++			// Baidu returns errno -9 when the target directory does not exist yet.
++			// Treat it as an empty directory so a fresh policy can be created
++			// before its root directory has been initialized.
++			return all, nil
++		}
++		if resp.Errno != 0 || resp.ErrorCode != 0 {
++			return nil, resp.apiError(http.StatusOK)
++		}
++		all = append(all, resp.List...)
++		if len(resp.List) < limit {
++			return all, nil
++		}
++	}
++}
++
++func (c *apiClient) createDir(ctx context.Context, dir string) error {
++	body, err := c.xpan(ctx, http.MethodPost, url.Values{"method": {"create"}}, url.Values{
++		"path":  {dir},
++		"isdir": {"1"},
++	})
++	if err != nil {
++		return err
++	}
++	var env apiEnvelope
++	if err := json.Unmarshal(body, &env); err != nil {
++		return fmt.Errorf("invalid baidu create directory response: %w", err)
++	}
++	msg := strings.ToLower(env.message())
++	if env.Errno == 0 && env.ErrorCode == 0 {
++		return nil
++	}
++	if env.Errno == -8 || env.Errno == -1 || strings.Contains(msg, "exist") || strings.Contains(msg, "存在") {
++		return nil
++	}
++	return env.apiError(http.StatusOK)
++}
++
++func (c *apiClient) ensureParentDirs(ctx context.Context, fullPath string) error {
++	parts := strings.Split(strings.Trim(pathClean(fullPath), "/"), "/")
++	if len(parts) <= 1 {
++		return nil
++	}
++	current := ""
++	for _, part := range parts[:len(parts)-1] {
++		if part == "" {
++			continue
++		}
++		current += "/" + part
++		if err := c.createDir(ctx, current); err != nil {
++			return fmt.Errorf("failed to create parent directory %q: %w", current, err)
++		}
++	}
++	return nil
++}
++
++func (c *apiClient) deletePaths(ctx context.Context, files ...string) ([]string, error) {
++	if len(files) == 0 {
++		return nil, nil
++	}
++	const batch = 100
++	failed := make([]string, 0)
++	var firstErr error
++	for i := 0; i < len(files); i += batch {
++		end := i + batch
++		if end > len(files) {
++			end = len(files)
++		}
++		chunk := files[i:end]
++		list := make([]map[string]string, 0, len(chunk))
++		for _, f := range chunk {
++			list = append(list, map[string]string{"path": f})
++		}
++		payload, _ := json.Marshal(list)
++		body, err := c.xpan(ctx, http.MethodPost, url.Values{
++			"method": {"filemanager"},
++			"opera":  {"delete"},
++			"async":  {"0"},
++		}, url.Values{
++			"filelist": {string(payload)},
++			"ondup":    {"fail"},
++		})
++		if err != nil {
++			failed = append(failed, chunk...)
++			if firstErr == nil {
++				firstErr = err
++			}
++			continue
++		}
++		var resp ManageResponse
++		if err := json.Unmarshal(body, &resp); err != nil {
++			failed = append(failed, chunk...)
++			if firstErr == nil {
++				firstErr = fmt.Errorf("invalid baidu delete response: %w", err)
++			}
++			continue
++		}
++		if resp.Errno != 0 || resp.ErrorCode != 0 {
++			failed = append(failed, chunk...)
++			if firstErr == nil {
++				firstErr = (&apiEnvelope{Errno: resp.Errno, ErrorCode: resp.ErrorCode, ErrorMsg: resp.ErrorMsg, Errmsg: resp.Errmsg}).apiError(http.StatusOK)
++			}
++			continue
++		}
++		if len(resp.Info) == 0 {
++			continue
++		}
++		for _, item := range resp.Info {
++			if item.Errno != 0 && item.Errno != -9 {
++				failed = append(failed, item.Path)
++				if firstErr == nil {
++					firstErr = &APIError{Errno: item.Errno, Message: "delete failed"}
++				}
++			}
++		}
++	}
++	return failed, firstErr
++}
++
++// resolveDownloadSource asks Baidu for a downloadable source URL and follows
++// the redirect server-side so Cloudreve's internal proxy receives the final URL.
++func (c *apiClient) resolveDownloadSource(ctx context.Context, filePath string) (string, error) {
++	token, err := c.token(ctx)
++	if err != nil {
++		return "", err
++	}
++	for attempt := 0; attempt < 2; attempt++ {
++		q := url.Values{
++			"method":       {"download"},
++			"check_blue":   {"1"},
++			"esl":          {"1"},
++			"path":         {filePath},
++			"access_token": {token},
++		}
++		reqURL := c.base() + "/rest/2.0/xpan/file?" + q.Encode()
++		reqCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
++		req, reqErr := http.NewRequestWithContext(reqCtx, http.MethodGet, reqURL, nil)
++		if reqErr != nil {
++			cancel()
++			return "", fmt.Errorf("failed to build baidu download request: %w", sanitizeTransportError(reqErr))
++		}
++		req.Header.Set("User-Agent", sourceUA)
++		req.Header.Set("Accept-Encoding", "identity")
++		req.Header.Set("Range", "bytes=0-0")
++		resp, doErr := c.noRedirect.Do(req)
++		if doErr != nil {
++			cancel()
++			return "", fmt.Errorf("baidu download source request failed: %w", sanitizeTransportError(doErr))
++		}
++		loc := resp.Header.Get("Location")
++		status := resp.StatusCode
++		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
++		resp.Body.Close()
++		cancel()
++
++		if status >= 300 && status < 400 {
++			if loc == "" {
++				return "", &APIError{Status: status, Message: "baidu download redirect has no Location"}
++			}
++			baseURL, _ := url.Parse(reqURL)
++			locURL, parseErr := url.Parse(loc)
++			if parseErr != nil {
++				return "", fmt.Errorf("invalid baidu download redirect: %w", parseErr)
++			}
++			return baseURL.ResolveReference(locURL).String(), nil
++		}
++		if status == http.StatusOK || status == http.StatusPartialContent {
++			// Baidu may return an error as a JSON payload with HTTP 200. Only
++			// return the URL itself after ruling out an API error envelope.
++			if len(body) > 0 {
++				var env apiEnvelope
++				if json.Unmarshal(body, &env) == nil {
++					if env.invalidToken() && attempt == 0 {
++						token, err = c.forceRefreshToken(ctx, token)
++						if err != nil {
++							return "", err
++						}
++						continue
++					}
++					if env.Errno != 0 || env.ErrorCode != 0 || env.message() != "" {
++						return "", env.apiError(status)
++					}
++				}
++			}
++			return reqURL, nil
++		}
++		var env apiEnvelope
++		_ = json.Unmarshal(body, &env)
++		if env.invalidToken() && attempt == 0 {
++			token, err = c.forceRefreshToken(ctx, token)
++			if err != nil {
++				return "", err
++			}
++			continue
++		}
++		if env.Errno != 0 || env.ErrorCode != 0 || env.message() != "" {
++			return "", env.apiError(status)
++		}
++		return "", &APIError{Status: status, Message: fmt.Sprintf("baidu download source returned HTTP %d", status)}
++	}
++	return "", errors.New("baidu download source request failed")
++}
++
++func pathClean(p string) string {
++	p = strings.TrimSpace(p)
++	if p == "" {
++		return "/"
++	}
++	parts := strings.Split(strings.ReplaceAll(p, "\\", "/"), "/")
++	out := make([]string, 0, len(parts))
++	for _, part := range parts {
++		if part == "" || part == "." {
++			continue
++		}
++		if part == ".." {
++			if len(out) > 0 {
++				out = out[:len(out)-1]
++			}
++			continue
++		}
++		out = append(out, part)
++	}
++	if len(out) == 0 {
++		return "/"
++	}
++	return "/" + strings.Join(out, "/")
++}
+diff --git a/pkg/filemanager/driver/baidu/oauth.go b/pkg/filemanager/driver/baidu/oauth.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..baa5bb550d8db6c0603700e50419be35b135a869
+--- /dev/null
++++ b/pkg/filemanager/driver/baidu/oauth.go
+@@ -0,0 +1,213 @@
++package baidu
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"net/http"
++	"net/url"
++	"strings"
++	"time"
++
++	"github.com/cloudreve/Cloudreve/v4/application/dependency"
++	"github.com/cloudreve/Cloudreve/v4/ent"
++	"github.com/cloudreve/Cloudreve/v4/inventory"
++	"github.com/cloudreve/Cloudreve/v4/inventory/types"
++	"github.com/cloudreve/Cloudreve/v4/pkg/credmanager"
++)
++
++var (
++	ErrInvalidRefreshToken = errors.New("baidu refresh token is invalid or expired")
++)
++
++func apiBase(server string) string {
++	server = strings.TrimRight(strings.TrimSpace(server), "/")
++	if server == "" {
++		return defaultAPIBase
++	}
++	return server
++}
++
++func oauthBase(server string) string {
++	base := apiBase(server)
++	if base == defaultAPIBase || base == "https://pan.baidu.com" {
++		return defaultOAuthBase
++	}
++	return base + "/oauth/2.0"
++}
++
++func oauthGet(ctx context.Context, policy *ent.StoragePolicy, endpoint string, params url.Values) ([]byte, int, error) {
++	ctx, cancel := context.WithTimeout(ctx, time.Minute)
++	defer cancel()
++
++	target := oauthBase(policy.Server) + endpoint
++	if len(params) > 0 {
++		target += "?" + params.Encode()
++	}
++	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
++	if err != nil {
++		return nil, 0, fmt.Errorf("failed to create baidu oauth request")
++	}
++	req.Header.Set("User-Agent", sourceUA)
++	req.Header.Set("Accept-Encoding", "identity")
++	resp, err := newHTTPClient().Do(req)
++	if err != nil {
++		return nil, 0, fmt.Errorf("baidu oauth request failed: %w", sanitizeTransportError(err))
++	}
++	defer resp.Body.Close()
++	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
++	if err != nil {
++		return nil, resp.StatusCode, fmt.Errorf("failed to read baidu oauth response: %w", sanitizeTransportError(err))
++	}
++	return body, resp.StatusCode, nil
++}
++
++// StartDeviceAuth requests a new Baidu device authorization code.
++func StartDeviceAuth(ctx context.Context, policy *ent.StoragePolicy, _ *http.Client) (*DeviceCodeResponse, error) {
++	if strings.TrimSpace(policy.BucketName) == "" || strings.TrimSpace(policy.SecretKey) == "" {
++		return nil, errors.New("请先填写百度网盘开放平台的 AppKey 和 SecretKey")
++	}
++	body, status, err := oauthGet(ctx, policy, "/device/code", url.Values{
++		"response_type": {"device_code"},
++		"client_id":     {policy.BucketName},
++		"scope":         {"basic,netdisk"},
++	})
++	if err != nil {
++		return nil, err
++	}
++
++	var res DeviceCodeResponse
++	if err := json.Unmarshal(body, &res); err != nil {
++		return nil, &APIError{Status: status, Message: "百度网盘授权接口返回了无法解析的响应"}
++	}
++	if res.OAuthError.Code != "" {
++		return nil, res.OAuthError
++	}
++	if status < 200 || status >= 300 {
++		return nil, &APIError{Status: status, Message: "请求百度网盘设备授权码失败"}
++	}
++	if res.DeviceCode == "" {
++		return nil, errors.New("百度网盘未返回设备授权码")
++	}
++	if res.Interval <= 0 {
++		res.Interval = 5
++	}
++	if res.ExpiresIn <= 0 {
++		res.ExpiresIn = 300
++	}
++	return &res, nil
++}
++
++func tokenGrant(ctx context.Context, policy *ent.StoragePolicy, grantType, code string) (*TokenResponse, error) {
++	params := url.Values{
++		"grant_type":    {grantType},
++		"client_id":     {policy.BucketName},
++		"client_secret": {policy.SecretKey},
++	}
++	if grantType == "device_token" {
++		params.Set("code", code)
++	} else {
++		params.Set("refresh_token", code)
++	}
++	body, status, err := oauthGet(ctx, policy, "/token", params)
++	if err != nil {
++		return nil, err
++	}
++	var res TokenResponse
++	if err := json.Unmarshal(body, &res); err != nil {
++		return nil, fmt.Errorf("百度网盘授权接口返回了无法解析的响应 (HTTP %d)", status)
++	}
++	if res.OAuthError.Code != "" {
++		return nil, res.OAuthError
++	}
++	if status < 200 || status >= 300 {
++		return nil, fmt.Errorf("请求百度网盘访问令牌失败 (HTTP %d)", status)
++	}
++	if res.AccessToken == "" {
++		return nil, errors.New("百度网盘未返回访问令牌")
++	}
++	if res.ExpiresIn <= 0 {
++		res.ExpiresIn = 30 * 24 * 60 * 60
++	}
++	if grantType == "refresh_token" && res.RefreshToken == "" {
++		// Baidu always rotates refresh tokens, but keep the old one if the response omits it.
++		res.RefreshToken = code
++	}
++	return &res, nil
++}
++
++func credentialFromToken(policyID int, tr *TokenResponse) *Credential {
++	now := time.Now().Unix()
++	return &Credential{
++		ExpiresIn:       now + tr.ExpiresIn,
++		AccessToken:     tr.AccessToken,
++		RefreshToken:    tr.RefreshToken,
++		RefreshedAtUnix: now,
++		PolicyID:        policyID,
++	}
++}
++
++// PollDeviceAuth exchanges one poll attempt for an access token.
++func PollDeviceAuth(ctx context.Context, policy *ent.StoragePolicy, deviceCode string) (*Credential, error) {
++	if deviceCode == "" {
++		return nil, errors.New("missing device code")
++	}
++	tr, err := tokenGrant(ctx, policy, "device_token", deviceCode)
++	if err != nil {
++		return nil, err
++	}
++	return credentialFromToken(policy.ID, tr), nil
++}
++
++func (c Credential) Refresh(ctx context.Context) (credmanager.Credential, error) {
++	if c.RefreshToken == "" {
++		return nil, ErrInvalidRefreshToken
++	}
++	dep := dependency.FromContext(ctx)
++	policy, err := dep.StoragePolicyClient().GetPolicyByID(ctx, c.PolicyID)
++	if err != nil {
++		return nil, fmt.Errorf("failed to get storage policy: %w", err)
++	}
++	tr, err := tokenGrant(ctx, policy, "refresh_token", c.RefreshToken)
++	if err != nil {
++		return nil, err
++	}
++	newCred := c
++	newCred.AccessToken = tr.AccessToken
++	newCred.RefreshToken = tr.RefreshToken
++	if newCred.RefreshToken == "" {
++		newCred.RefreshToken = c.RefreshToken
++	}
++	now := time.Now().Unix()
++	newCred.ExpiresIn = now + tr.ExpiresIn
++	newCred.RefreshedAtUnix = now
++	if err := dep.StoragePolicyClient().UpdateAccessKey(ctx, policy, newCred.RefreshToken); err != nil {
++		return nil, fmt.Errorf("failed to store refreshed baidu credential: %w", err)
++	}
++	return newCred, nil
++}
++
++// RetrieveBaiduCredentials rebuilds credentials from refresh tokens persisted
++// on storage policies. It is called at startup so authorizations survive cache
++// flushes and process restarts.
++func RetrieveBaiduCredentials(ctx context.Context, client inventory.StoragePolicyClient) ([]credmanager.Credential, error) {
++	policies, err := client.ListPolicyByType(ctx, types.PolicyTypeBaidu)
++	if err != nil {
++		return nil, err
++	}
++
++	credentials := make([]credmanager.Credential, 0, len(policies))
++	for _, policy := range policies {
++		if strings.TrimSpace(policy.AccessKey) == "" {
++			continue
++		}
++		credentials = append(credentials, Credential{
++			ExpiresIn:    0,
++			RefreshToken: policy.AccessKey,
++			PolicyID:     policy.ID,
++		})
++	}
++	return credentials, nil
++}
+diff --git a/pkg/filemanager/driver/baidu/types.go b/pkg/filemanager/driver/baidu/types.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ea672ae0ee99d97e346b6760dcfc97ea5e94ac5
+--- /dev/null
++++ b/pkg/filemanager/driver/baidu/types.go
+@@ -0,0 +1,201 @@
++package baidu
++
++import (
++	"encoding/gob"
++	"fmt"
++	"strings"
++	"time"
++)
++
++const (
++	defaultAPIBase   = "https://pan.baidu.com"
++	defaultOAuthBase = "https://openapi.baidu.com/oauth/2.0"
++	defaultLocateAPI = "https://d.pcs.baidu.com"
++	uploadAppID      = "250528"
++	sourceUA         = "pan.baidu.com"
++	defaultSliceSize = 4 << 20
++	maxSliceCount    = 2048
++	tokenMargin      = 600 // seconds
++)
++
++// Credential is the OAuth credential kept in Cloudreve's credential manager.
++type Credential struct {
++	ExpiresIn       int64  `json:"expires_in"` // absolute Unix timestamp
++	AccessToken     string `json:"access_token"`
++	RefreshToken    string `json:"refresh_token"`
++	RefreshedAtUnix int64  `json:"refreshed_at"`
++	PolicyID        int    `json:"policy_id"`
++}
++
++func init() {
++	gob.Register(Credential{})
++}
++
++func CredentialKey(policyID int) string {
++	return fmt.Sprintf("cred_baidu_%d", policyID)
++}
++
++func (c Credential) String() string {
++	return c.AccessToken
++}
++
++func (c Credential) Key() string {
++	return CredentialKey(c.PolicyID)
++}
++
++func (c Credential) Expiry() time.Time {
++	return time.Unix(c.ExpiresIn-tokenMargin, 0)
++}
++
++func (c Credential) RefreshedAt() *time.Time {
++	if c.RefreshedAtUnix == 0 {
++		return nil
++	}
++	t := time.Unix(c.RefreshedAtUnix, 0)
++	return &t
++}
++
++// OAuthError is returned by Baidu's OAuth endpoints.
++type OAuthError struct {
++	Code             string `json:"error"`
++	ErrorDescription string `json:"error_description"`
++}
++
++func (e OAuthError) Error() string {
++	if e.ErrorDescription != "" {
++		return e.ErrorDescription
++	}
++	if e.Code != "" {
++		return e.Code
++	}
++	return "baidu oauth error"
++}
++
++// APIError is returned by Baidu Pan API endpoints.
++type APIError struct {
++	Errno     int
++	ErrorCode int
++	Message   string
++	Status    int
++}
++
++func (e *APIError) Error() string {
++	msg := e.Message
++	if msg == "" {
++		msg = "baidu pan api error"
++	}
++	return fmt.Sprintf("%s (errno=%d, error_code=%d)", msg, e.Errno, e.ErrorCode)
++}
++
++type FileInfo struct {
++	FsID           int64  `json:"fs_id"`
++	Path           string `json:"path"`
++	ServerFilename string `json:"server_filename"`
++	Filename       string `json:"filename"`
++	Size           int64  `json:"size"`
++	IsDir          int    `json:"isdir"`
++	Dlink          string `json:"dlink"`
++	ServerMtime    int64  `json:"server_mtime"`
++	ServerCtime    int64  `json:"server_ctime"`
++	LocalMtime     int64  `json:"local_mtime"`
++	Thumbs         struct {
++		URL3 string `json:"url3"`
++	} `json:"thumbs"`
++}
++
++func (f FileInfo) Name() string {
++	if f.ServerFilename != "" {
++		return f.ServerFilename
++	}
++	if f.Filename != "" {
++		return f.Filename
++	}
++	return ""
++}
++
++type DeviceCodeResponse struct {
++	DeviceCode      string `json:"device_code"`
++	UserCode        string `json:"user_code"`
++	VerificationURL string `json:"verification_url"`
++	QrcodeURL       string `json:"qrcode_url"`
++	ExpiresIn       int64  `json:"expires_in"`
++	Interval        int64  `json:"interval"`
++	OAuthError
++}
++
++type TokenResponse struct {
++	AccessToken  string `json:"access_token"`
++	RefreshToken string `json:"refresh_token"`
++	ExpiresIn    int64  `json:"expires_in"`
++	OAuthError
++}
++
++type PrecreateResponse struct {
++	Errno      int      `json:"errno"`
++	ErrorCode  int      `json:"error_code"`
++	ErrorMsg   string   `json:"error_msg"`
++	ReturnType int      `json:"return_type"`
++	UploadID   string   `json:"uploadid"`
++	BlockList  []int    `json:"block_list"`
++	Info       FileInfo `json:"info"`
++}
++
++type UploadServer struct {
++	Server string `json:"server"`
++}
++
++type LocateUploadResponse struct {
++	Errno       int            `json:"errno"`
++	ErrorCode   int            `json:"error_code"`
++	ErrorMsg    string         `json:"error_msg"`
++	Host        string         `json:"host"`
++	Server      []string       `json:"server"`
++	Servers     []UploadServer `json:"servers"`
++	BakServers  []UploadServer `json:"bak_servers"`
++	Expire      int64          `json:"expire"`
++	AccessToken string         `json:"access_token"`
++}
++
++type manageItem struct {
++	Path  string `json:"path"`
++	Errno int    `json:"errno"`
++}
++
++type ManageResponse struct {
++	Errno     int          `json:"errno"`
++	ErrorCode int          `json:"error_code"`
++	ErrorMsg  string       `json:"error_msg"`
++	Errmsg    string       `json:"errmsg"`
++	Info      []manageItem `json:"info"`
++}
++
++type apiEnvelope struct {
++	Errno            int    `json:"errno"`
++	ErrorCode        int    `json:"error_code"`
++	ErrorMsg         string `json:"error_msg"`
++	Errmsg           string `json:"errmsg"`
++	Error            string `json:"error"`
++	ErrorDescription string `json:"error_description"`
++}
++
++func (e apiEnvelope) invalidToken() bool {
++	if e.Errno == -6 || e.ErrorCode == 31045 {
++		return true
++	}
++	text := strings.ToLower(e.Error + " " + e.ErrorMsg + " " + e.Errmsg + " " + e.ErrorDescription)
++	return strings.Contains(text, "invalid_token") || strings.Contains(text, "invalid access token") ||
++		strings.Contains(text, "access token invalid")
++}
++
++func (e apiEnvelope) message() string {
++	for _, s := range []string{e.ErrorMsg, e.Errmsg, e.ErrorDescription, e.Error} {
++		if s != "" {
++			return s
++		}
++	}
++	return ""
++}
++
++func (e apiEnvelope) apiError(status int) *APIError {
++	return &APIError{Errno: e.Errno, ErrorCode: e.ErrorCode, Message: e.message(), Status: status}
++}
+diff --git a/pkg/filemanager/driver/baidu/upload.go b/pkg/filemanager/driver/baidu/upload.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..53cbf6c6fa0500561e59d0744d35f9fbb8d56bfd
+--- /dev/null
++++ b/pkg/filemanager/driver/baidu/upload.go
+@@ -0,0 +1,446 @@
++package baidu
++
++import (
++	"bytes"
++	"context"
++	"crypto/md5"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"mime/multipart"
++	"net/http"
++	"net/url"
++	"os"
++	"path"
++	"strconv"
++	"strings"
++	"time"
++
++	"golang.org/x/sync/errgroup"
++
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/fs"
++)
++
++var errUploadIDExpired = errors.New("baidu uploadid expired")
++
++const sliceMD5Bytes = 256 << 10
++const uploadSliceConcurrency = 4
++const uploadSliceAttempts = 3
++
++func (d *Driver) upload(ctx context.Context, file *fs.UploadRequest) error {
++	if file == nil || file.Props == nil {
++		return errors.New("invalid upload request")
++	}
++	totalSize := file.Props.Size
++	if totalSize < 1 {
++		return errors.New("百度网盘不允许上传空文件")
++	}
++	remotePath := d.remotePath(file.Props.SavePath)
++
++	temp, err := os.CreateTemp("", "cloudreve-baidu-upload-*")
++	if err != nil {
++		return fmt.Errorf("failed to create temporary upload file: %w", err)
++	}
++	tempName := temp.Name()
++	defer func() {
++		_ = temp.Close()
++		_ = os.Remove(tempName)
++	}()
++
++	if err := d.client.ensureParentDirs(ctx, remotePath); err != nil {
++		return err
++	}
++
++	fullHasher := md5.New()
++	written, copyErr := io.Copy(io.MultiWriter(temp, fullHasher), file)
++	closeErr := file.Close()
++	if copyErr != nil {
++		return fmt.Errorf("failed to read upload stream: %w", copyErr)
++	}
++	if closeErr != nil {
++		return fmt.Errorf("failed to finish upload stream: %w", closeErr)
++	}
++	if written != totalSize {
++		return fmt.Errorf("uploaded data size mismatch: received %d bytes, expected %d", written, totalSize)
++	}
++	contentMD5 := hex.EncodeToString(fullHasher.Sum(nil))
++
++	firstN := totalSize
++	if firstN > sliceMD5Bytes {
++		firstN = sliceMD5Bytes
++	}
++	firstChunk := make([]byte, firstN)
++	if _, err := temp.ReadAt(firstChunk, 0); err != nil && err != io.EOF {
++		return fmt.Errorf("failed to read upload file for md5: %w", err)
++	}
++	firstSum := md5.Sum(firstChunk)
++	sliceMD5 := hex.EncodeToString(firstSum[:])
++
++	sliceSize := int64(defaultSliceSize)
++	count := int((totalSize + sliceSize - 1) / sliceSize)
++	if count > maxSliceCount {
++		return fmt.Errorf("file is too large for Baidu Netdisk upload: %d slices exceeds limit %d", count, maxSliceCount)
++	}
++	blockMD5s := make([]string, 0, count)
++	for i := 0; i < count; i++ {
++		offset := int64(i) * sliceSize
++		n := totalSize - offset
++		if n > sliceSize {
++			n = sliceSize
++		}
++		buf := make([]byte, n)
++		if _, err := temp.ReadAt(buf, offset); err != nil && err != io.EOF {
++			return fmt.Errorf("failed to read upload slice %d: %w", i, err)
++		}
++		sum := md5.Sum(buf)
++		blockMD5s = append(blockMD5s, hex.EncodeToString(sum[:]))
++	}
++	blockListJSON, err := json.Marshal(blockMD5s)
++	if err != nil {
++		return fmt.Errorf("failed to encode block list: %w", err)
++	}
++
++	mtime := time.Now().Unix()
++	if file.Props.LastModified != nil && !file.Props.LastModified.IsZero() {
++		mtime = file.Props.LastModified.Unix()
++		if mtime <= 0 {
++			mtime = time.Now().Unix()
++		}
++	}
++	ctime := mtime
++
++	pre, err := d.client.precreate(ctx, remotePath, totalSize, string(blockListJSON), contentMD5, sliceMD5, ctime, mtime, true)
++	if err != nil {
++		return err
++	}
++	if pre.ReturnType == 2 {
++		return nil
++	}
++
++	uploaded := false
++	for attempt := 0; attempt < 2 && !uploaded; attempt++ {
++		server, locateErr := d.client.locateUploadServer(ctx, remotePath, pre.UploadID)
++		if locateErr != nil || server == "" {
++			server = d.client.defaultUploadServer()
++		}
++		parts := pre.BlockList
++		if len(parts) == 0 {
++			parts = make([]int, count)
++			for i := range parts {
++				parts[i] = i
++			}
++		}
++		err := d.client.uploadParts(ctx, temp, server, remotePath, pre.UploadID, parts, count, totalSize)
++		if err == nil {
++			uploaded = true
++			break
++		}
++		if errors.Is(err, errUploadIDExpired) && attempt == 0 {
++			// Upload ID expired. Ask Baidu for a fresh one and upload every slice again.
++			pre, err = d.client.precreate(ctx, remotePath, totalSize, string(blockListJSON), "", "", ctime, mtime, false)
++			if err != nil {
++				return err
++			}
++			if pre.ReturnType == 2 {
++				return nil
++			}
++			continue
++		}
++		return err
++	}
++	if !uploaded {
++		return errUploadIDExpired
++	}
++
++	return d.client.createFile(ctx, remotePath, totalSize, pre.UploadID, string(blockListJSON), ctime, mtime)
++}
++
++func (c *apiClient) precreate(ctx context.Context, remotePath string, size int64, blockList, contentMD5, sliceMD5 string, ctime, mtime int64, includeMD5 bool) (*PrecreateResponse, error) {
++	form := url.Values{
++		"path":       {remotePath},
++		"size":       {strconv.FormatInt(size, 10)},
++		"isdir":      {"0"},
++		"autoinit":   {"1"},
++		"rtype":      {"3"},
++		"block_list": {blockList},
++	}
++	if includeMD5 && contentMD5 != "" && sliceMD5 != "" {
++		form.Set("content-md5", contentMD5)
++		form.Set("slice-md5", sliceMD5)
++	}
++	joinTime(form, ctime, mtime)
++
++	body, err := c.xpan(ctx, http.MethodPost, url.Values{"method": {"precreate"}}, form)
++	if err != nil {
++		return nil, err
++	}
++	var resp PrecreateResponse
++	if err := json.Unmarshal(body, &resp); err != nil {
++		return nil, fmt.Errorf("invalid baidu precreate response")
++	}
++	if resp.Errno != 0 || resp.ErrorCode != 0 {
++		return nil, (&apiEnvelope{Errno: resp.Errno, ErrorCode: resp.ErrorCode, ErrorMsg: resp.ErrorMsg}).apiError(http.StatusOK)
++	}
++	if resp.ReturnType == 2 {
++		return &resp, nil
++	}
++	if resp.UploadID == "" {
++		return nil, &APIError{Message: "baidu precreate response has no uploadid"}
++	}
++	return &resp, nil
++}
++
++func joinTime(form url.Values, ctime, mtime int64) {
++	if ctime > 0 && mtime > 0 {
++		form.Set("local_ctime", strconv.FormatInt(ctime, 10))
++		form.Set("local_mtime", strconv.FormatInt(mtime, 10))
++	}
++}
++
++func (c *apiClient) createFile(ctx context.Context, remotePath string, size int64, uploadID, blockList string, ctime, mtime int64) error {
++	form := url.Values{
++		"path":       {remotePath},
++		"size":       {strconv.FormatInt(size, 10)},
++		"isdir":      {"0"},
++		"rtype":      {"3"},
++		"uploadid":   {uploadID},
++		"block_list": {blockList},
++	}
++	joinTime(form, ctime, mtime)
++	body, err := c.xpan(ctx, http.MethodPost, url.Values{"method": {"create"}}, form)
++	if err != nil {
++		return err
++	}
++	var env apiEnvelope
++	if err := json.Unmarshal(body, &env); err != nil {
++		return fmt.Errorf("invalid baidu create file response")
++	}
++	if env.Errno != 0 || env.ErrorCode != 0 {
++		return env.apiError(http.StatusOK)
++	}
++	return nil
++}
++
++func (c *apiClient) pcsBase() string {
++	base := apiBase(c.policy.Server)
++	if base == defaultAPIBase {
++		return defaultLocateAPI
++	}
++	return base
++}
++
++func (c *apiClient) defaultUploadServer() string {
++	return c.pcsBase()
++}
++
++func normalizeUploadServer(raw string) string {
++	raw = strings.TrimSpace(raw)
++	if raw == "" {
++		return ""
++	}
++	if strings.HasPrefix(raw, "//") {
++		return "https:" + raw
++	}
++	if !strings.Contains(raw, "://") {
++		return "https://" + raw
++	}
++	return strings.TrimRight(raw, "/")
++}
++
++func firstUploadServer(resp *LocateUploadResponse) string {
++	for _, server := range resp.Server {
++		if s := normalizeUploadServer(server); s != "" {
++			return s
++		}
++	}
++	for _, server := range resp.Servers {
++		if s := normalizeUploadServer(server.Server); s != "" {
++			return s
++		}
++	}
++	for _, server := range resp.BakServers {
++		if s := normalizeUploadServer(server.Server); s != "" {
++			return s
++		}
++	}
++	return normalizeUploadServer(resp.Host)
++}
++
++func (c *apiClient) locateUploadServer(ctx context.Context, remotePath, uploadID string) (string, error) {
++	var lastErr error
++	// PCS locateupload (AList implementation). It is unauthenticated in practice,
++	// but apiRequestAt attaches the current access token and handles token refresh.
++	query := url.Values{
++		"method":         {"locateupload"},
++		"appid":          {uploadAppID},
++		"path":           {remotePath},
++		"uploadid":       {uploadID},
++		"upload_version": {"2.0"},
++	}
++	if body, err := c.apiRequestAt(ctx, http.MethodGet, c.pcsBase(), "/rest/2.0/pcs/file", query, nil); err == nil {
++		var resp LocateUploadResponse
++		if json.Unmarshal(body, &resp) == nil && resp.Errno == 0 && resp.ErrorCode == 0 {
++			if server := firstUploadServer(&resp); server != "" {
++				return server, nil
++			}
++		}
++	} else {
++		lastErr = err
++	}
++
++	// Fallback used by bdnet-imgbed: xpan locateupload with a probe file path
++	// under the target directory.
++	probeDir := path.Dir(remotePath)
++	if probeDir == "." || probeDir == "" {
++		probeDir = "/"
++	}
++	fallbackQuery := url.Values{
++		"method":         {"locateupload"},
++		"appid":          {uploadAppID},
++		"path":           {path.Join(probeDir, ".locate-probe")},
++		"upload_version": {"2.0"},
++	}
++	if body, err := c.xpan(ctx, http.MethodGet, fallbackQuery, nil); err == nil {
++		var resp LocateUploadResponse
++		if json.Unmarshal(body, &resp) == nil && resp.Errno == 0 && resp.ErrorCode == 0 {
++			if server := firstUploadServer(&resp); server != "" {
++				return server, nil
++			}
++		}
++	} else if lastErr == nil {
++		lastErr = err
++	}
++	if lastErr != nil {
++		return "", lastErr
++	}
++	return "", errors.New("baidu locateupload returned no upload server")
++}
++
++func (c *apiClient) uploadParts(ctx context.Context, f *os.File, server, remotePath, uploadID string, parts []int, count int, totalSize int64) error {
++	g, gctx := errgroup.WithContext(ctx)
++	g.SetLimit(uploadSliceConcurrency)
++	seen := make(map[int]struct{}, len(parts))
++	sliceSize := int64(defaultSliceSize)
++	for _, partseq := range parts {
++		if partseq < 0 || partseq >= count {
++			continue
++		}
++		if _, dup := seen[partseq]; dup {
++			continue
++		}
++		seen[partseq] = struct{}{}
++		offset := int64(partseq) * sliceSize
++		size := totalSize - offset
++		if size > sliceSize {
++			size = sliceSize
++		}
++		p := partseq
++		off := offset
++		sz := size
++		g.Go(func() error {
++			data := make([]byte, sz)
++			if _, err := f.ReadAt(data, off); err != nil && err != io.EOF {
++				return fmt.Errorf("failed to read upload slice %d: %w", p, err)
++			}
++			return c.uploadOneSlice(gctx, server, remotePath, uploadID, p, data)
++		})
++	}
++	return g.Wait()
++}
++
++func (c *apiClient) uploadOneSlice(ctx context.Context, server, remotePath, uploadID string, partseq int, data []byte) error {
++	var lastErr error
++	for attempt := 0; attempt < uploadSliceAttempts; attempt++ {
++		if attempt > 0 {
++			select {
++			case <-ctx.Done():
++				return ctx.Err()
++			case <-time.After(time.Duration(attempt) * time.Second):
++			}
++		}
++		token, err := c.token(ctx)
++		if err != nil {
++			return err
++		}
++		var body bytes.Buffer
++		mw := multipart.NewWriter(&body)
++		part, err := mw.CreateFormFile("file", path.Base(remotePath))
++		if err != nil {
++			return err
++		}
++		if _, err := part.Write(data); err != nil {
++			return err
++		}
++		if err := mw.Close(); err != nil {
++			return err
++		}
++
++		q := url.Values{
++			"method":       {"upload"},
++			"access_token": {token},
++			"type":         {"tmpfile"},
++			"path":         {remotePath},
++			"uploadid":     {uploadID},
++			"partseq":      {strconv.Itoa(partseq)},
++		}
++		target := strings.TrimRight(server, "/") + "/rest/2.0/pcs/superfile2?" + q.Encode()
++		reqCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
++		req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, target, bytes.NewReader(body.Bytes()))
++		if err != nil {
++			cancel()
++			return fmt.Errorf("failed to build baidu upload request: %w", sanitizeTransportError(err))
++		}
++		req.Header.Set("Content-Type", mw.FormDataContentType())
++		req.Header.Set("User-Agent", sourceUA)
++		req.Header.Set("Accept-Encoding", "identity")
++		resp, err := c.http.Do(req)
++		if err != nil {
++			cancel()
++			lastErr = fmt.Errorf("baidu upload slice request failed: %w", sanitizeTransportError(err))
++			continue
++		}
++		respBody, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
++		resp.Body.Close()
++		cancel()
++		if readErr != nil {
++			lastErr = fmt.Errorf("failed to read baidu upload response: %w", sanitizeTransportError(readErr))
++			continue
++		}
++
++		lower := strings.ToLower(string(respBody))
++		if strings.Contains(lower, "uploadid") &&
++			(strings.Contains(lower, "invalid") || strings.Contains(lower, "expired") || strings.Contains(lower, "not found") || strings.Contains(lower, "不存在")) {
++			return errUploadIDExpired
++		}
++		var env apiEnvelope
++		_ = json.Unmarshal(respBody, &env)
++		if env.invalidToken() {
++			if attempt+1 < uploadSliceAttempts {
++				_, refreshErr := c.forceRefreshToken(ctx, token)
++				if refreshErr != nil {
++					return refreshErr
++				}
++				lastErr = env.apiError(resp.StatusCode)
++				continue
++			}
++			return env.apiError(resp.StatusCode)
++		}
++		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
++			lastErr = env.apiError(resp.StatusCode)
++			if env.message() == "" {
++				lastErr = &APIError{Status: resp.StatusCode, Message: fmt.Sprintf("baidu upload slice returned HTTP %d", resp.StatusCode)}
++			}
++			continue
++		}
++		if env.Errno != 0 || env.ErrorCode != 0 {
++			return env.apiError(resp.StatusCode)
++		}
++		return nil
++	}
++	if lastErr == nil {
++		lastErr = errors.New("baidu upload slice failed")
++	}
++	return lastErr
++}
+diff --git a/pkg/filemanager/driver/handler.go b/pkg/filemanager/driver/handler.go
+index fc675b2580c7624abe581a0fc1a8ad999e7065e9..310f00922856291e1e4a1fadbcaf8a47179f39fc 100644
+--- a/pkg/filemanager/driver/handler.go
++++ b/pkg/filemanager/driver/handler.go
+@@ -88,6 +88,12 @@ type (
+ 		MediaMeta(ctx context.Context, path, ext, language string) ([]MediaMeta, error)
+ 	}
+ 
++	// SourceHeaderProvider optionally supplies headers that must be sent when
++	// Cloudreve fetches a file source from the storage provider.
++	SourceHeaderProvider interface {
++		SourceHeaders() http.Header
++	}
++
+ 	Capabilities struct {
+ 		StaticFeatures *boolset.BooleanSet
+ 		// MaxSourceExpire indicates the maximum allowed expiration duration of a source URL
+diff --git a/pkg/filemanager/manager/entitysource/entitysource.go b/pkg/filemanager/manager/entitysource/entitysource.go
+index 5d24be7fc52e643305fff3e40046fc30a669172d..266b0234e955ec823fe021278811d47fe0e0f998 100644
+--- a/pkg/filemanager/manager/entitysource/entitysource.go
++++ b/pkg/filemanager/manager/entitysource/entitysource.go
+@@ -27,7 +27,7 @@ import (
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/fs/mime"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/hashid"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/logging"
+-	"github.com/cloudreve/Cloudreve/v4/pkg/request"
++	req "github.com/cloudreve/Cloudreve/v4/pkg/request"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/setting"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/util"
+ 	"github.com/juju/ratelimit"
+@@ -173,7 +173,7 @@ type (
+ 		generalAuth      auth.Auth
+ 		settings         setting.Provider
+ 		hasher           hashid.Encoder
+-		c                request.Client
++		c                req.Client
+ 		l                logging.Logger
+ 		config           conf.ConfigProvider
+ 		mime             mime.MimeDetector
+@@ -212,7 +212,7 @@ func NewEntitySource(
+ 	generalAuth auth.Auth,
+ 	settings setting.Provider,
+ 	hasher hashid.Encoder,
+-	c request.Client,
++	c req.Client,
+ 	l logging.Logger,
+ 	config conf.ConfigProvider,
+ 	mime mime.MimeDetector,
+@@ -361,6 +361,9 @@ func (f *entitySource) Serve(w http.ResponseWriter, r *http.Request, opts ...Ent
+ 				request.URL.RawQuery = target.RawQuery
+ 				request.Host = target.Host
+ 				request.Header.Del("Authorization")
++				for k, values := range f.sourceHeaders() {
++					request.Header.Set(k, strings.Join(values, " "))
++				}
+ 			},
+ 			ModifyResponse: func(response *http.Response) error {
+ 				response.Header.Del("ETag")
+@@ -384,15 +387,15 @@ func (f *entitySource) Serve(w http.ResponseWriter, r *http.Request, opts ...Ent
+ 					false,
+ 					response.StatusCode,
+ 					response.Request.Method,
+-					request.LocalIP,
+-					response.Request.URL.String(),
++					req.LocalIP,
++					req.RedactURL(response.Request.URL.String()),
+ 					"",
+ 					start,
+ 				)
+ 				return nil
+ 			},
+ 			ErrorHandler: func(writer http.ResponseWriter, request *http.Request, err error) {
+-				f.l.Error("Reverse proxy error in %q: %s", request.URL.String(), err)
++				f.l.Error("Reverse proxy error in %q: %s", req.RedactURL(request.URL.String()), req.RedactText(err.Error()))
+ 				writer.WriteHeader(http.StatusBadGateway)
+ 				writer.Write([]byte("[Cloudreve] Bad Gateway"))
+ 			},
+@@ -604,9 +607,19 @@ func (f *entitySource) ShouldInternalProxy(opts ...EntitySourceOption) bool {
+ 	for _, opt := range opts {
+ 		opt.Apply(f.o)
+ 	}
++	if f.o.NoInternalProxy {
++		return false
++	}
+ 	handlerCapability := f.handler.Capabilities()
+ 	return f.e.ID() == 0 || handlerCapability.StaticFeatures.Enabled(int(driver.HandlerCapabilityProxyRequired)) ||
+-		(f.policy.Settings.InternalProxy || f.e.Encrypted()) && !f.o.NoInternalProxy
++		f.policy.Settings.InternalProxy || f.e.Encrypted()
++}
++
++func (f *entitySource) sourceHeaders() http.Header {
++	if provider, ok := f.handler.(driver.SourceHeaderProvider); ok {
++		return provider.SourceHeaders()
++	}
++	return nil
+ }
+ 
+ func (f *entitySource) Url(ctx context.Context, opts ...EntitySourceOption) (*EntityUrl, error) {
+@@ -757,11 +770,14 @@ func (f *entitySource) getRsc(pos int64) (io.ReadCloser, error) {
+ 		}
+ 
+ 		h := http.Header{}
++		for k, values := range f.sourceHeaders() {
++			h.Set(k, strings.Join(values, " "))
++		}
+ 		h.Set("Range", fmt.Sprintf("bytes=%d-", pos))
+ 		resp := f.c.Request(http.MethodGet, urlStr, nil,
+-			request.WithContext(f.o.Ctx),
+-			request.WithLogger(f.l),
+-			request.WithHeader(h),
++			req.WithContext(f.o.Ctx),
++			req.WithLogger(f.l),
++			req.WithHeader(h),
+ 		).CheckHTTPResponse(http.StatusOK, http.StatusPartialContent)
+ 		if resp.Err != nil {
+ 			return nil, fmt.Errorf("failed to request download url: %w", resp.Err)
+diff --git a/pkg/filemanager/manager/fs.go b/pkg/filemanager/manager/fs.go
+index ac0aec1daa6459003318b90e86323d69d0561fd9..c6f9cec158bb4d48732489c92d49dfa2e50cf9b4 100644
+--- a/pkg/filemanager/manager/fs.go
++++ b/pkg/filemanager/manager/fs.go
+@@ -7,6 +7,7 @@ import (
+ 	"github.com/cloudreve/Cloudreve/v4/inventory/types"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/cluster"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver"
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/baidu"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/cos"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/ks3"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/local"
+@@ -84,6 +85,8 @@ func (m *manager) GetStorageDriver(ctx context.Context, policy *ent.StoragePolic
+ 		return upyun.New(ctx, policy, m.settings, m.config, m.l, m.dep.MimeDetector(ctx))
+ 	case types.PolicyTypeOd:
+ 		return onedrive.New(ctx, policy, m.settings, m.config, m.l, m.dep.CredManager())
++	case types.PolicyTypeBaidu:
++		return baidu.New(ctx, policy, m.settings, m.config, m.l, m.dep.CredManager())
+ 	default:
+ 		return nil, ErrUnknownPolicyType
+ 	}
+diff --git a/pkg/request/redact.go b/pkg/request/redact.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8686d35469319e4a57ecfbda57b6d649b120efa
+--- /dev/null
++++ b/pkg/request/redact.go
+@@ -0,0 +1,38 @@
++package request
++
++import (
++	"net/url"
++	"regexp"
++	"strings"
++)
++
++var urlPattern = regexp.MustCompile(`https?://[^\s"'<>]+`)
++
++// RedactURL removes sensitive query parameters from a URL before it is logged.
++func RedactURL(raw string) string {
++	u, err := url.Parse(raw)
++	if err != nil {
++		return raw
++	}
++	q := u.Query()
++	changed := false
++	for k := range q {
++		lower := strings.ToLower(k)
++		if strings.Contains(lower, "token") || strings.Contains(lower, "secret") ||
++			strings.Contains(lower, "signature") || strings.Contains(lower, "credential") ||
++			lower == "sign" || lower == "code" {
++			q.Set(k, "REDACTED")
++			changed = true
++		}
++	}
++	if changed {
++		u.RawQuery = q.Encode()
++	}
++	return u.String()
++}
++
++// RedactText removes credentials from URLs embedded in free-form text such as
++// transport error messages.
++func RedactText(text string) string {
++	return urlPattern.ReplaceAllStringFunc(text, RedactURL)
++}
+diff --git a/pkg/request/request.go b/pkg/request/request.go
+index afd8b063980ef7a4185eeff69dadcff20652f68e..d3b2401f24aa5420b7ec8f23be8a4bb309b56e21 100644
+--- a/pkg/request/request.go
++++ b/pkg/request/request.go
+@@ -150,7 +150,9 @@ func (c *HTTPClient) Request(method, target string, body io.Reader, opts ...Opti
+ 		}
+ 	}
+ 
+-	req.Header.Set("User-Agent", "Cloudreve/"+constants.BackendVersion)
++	if req.Header.Get("User-Agent") == "" {
++		req.Header.Set("User-Agent", "Cloudreve/"+constants.BackendVersion)
++	}
+ 
+ 	if options.ctx != nil && options.withCorrelationID {
+ 		req.Header.Add(CorrelationHeader, logging.CorrelationID(options.ctx).String())
+@@ -204,10 +206,10 @@ func (c *HTTPClient) Request(method, target string, body io.Reader, opts ...Opti
+ 		}
+ 
+ 		if err != nil {
+-			errStr = err.Error()
++			errStr = RedactText(err.Error())
+ 		}
+ 
+-		logging.Request(options.logger, false, statusCode, req.Method, LocalIP, req.URL.String(), errStr, start)
++		logging.Request(options.logger, false, statusCode, req.Method, LocalIP, RedactURL(req.URL.String()), errStr, start)
+ 	}
+ 
+ 	// Apply cookies
+diff --git a/routers/controllers/admin.go b/routers/controllers/admin.go
+index 37dfc5b82d4f17ea087c26250b2a7e5f2d3aa507..d3ab4a3c202046640c4eee2b633278849f2e7321 100644
+--- a/routers/controllers/admin.go
++++ b/routers/controllers/admin.go
+@@ -217,6 +217,26 @@ func AdminGetSharePointDriverRoot(c *gin.Context) {
+ 	c.JSON(200, serializer.Response{Data: res})
+ }
+ 
++func AdminBaiduDeviceAuth(c *gin.Context) {
++	service := ParametersFromContext[*admin.BaiduDeviceAuthService](c, admin.BaiduDeviceAuthParamCtx{})
++	res, err := service.Start(c)
++	if err != nil {
++		c.JSON(200, serializer.Err(c, err))
++		return
++	}
++	c.JSON(200, serializer.Response{Data: res})
++}
++
++func AdminBaiduPollDeviceAuth(c *gin.Context) {
++	service := ParametersFromContext[*admin.BaiduPollDeviceAuthService](c, admin.BaiduPollDeviceAuthParamCtx{})
++	res, err := service.Poll(c)
++	if err != nil {
++		c.JSON(200, serializer.Err(c, err))
++		return
++	}
++	c.JSON(200, serializer.Response{Data: res})
++}
++
+ func AdminDeletePolicy(c *gin.Context) {
+ 	service := ParametersFromContext[*admin.SingleStoragePolicyService](c, admin.GetStoragePolicyParamCtx{})
+ 	err := service.Delete(c)
+diff --git a/routers/router.go b/routers/router.go
+index 0df4a21eec9ad590ea37bd6d4432b2f807cb66eb..08438728f305dec15159a8953a1843347005b1e4 100644
+--- a/routers/router.go
++++ b/routers/router.go
+@@ -1038,6 +1038,21 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
+ 							controllers.FromUri[adminsvc.SingleStoragePolicyService](adminsvc.GetStoragePolicyParamCtx{}),
+ 							controllers.AdminGetSharePointDriverRoot,
+ 						)
++						baiduOAuth := oauth.Group("baidu")
++						{
++							// Request a Baidu Netdisk device authorization code.
++							baiduOAuth.POST("device",
++								middleware.RequiredScopes(types.ScopeAdminWrite),
++								controllers.FromJSON[adminsvc.BaiduDeviceAuthService](adminsvc.BaiduDeviceAuthParamCtx{}),
++								controllers.AdminBaiduDeviceAuth,
++							)
++							// Poll the device authorization result.
++							baiduOAuth.POST("poll",
++								middleware.RequiredScopes(types.ScopeAdminWrite),
++								controllers.FromJSON[adminsvc.BaiduPollDeviceAuthService](adminsvc.BaiduPollDeviceAuthParamCtx{}),
++								controllers.AdminBaiduPollDeviceAuth,
++							)
++						}
+ 					}
+ 
+ 					// // 获取 存储策略
+diff --git a/service/admin/policy.go b/service/admin/policy.go
+index 0d323622904313d4f69d95e538b13064c35d5173..d568cd978df2398dfd2944b79c3a761e818bb94b 100644
+--- a/service/admin/policy.go
++++ b/service/admin/policy.go
+@@ -16,6 +16,7 @@ import (
+ 	"github.com/cloudreve/Cloudreve/v4/inventory/types"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/cluster/routes"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/credmanager"
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/baidu"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/cos"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/ks3"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/obs"
+@@ -189,6 +190,19 @@ const (
+ 	policyTypeCondition = "policy_type"
+ )
+ 
++// redactStoragePolicyForAdmin removes credentials from Baidu Netdisk policy
++// payloads returned to the admin frontend. Other policy types keep Cloudreve's
++// original response shape. Return a copy so cached entities are not mutated.
++func redactStoragePolicyForAdmin(policy *ent.StoragePolicy) *ent.StoragePolicy {
++	if policy == nil || policy.Type != types.PolicyTypeBaidu {
++		return policy
++	}
++	copied := *policy
++	copied.AccessKey = ""
++	copied.SecretKey = ""
++	return &copied
++}
++
+ // Policies 列出存储策略
+ func (service *AdminListService) Policies(c *gin.Context) (*ListPolicyResponse, error) {
+ 	dep := dependency.FromContext(c)
+@@ -209,9 +223,14 @@ func (service *AdminListService) Policies(c *gin.Context) (*ListPolicyResponse,
+ 		return nil, serializer.NewError(serializer.CodeDBError, "Failed to list policies", err)
+ 	}
+ 
++	policies := make([]*ent.StoragePolicy, len(res.Policies))
++	for i, policy := range res.Policies {
++		policies[i] = redactStoragePolicyForAdmin(policy)
++	}
++
+ 	return &ListPolicyResponse{
+ 		Pagination: res.PaginationResults,
+-		Policies:   res.Policies,
++		Policies:   policies,
+ 	}, nil
+ }
+ 
+@@ -237,7 +256,7 @@ func (service *SingleStoragePolicyService) Get(c *gin.Context) (*GetStoragePolic
+ 		return nil, serializer.NewError(serializer.CodeDBError, "Failed to get policy", err)
+ 	}
+ 
+-	res := &GetStoragePolicyResponse{StoragePolicy: policy}
++	res := &GetStoragePolicyResponse{StoragePolicy: redactStoragePolicyForAdmin(policy)}
+ 	if c.Query(countEntityQuery) != "" {
+ 		count, size, err := dep.FileClient().CountEntityByStoragePolicyID(ctx, service.ID)
+ 		if err != nil {
+@@ -264,6 +283,20 @@ func (service *CreateStoragePolicyService) Create(c *gin.Context) (*GetStoragePo
+ 	if service.Policy.Type == types.PolicyTypeLocal {
+ 		service.Policy.DirNameRule = util.DataPath("uploads/{uid}/{path}")
+ 	}
++	if service.Policy.Type == types.PolicyTypeBaidu {
++		if service.Policy.Settings == nil {
++			service.Policy.Settings = &types.PolicySetting{}
++		}
++		// Baidu Netdisk uploads are always relayed through Cloudreve since the
++		// browser cannot directly upload with the server-held credential.
++		service.Policy.Settings.Relay = true
++		if service.Policy.DirNameRule == "" {
++			service.Policy.DirNameRule = "uploads/{uid}/{path}"
++		}
++		if service.Policy.FileNameRule == "" {
++			service.Policy.FileNameRule = "{uuid}_{originname}"
++		}
++	}
+ 
+ 	service.Policy.ID = 0
+ 	policy, err := storagePolicyClient.Upsert(c, service.Policy)
+@@ -271,7 +304,7 @@ func (service *CreateStoragePolicyService) Create(c *gin.Context) (*GetStoragePo
+ 		return nil, serializer.NewError(serializer.CodeDBError, "Failed to create policy", err)
+ 	}
+ 
+-	return &GetStoragePolicyResponse{StoragePolicy: policy}, nil
++	return &GetStoragePolicyResponse{StoragePolicy: redactStoragePolicyForAdmin(policy)}, nil
+ }
+ 
+ type (
+@@ -295,6 +328,27 @@ func (service *UpdateStoragePolicyService) Update(c *gin.Context) (*GetStoragePo
+ 	}
+ 
+ 	service.Policy.ID = idInt
++	if service.Policy.Type == types.PolicyTypeBaidu {
++		if service.Policy.Settings == nil {
++			service.Policy.Settings = &types.PolicySetting{}
++		}
++		service.Policy.Settings.Relay = true
++	}
++
++	var previousPolicy *ent.StoragePolicy
++	if service.Policy.Type == types.PolicyTypeBaidu {
++		oldCtx := context.WithValue(c, inventory.LoadStoragePolicyGroup{}, true)
++		oldCtx = context.WithValue(oldCtx, inventory.SkipStoragePolicyCache{}, true)
++		previousPolicy, err = storagePolicyClient.GetPolicyByID(oldCtx, idInt)
++		if err != nil {
++			return nil, serializer.NewError(serializer.CodePolicyNotExist, "", err)
++		}
++		// The admin API does not return Baidu secrets. An empty SecretKey in an
++		// update means the admin left the field untouched.
++		if previousPolicy.Type == types.PolicyTypeBaidu && service.Policy.SecretKey == "" {
++			service.Policy.SecretKey = previousPolicy.SecretKey
++		}
++	}
+ 
+ 	sc, tx, ctx, err := inventory.WithTx(c, storagePolicyClient)
+ 	if err != nil {
+@@ -312,6 +366,15 @@ func (service *UpdateStoragePolicyService) Update(c *gin.Context) (*GetStoragePo
+ 	}
+ 
+ 	_ = dep.KV().Delete(manager.EntityUrlCacheKeyPrefix)
++	if service.Policy.Type == types.PolicyTypeBaidu && previousPolicy != nil &&
++		(previousPolicy.Type != types.PolicyTypeBaidu ||
++			previousPolicy.BucketName != service.Policy.BucketName ||
++			previousPolicy.SecretKey != service.Policy.SecretKey) {
++		// Open platform application changed: the old authorization is no longer
++		// valid for the new app credentials.
++		_ = storagePolicyClient.UpdateAccessKey(c, &ent.StoragePolicy{ID: idInt}, "")
++		_ = dep.KV().Delete(baidu.CredentialKey(idInt))
++	}
+ 
+ 	s := SingleStoragePolicyService{ID: idInt}
+ 	return s.Get(c)
+@@ -438,7 +501,7 @@ func (service *SingleStoragePolicyService) GetOauthCredentialStatus(c *gin.Conte
+ 	storagePolicyClient := dep.StoragePolicyClient()
+ 
+ 	policy, err := storagePolicyClient.GetPolicyByID(c, service.ID)
+-	if err != nil || policy.Type != types.PolicyTypeOd {
++	if err != nil || (policy.Type != types.PolicyTypeOd && policy.Type != types.PolicyTypeBaidu) {
+ 		return nil, serializer.NewError(serializer.CodePolicyNotExist, "", nil)
+ 	}
+ 
+@@ -446,7 +509,11 @@ func (service *SingleStoragePolicyService) GetOauthCredentialStatus(c *gin.Conte
+ 		return &OauthCredentialStatus{Valid: false}, nil
+ 	}
+ 
+-	token, err := dep.CredManager().Obtain(c, onedrive.CredentialKey(policy.ID))
++	credentialKey := onedrive.CredentialKey(policy.ID)
++	if policy.Type == types.PolicyTypeBaidu {
++		credentialKey = baidu.CredentialKey(policy.ID)
++	}
++	token, err := dep.CredManager().Obtain(c, credentialKey)
+ 	if err != nil {
+ 		if errors.Is(err, credmanager.ErrNotFound) {
+ 			return &OauthCredentialStatus{Valid: false}, nil
+@@ -458,6 +525,73 @@ func (service *SingleStoragePolicyService) GetOauthCredentialStatus(c *gin.Conte
+ 	return &OauthCredentialStatus{Valid: true, LastRefreshTime: token.RefreshedAt()}, nil
+ }
+ 
++type (
++	BaiduDeviceAuthService struct {
++		ID int `json:"id" binding:"required"`
++	}
++	BaiduDeviceAuthParamCtx struct{}
++)
++
++// Start requests a Baidu Netdisk device authorization code for a saved policy.
++func (service *BaiduDeviceAuthService) Start(c *gin.Context) (*baidu.DeviceCodeResponse, error) {
++	dep := dependency.FromContext(c)
++	policy, err := dep.StoragePolicyClient().GetPolicyByID(c, service.ID)
++	if err != nil || policy.Type != types.PolicyTypeBaidu {
++		return nil, serializer.NewError(serializer.CodePolicyNotExist, "", nil)
++	}
++
++	res, err := baidu.StartDeviceAuth(c, policy, nil)
++	if err != nil {
++		return nil, serializer.NewError(serializer.CodeParamErr, "百度网盘授权失败: "+err.Error(), err)
++	}
++	return res, nil
++}
++
++type (
++	BaiduPollDeviceAuthService struct {
++		ID         int    `json:"id" binding:"required"`
++		DeviceCode string `json:"device_code" binding:"required"`
++	}
++	BaiduPollDeviceAuthParamCtx struct{}
++)
++
++// Poll polls the device authorization endpoint once and persists the
++// resulting refresh token when the user finishes authorizing.
++func (service *BaiduPollDeviceAuthService) Poll(c *gin.Context) (*BaiduDeviceAuthPollResponse, error) {
++	dep := dependency.FromContext(c)
++	policy, err := dep.StoragePolicyClient().GetPolicyByID(c, service.ID)
++	if err != nil || policy.Type != types.PolicyTypeBaidu {
++		return nil, serializer.NewError(serializer.CodePolicyNotExist, "", nil)
++	}
++
++	cred, err := baidu.PollDeviceAuth(c, policy, service.DeviceCode)
++	if err != nil {
++		var oauthErr baidu.OAuthError
++		if errors.As(err, &oauthErr) {
++			switch oauthErr.Code {
++			case "authorization_pending":
++				return &BaiduDeviceAuthPollResponse{Status: "pending", Interval: 5}, nil
++			case "slow_down":
++				return &BaiduDeviceAuthPollResponse{Status: "pending", Interval: 10}, nil
++			}
++		}
++		return nil, serializer.NewError(serializer.CodeParamErr, "百度网盘授权失败: "+err.Error(), err)
++	}
++
++	if err := dep.CredManager().Upsert(c, *cred); err != nil {
++		return nil, serializer.NewError(serializer.CodeInternalSetting, "Failed to save Baidu credential", err)
++	}
++	if err := dep.StoragePolicyClient().UpdateAccessKey(c, policy, cred.RefreshToken); err != nil {
++		return nil, serializer.NewError(serializer.CodeDBError, "Failed to save Baidu refresh token", err)
++	}
++
++	return &BaiduDeviceAuthPollResponse{
++		Status:          "authorized",
++		Valid:           true,
++		LastRefreshTime: cred.RefreshedAt(),
++	}, nil
++}
++
+ type (
+ 	FinishOauthCallbackService struct {
+ 		Code  string `json:"code" binding:"required"`
+diff --git a/service/admin/response.go b/service/admin/response.go
+index fbfb3358ba7ef15acd1331d399f1b98292a91cbe..d0ce9464dd8f52f397b05996773ff1926e36970a 100644
+--- a/service/admin/response.go
++++ b/service/admin/response.go
+@@ -84,6 +84,13 @@ type OauthCredentialStatus struct {
+ 	LastRefreshTime *time.Time `json:"last_refresh_time"`
+ }
+ 
++type BaiduDeviceAuthPollResponse struct {
++	Status          string     `json:"status"`
++	Interval        int64      `json:"interval,omitempty"`
++	Valid           bool       `json:"valid,omitempty"`
++	LastRefreshTime *time.Time `json:"last_refresh_time,omitempty"`
++}
++
+ type GetStoragePolicyResponse struct {
+ 	*ent.StoragePolicy
+ 	EntitiesCount int `json:"entities_count,omitempty"`

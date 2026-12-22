@@ -1,0 +1,557 @@
+diff --git a/inventory/file.go b/inventory/file.go
+index 2dc7ec5..4a9f21f 100644
+--- a/inventory/file.go
++++ b/inventory/file.go
+@@ -241,6 +241,8 @@ type FileClient interface {
+ 	ListEntities(ctx context.Context, args *ListEntityParameters) (*ListEntityResult, error)
+ 	// UpdateProps updates props of a file
+ 	UpdateProps(ctx context.Context, file *ent.File, props *types.FileProps) (*ent.File, error)
++	// UpdateStoragePolicyID updates the storage policy assigned to a file.
++	UpdateStoragePolicyID(ctx context.Context, file *ent.File, policyID int) (*ent.File, error)
+ 	// UpdateModifiedAt updates modified at of a file
+ 	UpdateModifiedAt(ctx context.Context, file *ent.File, modifiedAt time.Time) error
+ 	// DeleteAllMetadataByName deletes all metadata by a given name
+@@ -322,6 +324,17 @@ func (f *fileClient) UpdateProps(ctx context.Context, file *ent.File, props *typ
+ 	return file, nil
+ }
+ 
++func (f *fileClient) UpdateStoragePolicyID(ctx context.Context, file *ent.File, policyID int) (*ent.File, error) {
++	q := f.client.File.UpdateOne(file)
++	if policyID > 0 {
++		q.SetStoragePoliciesID(policyID)
++	} else {
++		q.ClearStoragePolicies()
++	}
++
++	return q.Save(ctx)
++}
++
+ func (f *fileClient) CountByTimeRange(ctx context.Context, start, end *time.Time) (int, error) {
+ 	if start == nil || end == nil {
+ 		return f.client.File.Query().Count(ctx)
+diff --git a/inventory/group.go b/inventory/group.go
+index 9c8f8fa..2f3c1c5 100644
+--- a/inventory/group.go
++++ b/inventory/group.go
+@@ -6,6 +6,8 @@ import (
+ 
+ 	"github.com/cloudreve/Cloudreve/v4/ent"
+ 	"github.com/cloudreve/Cloudreve/v4/ent/group"
++	"github.com/cloudreve/Cloudreve/v4/ent/storagepolicy"
++	"github.com/cloudreve/Cloudreve/v4/inventory/types"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/cache"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/conf"
+ )
+@@ -77,6 +79,10 @@ func (c *groupClient) ListAll(ctx context.Context) ([]*ent.Group, error) {
+ }
+ 
+ func (c *groupClient) Upsert(ctx context.Context, group *ent.Group) (*ent.Group, error) {
++	if err := c.normalizeStoragePolicies(ctx, group); err != nil {
++		return nil, err
++	}
++
+ 	if group.ID == 0 {
+ 		stm := c.client.Group.Create().
+ 			SetName(group.Name).
+@@ -112,6 +118,53 @@ func (c *groupClient) Upsert(ctx context.Context, group *ent.Group) (*ent.Group,
+ 	return res, nil
+ }
+ 
++// normalizeStoragePolicies validates the group's allowed storage policies and makes
++// sure the default policy is always included in the allowed list.
++func (c *groupClient) normalizeStoragePolicies(ctx context.Context, group *ent.Group) error {
++	if group.Settings == nil {
++		group.Settings = &types.GroupSetting{}
++	}
++
++	defaultID := 0
++	if group.Edges.StoragePolicies != nil {
++		defaultID = group.Edges.StoragePolicies.ID
++	}
++
++	allowed := make([]int, 0, len(group.Settings.AllowedStoragePolicies)+1)
++	seen := make(map[int]bool, len(group.Settings.AllowedStoragePolicies)+1)
++	if defaultID > 0 {
++		seen[defaultID] = true
++		allowed = append(allowed, defaultID)
++	}
++	for _, id := range group.Settings.AllowedStoragePolicies {
++		if id <= 0 || seen[id] {
++			continue
++		}
++		seen[id] = true
++		allowed = append(allowed, id)
++	}
++
++	if defaultID == 0 && len(allowed) > 0 {
++		defaultID = allowed[0]
++		group.Edges.StoragePolicies = &ent.StoragePolicy{ID: defaultID}
++	}
++
++	if len(allowed) > 0 {
++		count, err := c.client.StoragePolicy.Query().
++			Where(storagepolicy.IDIn(allowed...)).
++			Count(ctx)
++		if err != nil {
++			return fmt.Errorf("failed to validate allowed storage policies: %w", err)
++		}
++		if count != len(allowed) {
++			return fmt.Errorf("one or more allowed storage policies do not exist")
++		}
++	}
++
++	group.Settings.AllowedStoragePolicies = allowed
++	return nil
++}
++
+ func (c *groupClient) Delete(ctx context.Context, id int) error {
+ 	if err := c.client.Group.DeleteOneID(id).Exec(ctx); err != nil {
+ 		return fmt.Errorf("failed to delete group: %w", err)
+diff --git a/inventory/types/types.go b/inventory/types/types.go
+index fb121ee..dd71b2d 100644
+--- a/inventory/types/types.go
++++ b/inventory/types/types.go
+@@ -36,6 +36,8 @@ type (
+ 		MaxWalkedFiles        int                    `json:"max_walked_files,omitempty"`
+ 		TrashRetention        int                    `json:"trash_retention,omitempty"`
+ 		RedirectedSource      bool                   `json:"redirected_source,omitempty"`
++		// AllowedStoragePolicies lists storage policies this group may use other than its default one.
++		AllowedStoragePolicies []int `json:"allowed_storage_policies,omitempty"`
+ 	}
+ 
+ 	// PolicySetting 非公有的存储策略属性
+diff --git a/pkg/filemanager/fs/dbfs/dbfs.go b/pkg/filemanager/fs/dbfs/dbfs.go
+index e350d93..e82c78e 100644
+--- a/pkg/filemanager/fs/dbfs/dbfs.go
++++ b/pkg/filemanager/fs/dbfs/dbfs.go
+@@ -665,14 +665,35 @@ func (f *DBFS) generateEncryptMetadata(ctx context.Context, uploadRequest *fs.Up
+ 	return nil, nil
+ }
+ 
+-// getPreferredPolicy tries to get the preferred storage policy for the given file.
++// getPreferredPolicy returns the storage policy that should be used for a file.
++// The closest ancestor directory with an explicitly assigned, allowed policy wins;
++// otherwise the group's default policy is used.
+ func (f *DBFS) getPreferredPolicy(ctx context.Context, file *File) (*ent.StoragePolicy, error) {
+-	ownerGroup := file.Owner().Edges.Group
+-	if ownerGroup == nil {
++	owner := file.Owner()
++	if owner == nil || owner.Edges.Group == nil {
+ 		return nil, fmt.Errorf("owner group not loaded")
+ 	}
++	ownerGroup := owner.Edges.Group
+ 
+ 	sc, _ := inventory.InheritTx(ctx, f.storagePolicyClient)
++	for current := file; current != nil; current = current.Parent {
++		if current != file && current.Type() != types.FileTypeFolder {
++			continue
++		}
++		if current.Model == nil {
++			continue
++		}
++		policyID := current.Model.StoragePolicyFiles
++		if !storagePolicyAllowed(ownerGroup, policyID) {
++			continue
++		}
++		policy, err := sc.GetPolicyByID(ctx, policyID)
++		if err == nil {
++			return policy, nil
++		}
++		f.l.Warning("Failed to get storage policy %d for directory: %s", policyID, err)
++	}
++
+ 	groupPolicy, err := sc.GetByGroup(ctx, ownerGroup)
+ 	if err != nil {
+ 		return nil, serializer.NewError(serializer.CodeDBError, "Failed to get available storage policies", err)
+diff --git a/pkg/filemanager/fs/dbfs/policy.go b/pkg/filemanager/fs/dbfs/policy.go
+new file mode 100644
+index 0000000..88f82f8
+--- /dev/null
++++ b/pkg/filemanager/fs/dbfs/policy.go
+@@ -0,0 +1,114 @@
++package dbfs
++
++import (
++	"context"
++	"fmt"
++
++	"github.com/cloudreve/Cloudreve/v4/ent"
++	"github.com/cloudreve/Cloudreve/v4/inventory/types"
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/fs"
++	"github.com/cloudreve/Cloudreve/v4/pkg/serializer"
++)
++
++// storagePolicyAllowed reports whether the group may use the given storage policy.
++// The group's default policy is always allowed.
++func storagePolicyAllowed(group *ent.Group, policyID int) bool {
++	if group == nil || policyID <= 0 {
++		return false
++	}
++	if group.StoragePolicyID == policyID {
++		return true
++	}
++	if group.Settings != nil {
++		for _, id := range group.Settings.AllowedStoragePolicies {
++			if id == policyID {
++				return true
++			}
++		}
++	}
++	return false
++}
++
++func (f *DBFS) GetDirectoryPolicy(ctx context.Context, uri *fs.URI) (*fs.DirectoryPolicyInfo, error) {
++	navigator, err := f.getNavigator(ctx, uri)
++	if err != nil {
++		return nil, err
++	}
++
++	target, err := f.getFileByPath(ctx, navigator, uri)
++	if err != nil {
++		return nil, fmt.Errorf("failed to get directory: %w", err)
++	}
++
++	if target.Type() != types.FileTypeFolder {
++		return nil, fs.ErrNotSupportedAction.WithError(fmt.Errorf("storage policy can only be assigned to a folder"))
++	}
++
++	effective, err := f.getPreferredPolicy(ctx, target)
++	if err != nil {
++		return nil, err
++	}
++
++	explicitID := target.Model.StoragePolicyFiles
++	if !storagePolicyAllowed(target.Owner().Edges.Group, explicitID) {
++		explicitID = 0
++	}
++
++	return &fs.DirectoryPolicyInfo{
++		EffectivePolicy:  effective,
++		ExplicitPolicyID: explicitID,
++	}, nil
++}
++
++func (f *DBFS) SetStoragePolicy(ctx context.Context, uri *fs.URI, policyID int) error {
++	navigator, err := f.getNavigator(ctx, uri, NavigatorCapabilityModifyProps, NavigatorCapabilityLockFile)
++	if err != nil {
++		return err
++	}
++
++	target, err := f.getFileByPath(ctx, navigator, uri)
++	if err != nil {
++		return fmt.Errorf("failed to get directory: %w", err)
++	}
++
++	if target.Type() != types.FileTypeFolder || target.IsSymbolic() {
++		return fs.ErrNotSupportedAction.WithError(fmt.Errorf("storage policy can only be assigned to a folder"))
++	}
++
++	if _, byPass := ctx.Value(ByPassOwnerCheckCtxKey{}).(bool); !byPass && target.OwnerID() != f.user.ID {
++		return fs.ErrOwnerOnly.WithError(fmt.Errorf("only file owner can modify the directory storage policy"))
++	}
++
++	owner := target.Owner()
++	if owner == nil || owner.Edges.Group == nil {
++		return serializer.NewError(serializer.CodeDBError, "Failed to load owner group", nil)
++	}
++
++	if policyID > 0 {
++		if !storagePolicyAllowed(owner.Edges.Group, policyID) {
++			return serializer.NewError(serializer.CodeParamErr, "Storage policy is not allowed for this group", nil)
++		}
++		if _, err := f.storagePolicyClient.GetPolicyByID(ctx, policyID); err != nil {
++			return serializer.NewError(serializer.CodeParamErr, "Storage policy not found", err)
++		}
++	}
++
++	ls, err := f.acquireByPath(ctx, -1, f.user, false, fs.LockApp(fs.ApplicationUpdateMetadata),
++		&LockByPath{target.Uri(true), target, target.Type(), ""})
++	defer func() { _ = f.Release(ctx, ls) }()
++	if err != nil {
++		return err
++	}
++
++	updated, err := f.fileClient.UpdateStoragePolicyID(ctx, target.Model, policyID)
++	if err != nil {
++		return serializer.NewError(serializer.CodeDBError, "Failed to update directory storage policy", err)
++	}
++
++	target.Model.StoragePolicyFiles = policyID
++	if updated != nil {
++		target.Model.UpdatedAt = updated.UpdatedAt
++	}
++
++	return nil
++}
+diff --git a/pkg/filemanager/fs/fs.go b/pkg/filemanager/fs/fs.go
+index 501aee3..01c9c05 100644
+--- a/pkg/filemanager/fs/fs.go
++++ b/pkg/filemanager/fs/fs.go
+@@ -99,6 +99,12 @@ type (
+ 		TraverseFile(ctx context.Context, fileID int) (File, error)
+ 		// PatchProps patches the props of a file.
+ 		PatchProps(ctx context.Context, uri *URI, props *types.FileProps, delete bool) error
++		// GetDirectoryPolicy returns the effective storage policy of a directory and the
++		// explicitly assigned policy ID (0 if inheriting from an ancestor).
++		GetDirectoryPolicy(ctx context.Context, uri *URI) (*DirectoryPolicyInfo, error)
++		// SetStoragePolicy assigns a storage policy to a directory, or clears the
++		// assignment when policyID is 0.
++		SetStoragePolicy(ctx context.Context, uri *URI, policyID int) error
+ 	}
+ 
+ 	UploadManager interface {
+@@ -171,6 +177,11 @@ type (
+ 		View() *types.ExplorerView
+ 	}
+ 
++	DirectoryPolicyInfo struct {
++		EffectivePolicy  *ent.StoragePolicy
++		ExplicitPolicyID int
++	}
++
+ 	Entities []Entity
+ 	Entity   interface {
+ 		ID() int
+diff --git a/pkg/filemanager/manager/manager.go b/pkg/filemanager/manager/manager.go
+index 0cb038d..6459f5e 100644
+--- a/pkg/filemanager/manager/manager.go
++++ b/pkg/filemanager/manager/manager.go
+@@ -55,6 +55,10 @@ type (
+ 		Walk(ctx context.Context, path *fs.URI, depth int, f fs.WalkFunc, opts ...fs.Option) error
+ 		// UpsertMedata update or insert metadata of given file
+ 		PatchMedata(ctx context.Context, path []*fs.URI, data ...fs.MetadataPatch) error
++		// GetDirectoryPolicy returns the effective and explicit storage policy of a directory.
++		GetDirectoryPolicy(ctx context.Context, path *fs.URI) (*fs.DirectoryPolicyInfo, error)
++		// SetStoragePolicy assigns or clears the storage policy of a directory.
++		SetStoragePolicy(ctx context.Context, path *fs.URI, policyID int) error
+ 		// CreateViewerSession creates a viewer session for given file
+ 		CreateViewerSession(ctx context.Context, uri *fs.URI, version string, viewer *types.Viewer) (*ViewerSession, error)
+ 		// TraverseFile traverses a file to its root file, return the file with linked root.
+diff --git a/pkg/filemanager/manager/operation.go b/pkg/filemanager/manager/operation.go
+index e6fdac6..e4082aa 100644
+--- a/pkg/filemanager/manager/operation.go
++++ b/pkg/filemanager/manager/operation.go
+@@ -418,6 +418,14 @@ func (m *manager) PatchView(ctx context.Context, uri *fs.URI, view *types.Explor
+ 	return nil
+ }
+ 
++func (m *manager) GetDirectoryPolicy(ctx context.Context, uri *fs.URI) (*fs.DirectoryPolicyInfo, error) {
++	return m.fs.GetDirectoryPolicy(ctx, uri)
++}
++
++func (m *manager) SetStoragePolicy(ctx context.Context, uri *fs.URI, policyID int) error {
++	return m.fs.SetStoragePolicy(ctx, uri, policyID)
++}
++
+ func getEntityDisplayName(f fs.File, e fs.Entity) string {
+ 	switch e.Type() {
+ 	case types.EntityTypeThumbnail:
+diff --git a/routers/controllers/file.go b/routers/controllers/file.go
+index a956c6b..628afcd 100644
+--- a/routers/controllers/file.go
++++ b/routers/controllers/file.go
+@@ -440,6 +440,30 @@ func PatchView(c *gin.Context) {
+ 	c.JSON(200, serializer.Response{})
+ }
+ 
++func GetDirectoryPolicy(c *gin.Context) {
++	service := ParametersFromContext[*explorer.GetDirectoryPolicyService](c, explorer.GetDirectoryPolicyParamCtx{})
++	resp, err := service.Get(c)
++	if err != nil {
++		c.JSON(200, serializer.Err(c, err))
++		c.Abort()
++		return
++	}
++
++	c.JSON(200, serializer.Response{Data: resp})
++}
++
++func PatchDirectoryPolicy(c *gin.Context) {
++	service := ParametersFromContext[*explorer.PatchDirectoryPolicyService](c, explorer.PatchDirectoryPolicyParamCtx{})
++	err := service.Patch(c)
++	if err != nil {
++		c.JSON(200, serializer.Err(c, err))
++		c.Abort()
++		return
++	}
++
++	c.JSON(200, serializer.Response{})
++}
++
+ func ListArchiveFiles(c *gin.Context) {
+ 	service := ParametersFromContext[*explorer.ArchiveListFilesService](c, explorer.ArchiveListFilesParamCtx{})
+ 	resp, err := service.List(c)
+diff --git a/routers/router.go b/routers/router.go
+index 0843872..8200ff5 100644
+--- a/routers/router.go
++++ b/routers/router.go
+@@ -791,6 +791,16 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
+ 				controllers.FromJSON[explorer.PatchViewService](explorer.PatchViewParameterCtx{}),
+ 				controllers.PatchView,
+ 			)
++			// Directory storage policy
++			file.GET("policy",
++				controllers.FromQuery[explorer.GetDirectoryPolicyService](explorer.GetDirectoryPolicyParamCtx{}),
++				controllers.GetDirectoryPolicy,
++			)
++			file.PATCH("policy",
++				middleware.RequiredScopes(types.ScopeFilesWrite),
++				controllers.FromJSON[explorer.PatchDirectoryPolicyService](explorer.PatchDirectoryPolicyParamCtx{}),
++				controllers.PatchDirectoryPolicy,
++			)
+ 
+ 			// Server event push
+ 			file.GET("events",
+diff --git a/service/explorer/directory_policy.go b/service/explorer/directory_policy.go
+new file mode 100644
+index 0000000..7b33767
+--- /dev/null
++++ b/service/explorer/directory_policy.go
+@@ -0,0 +1,147 @@
++package explorer
++
++import (
++	"context"
++
++	"github.com/cloudreve/Cloudreve/v4/application/constants"
++	"github.com/cloudreve/Cloudreve/v4/application/dependency"
++	"github.com/cloudreve/Cloudreve/v4/ent"
++	"github.com/cloudreve/Cloudreve/v4/inventory"
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/fs"
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/manager"
++	"github.com/cloudreve/Cloudreve/v4/pkg/hashid"
++	"github.com/cloudreve/Cloudreve/v4/pkg/serializer"
++	"github.com/gin-gonic/gin"
++)
++
++type (
++	GetDirectoryPolicyParamCtx struct{}
++	GetDirectoryPolicyService  struct {
++		Uri string `form:"uri" binding:"required"`
++	}
++
++	PatchDirectoryPolicyParamCtx struct{}
++	PatchDirectoryPolicyService  struct {
++		Uri             string `json:"uri" binding:"required"`
++		StoragePolicyID string `json:"storage_policy_id"`
++	}
++
++	DirectoryPolicyResponse struct {
++		Uri               string           `json:"uri"`
++		AllowedPolicies   []*StoragePolicy `json:"allowed_policies"`
++		DefaultPolicyID   string           `json:"default_policy_id,omitempty"`
++		SelectedPolicyID  string           `json:"selected_policy_id,omitempty"`
++		EffectivePolicyID string           `json:"effective_policy_id,omitempty"`
++		EffectivePolicy   *StoragePolicy   `json:"effective_policy,omitempty"`
++		Inherited         bool             `json:"inherited"`
++	}
++)
++
++func (s *GetDirectoryPolicyService) Get(c *gin.Context) (*DirectoryPolicyResponse, error) {
++	dep := dependency.FromContext(c)
++	user := inventory.UserFromContext(c)
++	if user.Edges.Group == nil {
++		return nil, serializer.NewError(serializer.CodeDBError, "Failed to load user group", nil)
++	}
++
++	uri, err := fs.NewUriFromString(s.Uri)
++	if err != nil {
++		return nil, serializer.NewError(serializer.CodeParamErr, "unknown uri", err)
++	}
++	if uri.FileSystem() != constants.FileSystemMy {
++		return nil, serializer.NewError(serializer.CodeParamErr, "directory storage policy is only available for personal files", nil)
++	}
++
++	m := manager.NewFileManager(dep, user)
++	defer m.Recycle()
++
++	info, err := m.GetDirectoryPolicy(c, uri)
++	if err != nil {
++		return nil, err
++	}
++
++	return buildDirectoryPolicyResponse(c, dep, user, uri, info), nil
++}
++
++func buildDirectoryPolicyResponse(c context.Context, dep dependency.Dep, user *ent.User, uri *fs.URI, info *fs.DirectoryPolicyInfo) *DirectoryPolicyResponse {
++	hasher := dep.HashIDEncoder()
++	res := &DirectoryPolicyResponse{
++		Uri:              uri.String(),
++		AllowedPolicies:  make([]*StoragePolicy, 0),
++		SelectedPolicyID: encodePolicyID(hasher, info.ExplicitPolicyID),
++		EffectivePolicy:  BuildStoragePolicy(info.EffectivePolicy, hasher),
++		Inherited:        info.ExplicitPolicyID == 0,
++	}
++	if info.EffectivePolicy != nil {
++		res.EffectivePolicyID = hashid.EncodePolicyID(hasher, info.EffectivePolicy.ID)
++	}
++
++	group := user.Edges.Group
++	if group == nil {
++		return res
++	}
++	res.DefaultPolicyID = encodePolicyID(hasher, group.StoragePolicyID)
++
++	seen := make(map[int]bool)
++	add := func(id int) {
++		if id <= 0 || seen[id] {
++			return
++		}
++		seen[id] = true
++		policy, err := dep.StoragePolicyClient().GetPolicyByID(c, id)
++		if err != nil {
++			return
++		}
++		res.AllowedPolicies = append(res.AllowedPolicies, BuildStoragePolicy(policy, hasher))
++	}
++	add(group.StoragePolicyID)
++	if group.Settings != nil {
++		for _, id := range group.Settings.AllowedStoragePolicies {
++			add(id)
++		}
++	}
++
++	if info.ExplicitPolicyID > 0 && !seen[info.ExplicitPolicyID] {
++		res.SelectedPolicyID = ""
++		res.Inherited = true
++	}
++
++	return res
++}
++
++func encodePolicyID(hasher hashid.Encoder, id int) string {
++	if id <= 0 {
++		return ""
++	}
++	return hashid.EncodePolicyID(hasher, id)
++}
++
++func (s *PatchDirectoryPolicyService) Patch(c *gin.Context) error {
++	dep := dependency.FromContext(c)
++	user := inventory.UserFromContext(c)
++
++	uri, err := fs.NewUriFromString(s.Uri)
++	if err != nil {
++		return serializer.NewError(serializer.CodeParamErr, "unknown uri", err)
++	}
++	if uri.FileSystem() != constants.FileSystemMy {
++		return serializer.NewError(serializer.CodeParamErr, "directory storage policy is only available for personal files", nil)
++	}
++
++	policyID := 0
++	if s.StoragePolicyID != "" {
++		policyID, err = dep.HashIDEncoder().Decode(s.StoragePolicyID, hashid.PolicyID)
++		if err != nil {
++			return serializer.NewError(serializer.CodeParamErr, "unknown storage policy id", err)
++		}
++	}
++
++	m := manager.NewFileManager(dep, user)
++	defer m.Recycle()
++
++	if err := m.SetStoragePolicy(c, uri, policyID); err != nil {
++		return err
++	}
++
++	return nil
++}

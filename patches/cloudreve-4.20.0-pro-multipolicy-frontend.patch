@@ -1,0 +1,756 @@
+diff --git a/public/locales/en-US/application.json b/public/locales/en-US/application.json
+index 57d9cea..55115fb 100644
+--- a/public/locales/en-US/application.json
++++ b/public/locales/en-US/application.json
+@@ -194,6 +194,14 @@
+     "relocation": "Relocate storage policy",
+     "downloadingFile": "Downloading \"{{name}}\", please do not close this page...",
+     "mountOwner": "Only the owner of current folder can mount policies.",
++    "directoryStoragePolicy": "Directory storage policy",
++    "directoryStoragePolicyDes": "Choose the storage policy for files uploaded to this directory and its subdirectories. Existing files will not be moved.",
++    "directoryStoragePolicyLoadFailed": "Failed to load the directory storage policy. Please try again.",
++    "inheritStoragePolicy": "Inherit from parent",
++    "inheritStoragePolicyDes": "Follow the closest ancestor directory with a storage policy.",
++    "effectiveStoragePolicy": "Currently effective: {{name}}",
++    "setStoragePolicy": "Set storage policy",
++    "storagePolicySaved": "Directory storage policy updated",
+     "uploading": "Uploading",
+     "noActionsCanBeDone": "No actions can be done.",
+     "newFileName": "New file.{{ext}}",
+diff --git a/public/locales/en-US/dashboard.json b/public/locales/en-US/dashboard.json
+index aefa0cd..69313a3 100644
+--- a/public/locales/en-US/dashboard.json
++++ b/public/locales/en-US/dashboard.json
+@@ -1262,6 +1262,8 @@
+     "availablePolicies": "Available storage policies",
+     "availablePoliciesDes": "Select the storage policies that this group can use. Modifying this setting will not affect the files uploaded by users.",
+     "availablePolicyDesPro": "Multi-selectable, users can freely switch storage policies within the selected range.",
++    "defaultPolicy": "Default storage policy",
++    "defaultPolicyDes": "Newly created files and subdirectories without their own policy use this storage policy by default.",
+     "initialStorageQuota": "Initial storage quota",
+     "initialStorageQuotaDes": "Max storage can used by single user under this group.",
+     "isAdmin": "Admin group",
+diff --git a/public/locales/zh-CN/application.json b/public/locales/zh-CN/application.json
+index cd4cae4..6c3f6b5 100644
+--- a/public/locales/zh-CN/application.json
++++ b/public/locales/zh-CN/application.json
+@@ -194,6 +194,14 @@
+     "relocation": "转移存储策略",
+     "downloadingFile": "正在下载 “{{name}}”，请不要关闭本页面...",
+     "mountOwner": "只有当前目录的所有者可以挂载策略",
++    "directoryStoragePolicy": "目录存储策略",
++    "directoryStoragePolicyDes": "为此目录及子目录中新上传的文件选择存储策略。修改不会移动已有文件。",
++    "directoryStoragePolicyLoadFailed": "加载目录存储策略失败，请稍后重试。",
++    "inheritStoragePolicy": "继承上级目录",
++    "inheritStoragePolicyDes": "跟随最近设置了存储策略的上级目录。",
++    "effectiveStoragePolicy": "当前生效：{{name}}",
++    "setStoragePolicy": "设置存储策略",
++    "storagePolicySaved": "目录存储策略已更新",
+     "uploading": "上传中",
+     "noActionsCanBeDone": "没有可以进行的操作",
+     "newFileName": "新文件.{{ext}}",
+diff --git a/public/locales/zh-CN/dashboard.json b/public/locales/zh-CN/dashboard.json
+index 882f5ac..0f7181c 100644
+--- a/public/locales/zh-CN/dashboard.json
++++ b/public/locales/zh-CN/dashboard.json
+@@ -1262,6 +1262,8 @@
+     "availablePolicies": "可用存储策略",
+     "availablePoliciesDes": "指定用户组可用的存储策略，修改此设置不会影响用户已上传的文件。",
+     "availablePolicyDesPro": "可多选，用户可在选定范围内自由切换存储策略。",
++    "defaultPolicy": "默认存储策略",
++    "defaultPolicyDes": "新创建的文件和未单独指定策略的子目录默认使用此存储策略。",
+     "initialStorageQuota": "初始容量",
+     "initialStorageQuotaDes": "用户组下的用户初始可用最大容量。",
+     "isAdmin": "管理员用户组",
+diff --git a/src/api/api.ts b/src/api/api.ts
+index d60125d..382ace3 100644
+--- a/src/api/api.ts
++++ b/src/api/api.ts
+@@ -55,6 +55,7 @@ import {
+   DeleteFileService,
+   DeleteUploadSessionService,
+   DirectLink,
++  DirectoryPolicyResponse,
+   FileResponse,
+   FileThumbResponse,
+   FileUpdateService,
+@@ -65,6 +66,7 @@ import {
+   ListResponse,
+   MoveFileService,
+   MultipleUriService,
++  PatchDirectoryPolicyService,
+   PatchMetadataService,
+   PatchViewSyncService,
+   PinFileService,
+@@ -496,6 +498,40 @@ export function sendMetadataPatch(req: PatchMetadataService): ThunkResponse<void
+   };
+ }
+ 
++export function getDirectoryPolicy(uri: string): ThunkResponse<DirectoryPolicyResponse> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        "/file/policy",
++        {
++          params: { uri },
++          method: "GET",
++        },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
++export function patchDirectoryPolicy(req: PatchDirectoryPolicyService): ThunkResponse<void> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        "/file/policy",
++        {
++          data: req,
++          method: "PATCH",
++        },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
+ export function getSearchUser(keyword: string): ThunkResponse<User[]> {
+   return async (dispatch, _getState) => {
+     return await dispatch(
+diff --git a/src/api/dashboard.ts b/src/api/dashboard.ts
+index 92d75ae..117b953 100644
+--- a/src/api/dashboard.ts
++++ b/src/api/dashboard.ts
+@@ -61,6 +61,7 @@ export interface GroupSetting {
+   max_walked_files?: number;
+   trash_retention?: number;
+   redirected_source?: boolean;
++  allowed_storage_policies?: number[];
+ }
+ 
+ export interface AdminListGroupResponse {
+diff --git a/src/api/explorer.ts b/src/api/explorer.ts
+index 361adaa..28cf427 100644
+--- a/src/api/explorer.ts
++++ b/src/api/explorer.ts
+@@ -280,8 +280,24 @@ export const NavigatorCapability = {
+   info: 19,
+   version_control: 20,
+   enter_folder: 23,
++  modify_props: 24,
+ };
+ 
++export interface DirectoryPolicyResponse {
++  uri: string;
++  allowed_policies: StoragePolicy[];
++  default_policy_id?: string;
++  selected_policy_id?: string;
++  effective_policy_id?: string;
++  effective_policy?: StoragePolicy;
++  inherited: boolean;
++}
++
++export interface PatchDirectoryPolicyService {
++  uri: string;
++  storage_policy_id?: string;
++}
++
+ export interface PinFileService {
+   uri: string;
+   name?: string;
+diff --git a/src/component/Admin/Group/EditGroup/BasicInfoSection.tsx b/src/component/Admin/Group/EditGroup/BasicInfoSection.tsx
+index e760653..acff149 100644
+--- a/src/component/Admin/Group/EditGroup/BasicInfoSection.tsx
++++ b/src/component/Admin/Group/EditGroup/BasicInfoSection.tsx
+@@ -11,6 +11,7 @@ import SettingForm, { ProChip } from "../../../Pages/Setting/SettingForm";
+ import { NoMarginHelperText, SettingSection, SettingSectionContent } from "../../Settings/Settings";
+ import { AnonymousGroupID } from "../GroupRow";
+ import { GroupSettingContext } from "./GroupSettingWrapper";
++import PolicyMultiSelectionInput from "./PolicyMultiSelectionInput";
+ import PolicySelectionInput from "./PolicySelectionInput";
+ const BasicInfoSection = () => {
+   const { t } = useTranslation("dashboard");
+@@ -37,6 +38,25 @@ const BasicInfoSection = () => {
+     [setGroup],
+   );
+ 
++  const onAvailablePoliciesChange = useCallback(
++    (next: number[]) => {
++      setGroup((p: GroupEnt) => {
++        const unique = Array.from(new Set(next));
++        const currentDefault = Number(p.edges.storage_policies?.id ?? 0);
++        let nextDefault = currentDefault;
++        if (!nextDefault || !unique.includes(nextDefault)) {
++          nextDefault = unique[0] ?? 0;
++        }
++        return {
++          ...p,
++          edges: { ...p.edges, storage_policies: { id: nextDefault } as StoragePolicy },
++          settings: { ...p.settings, allowed_storage_policies: unique },
++        };
++      });
++    },
++    [setGroup],
++  );
++
+   const onMaxStorageChange = useCallback(
+     (size: number) => {
+       setGroup((p: GroupEnt) => ({
+@@ -47,6 +67,17 @@ const BasicInfoSection = () => {
+     [setGroup],
+   );
+ 
++  const allowedPolicies = useMemo(() => {
++    const id = Number(values.edges.storage_policies?.id ?? 0);
++    const allowed = Array.isArray(values.settings?.allowed_storage_policies)
++      ? values.settings.allowed_storage_policies.map((p) => Number(p)).filter((p) => p > 0)
++      : [];
++    if (id > 0 && !allowed.includes(id)) {
++      allowed.unshift(id);
++    }
++    return Array.from(new Set(allowed));
++  }, [values]);
++
+   const onIsAdminChange = useCallback(
+     (e: React.ChangeEvent<HTMLInputElement>) => {
+       setGroup((p: GroupEnt) => ({
+@@ -79,12 +110,20 @@ const BasicInfoSection = () => {
+         {values?.id != AnonymousGroupID && (
+           <>
+             <SettingForm title={t("group.availablePolicies")} lgWidth={5}>
+-              <PolicySelectionInput value={values.edges.storage_policies?.id ?? 0} onChange={onPolicyChange} />
++              <PolicyMultiSelectionInput value={allowedPolicies} onChange={onAvailablePoliciesChange} />
+               <NoMarginHelperText>{t("group.availablePoliciesDes")}</NoMarginHelperText>
+               <NoMarginHelperText>
+                 <ProChip size="small" label="Pro" sx={{ ml: 0 }} /> {t("group.availablePolicyDesPro")}
+               </NoMarginHelperText>
+             </SettingForm>
++            <SettingForm title={t("group.defaultPolicy")} lgWidth={5}>
++              <PolicySelectionInput
++                value={Number(values.edges.storage_policies?.id ?? 0)}
++                onChange={onPolicyChange}
++                restrictIDs={allowedPolicies}
++              />
++              <NoMarginHelperText>{t("group.defaultPolicyDes")}</NoMarginHelperText>
++            </SettingForm>
+             <SettingForm title={t("group.initialStorageQuota")} lgWidth={5}>
+               <FormControl fullWidth>
+                 <SizeInput
+diff --git a/src/component/Admin/Group/EditGroup/GroupSettingWrapper.tsx b/src/component/Admin/Group/EditGroup/GroupSettingWrapper.tsx
+index 1658f81..c0efd28 100644
+--- a/src/component/Admin/Group/EditGroup/GroupSettingWrapper.tsx
++++ b/src/component/Admin/Group/EditGroup/GroupSettingWrapper.tsx
+@@ -33,13 +33,28 @@ export const GroupSettingContext = createContext<GroupSettingContextProps>({
+ });
+ 
+ const groupValueFilter = (group: GroupEnt): GroupEnt => {
++  const defaultPolicyID = Number(group.edges.storage_policies?.id ?? 0);
++  const allowed = Array.isArray(group.settings?.allowed_storage_policies)
++    ? group.settings.allowed_storage_policies.map((id) => Number(id)).filter((id) => id > 0)
++    : [];
++  let normalizedDefault = defaultPolicyID;
++  if (!normalizedDefault && allowed.length > 0) {
++    normalizedDefault = allowed[0];
++  }
++  if (normalizedDefault && !allowed.includes(normalizedDefault)) {
++    allowed.unshift(normalizedDefault);
++  }
+   return {
+     ...group,
+     edges: {
+       storage_policies: {
+-        id: group.edges.storage_policies?.id ?? 0,
++        id: normalizedDefault,
+       } as StoragePolicy,
+     },
++    settings: {
++      ...group.settings,
++      allowed_storage_policies: Array.from(new Set(allowed)),
++    },
+   };
+ };
+ 
+diff --git a/src/component/Admin/Group/EditGroup/PolicyMultiSelectionInput.tsx b/src/component/Admin/Group/EditGroup/PolicyMultiSelectionInput.tsx
+new file mode 100644
+index 0000000..e918b24
+--- /dev/null
++++ b/src/component/Admin/Group/EditGroup/PolicyMultiSelectionInput.tsx
+@@ -0,0 +1,110 @@
++import { Box, Checkbox, FormControl, ListItemIcon, SelectChangeEvent, Typography } from "@mui/material";
++import { useEffect, useState } from "react";
++import { useTranslation } from "react-i18next";
++import { getStoragePolicyList } from "../../../../api/api";
++import { StoragePolicy } from "../../../../api/dashboard";
++import { useAppDispatch } from "../../../../redux/hooks";
++import FacebookCircularProgress from "../../../Common/CircularProgress";
++import { DenseSelect, SquareChip } from "../../../Common/StyledComponents";
++import { SquareMenuItem } from "../../../FileManager/ContextMenu/ContextMenu";
++
++export interface PolicyMultiSelectionInputProps {
++  value: number[];
++  onChange: (value: number[]) => void;
++  disabled?: boolean;
++}
++
++const PolicyMultiSelectionInput = ({ value, onChange, disabled }: PolicyMultiSelectionInputProps) => {
++  const { t } = useTranslation("dashboard");
++  const dispatch = useAppDispatch();
++  const [policies, setPolicies] = useState<StoragePolicy[]>([]);
++  const [loading, setLoading] = useState(false);
++  const [policyMap, setPolicyMap] = useState<Record<number, StoragePolicy>>({});
++
++  const handleChange = (event: SelectChangeEvent<unknown>) => {
++    const raw = event.target.value;
++    const next = (Array.isArray(raw) ? raw : [raw]).map((v) => Number(v)).filter((v) => v > 0);
++    onChange(Array.from(new Set(next)));
++  };
++
++  useEffect(() => {
++    setLoading(true);
++    dispatch(getStoragePolicyList({ page: 1, page_size: 1000, order_by: "id", order_direction: "asc" }))
++      .then((res) => {
++        setPolicies(res.policies);
++        setPolicyMap(
++          res.policies.reduce(
++            (acc, policy) => {
++              acc[policy.id] = policy;
++              return acc;
++            },
++            {} as Record<number, StoragePolicy>,
++          ),
++        );
++      })
++      .finally(() => {
++        setLoading(false);
++      });
++  }, []);
++
++  return (
++    <FormControl fullWidth>
++      <DenseSelect
++        multiple
++        value={value}
++        required
++        onChange={handleChange}
++        renderValue={(selected) => {
++          const ids: number[] = Array.isArray(selected) ? selected.map((id) => Number(id)) : [];
++          return (
++            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
++              {!loading ? (
++                ids.map((id) => <SquareChip key={id} size="small" label={policyMap[id]?.name} />)
++              ) : (
++                <FacebookCircularProgress size={20} sx={{ mt: "1px" }} />
++              )}
++            </Box>
++          );
++        }}
++        sx={{
++          minHeight: 39,
++        }}
++        disabled={loading || disabled}
++        MenuProps={{
++          PaperProps: { sx: { maxWidth: 320 } },
++          MenuListProps: {
++            sx: {
++              "& .MuiMenuItem-root": {
++                whiteSpace: "normal",
++              },
++            },
++          },
++        }}
++      >
++        {policies.length > 0 &&
++          policies.map((policy) => (
++            <SquareMenuItem key={policy.id} value={policy.id}>
++              <ListItemIcon>
++                <Checkbox size="small" checked={value.includes(policy.id)} />
++              </ListItemIcon>
++              <Box
++                sx={{
++                  display: "flex",
++                  flexDirection: "column",
++                }}
++              >
++                <Typography variant={"body2"} fontWeight={600}>
++                  {policy.name}
++                </Typography>
++                <Typography variant={"caption"} color={"textSecondary"}>
++                  {t(`policy.${policy.type}`)}
++                </Typography>
++              </Box>
++            </SquareMenuItem>
++          ))}
++      </DenseSelect>
++    </FormControl>
++  );
++};
++
++export default PolicyMultiSelectionInput;
+diff --git a/src/component/Admin/Group/EditGroup/PolicySelectionInput.tsx b/src/component/Admin/Group/EditGroup/PolicySelectionInput.tsx
+index ad85832..250dfb7 100644
+--- a/src/component/Admin/Group/EditGroup/PolicySelectionInput.tsx
++++ b/src/component/Admin/Group/EditGroup/PolicySelectionInput.tsx
+@@ -10,9 +10,10 @@ import { SquareMenuItem } from "../../../FileManager/ContextMenu/ContextMenu";
+ export interface PolicySelectionInputProps {
+   value: number;
+   onChange: (value: number) => void;
++  restrictIDs?: number[];
+ }
+ 
+-const PolicySelectionInput = ({ value, onChange }: PolicySelectionInputProps) => {
++const PolicySelectionInput = ({ value, onChange, restrictIDs }: PolicySelectionInputProps) => {
+   const { t } = useTranslation("dashboard");
+   const dispatch = useAppDispatch();
+   const [policies, setPolicies] = useState<StoragePolicy[]>([]);
+@@ -46,6 +47,8 @@ const PolicySelectionInput = ({ value, onChange }: PolicySelectionInputProps) =>
+       });
+   }, []);
+ 
++  const availablePolicies = restrictIDs ? policies.filter((policy) => restrictIDs.includes(policy.id)) : policies;
++
+   return (
+     <FormControl fullWidth>
+       <DenseSelect
+@@ -55,7 +58,7 @@ const PolicySelectionInput = ({ value, onChange }: PolicySelectionInputProps) =>
+         sx={{
+           minHeight: 39,
+         }}
+-        disabled={loading}
++        disabled={loading || (restrictIDs !== undefined && restrictIDs.length === 0)}
+         MenuProps={{
+           PaperProps: { sx: { maxWidth: 230 } },
+           MenuListProps: {
+@@ -66,18 +69,21 @@ const PolicySelectionInput = ({ value, onChange }: PolicySelectionInputProps) =>
+             },
+           },
+         }}
+-        renderValue={(selected: number) => (
+-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+-            {!loading ? (
+-              <SquareChip size="small" key={selected} label={policyMap[selected]?.name} />
+-            ) : (
+-              <FacebookCircularProgress size={20} sx={{ mt: "1px" }} />
+-            )}
+-          </Box>
+-        )}
++        renderValue={(selected) => {
++          const selectedID = Number(selected);
++          return (
++            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
++              {!loading ? (
++                <SquareChip size="small" key={selectedID} label={policyMap[selectedID]?.name} />
++              ) : (
++                <FacebookCircularProgress size={20} sx={{ mt: "1px" }} />
++              )}
++            </Box>
++          );
++        }}
+       >
+-        {policies.length > 0 &&
+-          policies.map((policy) => (
++        {availablePolicies.length > 0 &&
++          availablePolicies.map((policy) => (
+             <SquareMenuItem key={policy.id} value={policy.id}>
+               <Box
+                 sx={{
+diff --git a/src/component/FileManager/ContextMenu/ContextMenu.tsx b/src/component/FileManager/ContextMenu/ContextMenu.tsx
+index d7e74c9..6f87a74 100644
+--- a/src/component/FileManager/ContextMenu/ContextMenu.tsx
++++ b/src/component/FileManager/ContextMenu/ContextMenu.tsx
+@@ -1,5 +1,5 @@
+ import { Box, Divider, ListItemIcon, ListItemText, Menu, MenuItem, styled, Typography, useTheme } from "@mui/material";
+-import { useCallback, useMemo } from "react";
++import { useCallback, useMemo, useState } from "react";
+ import { useTranslation } from "react-i18next";
+ import { closeContextMenu } from "../../../redux/fileManagerSlice.ts";
+ import { CreateNewDialogType } from "../../../redux/globalStateSlice.ts";
+@@ -48,6 +48,7 @@ import Upload from "../../Icons/Upload.tsx";
+ import WrenchSettings from "../../Icons/WrenchSettings.tsx";
+ import { SelectType } from "../../Uploader/core";
+ import { CascadingSubmenu } from "./CascadingMenu.tsx";
++import DirectoryPolicyDialog from "../Dialogs/DirectoryPolicy.tsx";
+ import MoreMenuItems from "./MoreMenuItems.tsx";
+ import NewFileTemplateMenuItems from "./NewFileTemplateMenuItems.tsx";
+ import OpenWithMenuItems from "./OpenWithMenuItems.tsx";
+@@ -99,6 +100,7 @@ const ContextMenu = ({ fmIndex = 0 }: ContextMenuProps) => {
+     const targetsMap = targetOverwrite ?? selected;
+     return Object.keys(targetsMap).map((key) => targetsMap[key]);
+   }, [targetOverwrite, selected]);
++  const [directoryPolicyDialog, setDirectoryPolicyDialog] = useState<{ open: boolean; uri?: string }>({ open: false });
+ 
+   const parent = useAppSelector((state) => state.fileManager[fmIndex].list?.parent);
+ 
+@@ -124,6 +126,7 @@ const ContextMenu = ({ fmIndex = 0 }: ContextMenuProps) => {
+     displayOpt.showCreateFile ||
+     displayOpt.showShare ||
+     displayOpt.showRename ||
++    displayOpt.showSetStoragePolicy ||
+     displayOpt.showCopy ||
+     displayOpt.showDirectLink;
+   let part3 =
+@@ -263,6 +266,19 @@ const ContextMenu = ({ fmIndex = 0 }: ContextMenuProps) => {
+           <ListItemText>{t("application:fileManager.rename")}</ListItemText>
+         </SquareMenuItem>
+       )}
++      {displayOpt.showSetStoragePolicy && (
++        <SquareMenuItem
++          onClick={() => {
++            onClose();
++            setDirectoryPolicyDialog({ open: true, uri: targets[0].path });
++          }}
++        >
++          <ListItemIcon>
++            <FolderOutlined fontSize="small" />
++          </ListItemIcon>
++          <ListItemText>{t("application:fileManager.setStoragePolicy")}</ListItemText>
++        </SquareMenuItem>
++      )}
+       {displayOpt.showCopy && (
+         <SquareMenuItem onClick={() => dispatch(dialogBasedMoveCopy(fmIndex, targets, true))}>
+           <ListItemIcon>
+@@ -374,7 +390,8 @@ const ContextMenu = ({ fmIndex = 0 }: ContextMenuProps) => {
+   );
+ 
+   return (
+-    <SquareMenu
++    <>
++      <SquareMenu
+       keepMounted
+       onClose={onClose}
+       disableAutoFocusItem
+@@ -394,7 +411,7 @@ const ContextMenu = ({ fmIndex = 0 }: ContextMenuProps) => {
+           },
+         },
+       }}
+-    >
++      >
+       {allParts.map((part, index) => (
+         <>
+           {part}
+@@ -402,7 +419,13 @@ const ContextMenu = ({ fmIndex = 0 }: ContextMenuProps) => {
+         </>
+       ))}
+       {allParts.length == 0 && <EmptyMenu />}
+-    </SquareMenu>
++      </SquareMenu>
++      <DirectoryPolicyDialog
++        open={directoryPolicyDialog.open}
++        uri={directoryPolicyDialog.uri ?? ""}
++        onClose={() => setDirectoryPolicyDialog({ open: false })}
++      />
++    </>
+   );
+ };
+ 
+diff --git a/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts b/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts
+index a2e1e62..57b0cb1 100644
+--- a/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts
++++ b/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts
+@@ -72,6 +72,7 @@ export interface DisplayOption {
+   showChangeFolderColor?: boolean;
+   showChangeIcon?: boolean;
+   showCustomProps?: boolean;
++  showSetStoragePolicy?: boolean;
+ 
+   showMore?: boolean;
+   showVersionControl?: boolean;
+@@ -231,6 +232,14 @@ export const getActionOpt = (
+     display.orCapability.enabled(NavigatorCapability.update_metadata);
+   display.showChangeIcon =
+     display.hasUpdatable && display.orCapability && display.orCapability.enabled(NavigatorCapability.update_metadata);
++  const targetUri = targets[0]?.path ? new CrUri(targets[0].path) : undefined;
++  display.showSetStoragePolicy =
++    targets.length == 1 &&
++    display.hasFolder &&
++    display.hasUpdatable &&
++    !display.hasTrashFile &&
++    targetUri?.fs() == Filesystem.my &&
++    display.orCapability?.enabled(NavigatorCapability.modify_props);
+   display.showCustomProps = display.showChangeIcon;
+   display.showDownload =
+     display.hasReadable && display.orCapability && display.orCapability.enabled(NavigatorCapability.download_file);
+diff --git a/src/component/FileManager/Dialogs/DirectoryPolicy.tsx b/src/component/FileManager/Dialogs/DirectoryPolicy.tsx
+new file mode 100644
+index 0000000..efe3efb
+--- /dev/null
++++ b/src/component/FileManager/Dialogs/DirectoryPolicy.tsx
+@@ -0,0 +1,173 @@
++import { Alert, Box, DialogContent, FormControl, Typography } from "@mui/material";
++import { useSnackbar } from "notistack";
++import { useCallback, useEffect, useState } from "react";
++import { useTranslation } from "react-i18next";
++import { getDirectoryPolicy, patchDirectoryPolicy } from "../../../api/api";
++import { DirectoryPolicyResponse, StoragePolicy } from "../../../api/explorer";
++import { useAppDispatch } from "../../../redux/hooks";
++import FacebookCircularProgress from "../../Common/CircularProgress";
++import { DenseSelect } from "../../Common/StyledComponents";
++import DraggableDialog from "../../Dialogs/DraggableDialog";
++import { SquareMenuItem } from "../ContextMenu/ContextMenu";
++
++export interface DirectoryPolicyDialogProps {
++  open: boolean;
++  uri: string;
++  onClose: () => void;
++}
++
++const DirectoryPolicyDialog = ({ open, uri, onClose }: DirectoryPolicyDialogProps) => {
++  const { t } = useTranslation();
++  const dispatch = useAppDispatch();
++  const { enqueueSnackbar } = useSnackbar();
++
++  const [loading, setLoading] = useState(false);
++  const [saving, setSaving] = useState(false);
++  const [policy, setPolicy] = useState<DirectoryPolicyResponse | null>(null);
++  const [selected, setSelected] = useState("");
++
++  useEffect(() => {
++    if (!open) {
++      return;
++    }
++    setLoading(true);
++    setPolicy(null);
++    setSelected("");
++    dispatch(getDirectoryPolicy(uri))
++      .then((res) => {
++        setPolicy(res);
++        setSelected(res.selected_policy_id ?? "");
++      })
++      .catch(() => {
++        setPolicy(null);
++      })
++      .finally(() => {
++        setLoading(false);
++      });
++  }, [open, uri, dispatch]);
++
++  const onAccept = useCallback(() => {
++    setSaving(true);
++    dispatch(
++      patchDirectoryPolicy({
++        uri,
++        storage_policy_id: selected || undefined,
++      }),
++    )
++      .then(() => {
++        enqueueSnackbar(t("application:fileManager.storagePolicySaved"), { variant: "success" });
++        onClose();
++      })
++      .catch(() => {})
++      .finally(() => {
++        setSaving(false);
++      });
++  }, [dispatch, enqueueSnackbar, onClose, selected, t, uri]);
++
++  const policyLabel = (p: StoragePolicy) => (
++    <Box sx={{ display: "flex", flexDirection: "column" }}>
++      <Typography variant="body2" fontWeight={600}>
++        {p.name}
++      </Typography>
++      <Typography variant="caption" color="text.secondary">
++        {t(`policy.${p.type}`, { ns: "dashboard" })}
++      </Typography>
++    </Box>
++  );
++
++  return (
++    <DraggableDialog
++      title={t("application:fileManager.directoryStoragePolicy")}
++      showActions
++      showCancel
++      loading={saving}
++      disabled={loading || !policy}
++      onAccept={onAccept}
++      dialogProps={{
++        open,
++        onClose: () => {
++          if (!saving) {
++            onClose();
++          }
++        },
++        fullWidth: true,
++        maxWidth: "sm",
++      }}
++    >
++      <DialogContent>
++        {loading && (
++          <Box sx={{ py: 4, display: "flex", justifyContent: "center" }}>
++            <FacebookCircularProgress />
++          </Box>
++        )}
++        {!loading && !policy && (
++          <Alert severity="error">{t("application:fileManager.directoryStoragePolicyLoadFailed")}</Alert>
++        )}
++        {!loading && policy && (
++          <Box>
++            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
++              {t("application:fileManager.directoryStoragePolicyDes")}
++            </Typography>
++            <FormControl fullWidth>
++              <DenseSelect
++                value={selected}
++                onChange={(e) => setSelected(String(e.target.value))}
++                MenuProps={{
++                  PaperProps: { sx: { maxWidth: 360 } },
++                  MenuListProps: {
++                    sx: {
++                      "& .MuiMenuItem-root": {
++                        whiteSpace: "normal",
++                      },
++                    },
++                  },
++                }}
++                renderValue={(value) => {
++                  const selectedID = String(value ?? "");
++                  if (!selectedID) {
++                    return (
++                      <Typography variant="body2" color="text.secondary">
++                        {t("application:fileManager.inheritStoragePolicy")}
++                      </Typography>
++                    );
++                  }
++                  const selectedPolicy = policy.allowed_policies.find((p) => p.id === selectedID);
++                  return selectedPolicy ? (
++                    policyLabel(selectedPolicy)
++                  ) : (
++                    <Typography variant="body2">{selectedID}</Typography>
++                  );
++                }}
++              >
++                <SquareMenuItem value="">
++                  <Box sx={{ display: "flex", flexDirection: "column" }}>
++                    <Typography variant="body2" fontWeight={600}>
++                      {t("application:fileManager.inheritStoragePolicy")}
++                    </Typography>
++                    <Typography variant="caption" color="text.secondary">
++                      {t("application:fileManager.inheritStoragePolicyDes")}
++                    </Typography>
++                  </Box>
++                </SquareMenuItem>
++                {policy.allowed_policies.map((p) => (
++                  <SquareMenuItem key={p.id} value={p.id}>
++                    {policyLabel(p)}
++                  </SquareMenuItem>
++                ))}
++              </DenseSelect>
++            </FormControl>
++            {policy.effective_policy && (
++              <Alert severity="info" sx={{ mt: 1.5 }}>
++                {t("application:fileManager.effectiveStoragePolicy", {
++                  name: policy.effective_policy.name,
++                })}
++              </Alert>
++            )}
++          </Box>
++        )}
++      </DialogContent>
++    </DraggableDialog>
++  );
++};
++
++export default DirectoryPolicyDialog;

@@ -1,0 +1,1098 @@
+diff --git a/inventory/client.go b/inventory/client.go
+index 047eba6..43cc218 100644
+--- a/inventory/client.go
++++ b/inventory/client.go
+@@ -76,6 +76,18 @@ func InitializeDBClient(l logging.Logger,
+ 		}
+ 	}
+ 
++	// Add defaults for the credit shop, gift codes, mock payment orders and
++	// abuse reports. Older databases do not run the versioned migration again.
++	for name, value := range VasDefaultSettings() {
++		if _, err := client.Setting.Query().Where(entsetting.NameEQ(name)).First(ctx); ent.IsNotFound(err) {
++			if _, err := client.Setting.Create().SetName(name).SetValue(value).Save(ctx); err != nil {
++				return nil, fmt.Errorf("failed to create default VAS setting %q: %w", name, err)
++			}
++		} else if err != nil {
++			return nil, fmt.Errorf("failed to check VAS setting %q: %w", name, err)
++		}
++	}
++
+ 	//createMockData(client, ctx)
+ 	return client, nil
+ }
+diff --git a/inventory/setting.go b/inventory/setting.go
+index 94d387c..37c0a20 100644
+--- a/inventory/setting.go
++++ b/inventory/setting.go
+@@ -772,4 +772,8 @@ func init() {
+ 		panic(err)
+ 	}
+ 	DefaultSettings["encrypt_master_key"] = base64.StdEncoding.EncodeToString(key)
++
++	for k, v := range VasDefaultSettings() {
++		DefaultSettings[k] = v
++	}
+ }
+diff --git a/inventory/types/types.go b/inventory/types/types.go
+index 45d2843..e58426a 100644
+--- a/inventory/types/types.go
++++ b/inventory/types/types.go
+@@ -19,6 +19,7 @@ type (
+ 		DisableViewSync     bool                     `json:"disable_view_sync,omitempty"`
+ 		FsViewMap           map[string]ExplorerView  `json:"fs_view_map,omitempty"`
+ 		ShareLinksInProfile ShareLinksInProfileLevel `json:"share_links_in_profile,omitempty"`
++		Credit              int                      `json:"credit,omitempty"`
+ 	}
+ 
+ 	ShareLinksInProfileLevel string
+diff --git a/inventory/vas.go b/inventory/vas.go
+new file mode 100644
+index 0000000..6f3c1f7
+--- /dev/null
++++ b/inventory/vas.go
+@@ -0,0 +1,310 @@
++package inventory
++
++import (
++	"context"
++	"crypto/rand"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"sort"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/cloudreve/Cloudreve/v4/ent"
++	"github.com/cloudreve/Cloudreve/v4/ent/user"
++	"github.com/cloudreve/Cloudreve/v4/inventory/types"
++)
++
++const (
++	VasConfigSettingKey    = "vas_config"
++	VasGiftCodesSettingKey = "vas_gift_codes"
++	VasOrdersSettingKey    = "vas_payment_orders"
++	VasReportsSettingKey   = "vas_abuse_reports"
++
++	VasGiftTypePoints = "points"
++	VasOrderPending   = "pending"
++	VasOrderPaid      = "paid"
++)
++
++// VasConfig is the administrator-controlled configuration for the credit shop,
++// payment providers, storage products and group products.
++type VasConfig struct {
++	CreditEnabled     bool          `json:"credit_enabled"`
++	CreditPrice       int64         `json:"credit_price"`
++	ShareScoreRate    int           `json:"share_score_rate"`
++	BanBufferPeriod   int64         `json:"ban_buffer_period"`
++	AnonymousPurchase bool          `json:"anonymous_purchase"`
++	ShopNavEnabled    bool          `json:"shop_nav_enabled"`
++	AllowSellShares   bool          `json:"allow_sell_shares"`
++	CreditPriceRatio  int           `json:"credit_price_ratio"`
++	CurrencyCode      string        `json:"currency_code"`
++	CurrencySymbol    string        `json:"currency_symbol"`
++	CurrencyUnit      int           `json:"currency_unit"`
++	Providers         []VasProvider `json:"providers"`
++	StorageProducts   []VasProduct  `json:"storage_products"`
++	GroupProducts     []VasProduct  `json:"group_products"`
++}
++
++type VasProvider struct {
++	ID      string `json:"id"`
++	Name    string `json:"name"`
++	Type    string `json:"type"`
++	Enabled bool   `json:"enabled"`
++}
++
++type VasProduct struct {
++	ID          string `json:"id"`
++	Name        string `json:"name"`
++	Description string `json:"description,omitempty"`
++	Price       int64  `json:"price"`
++	Duration    int    `json:"duration,omitempty"`
++	Size        int64  `json:"size,omitempty"`
++	GroupID     int    `json:"group_id,omitempty"`
++}
++
++type VasGiftCode struct {
++	ID          int       `json:"id"`
++	Code        string    `json:"code"`
++	Type        string    `json:"type"`
++	Amount      int       `json:"amount"`
++	Used        bool      `json:"used"`
++	UsedByID    int       `json:"used_by_id,omitempty"`
++	UsedByEmail string    `json:"used_by_email,omitempty"`
++	UsedAt      time.Time `json:"used_at,omitempty"`
++	CreatedAt   time.Time `json:"created_at"`
++}
++
++type VasOrder struct {
++	ID           int        `json:"id"`
++	TradeNo      string     `json:"trade_no"`
++	UserID       int        `json:"user_id"`
++	UserEmail    string     `json:"user_email"`
++	ProviderID   string     `json:"provider_id"`
++	ProviderName string     `json:"provider_name"`
++	ProductType  string     `json:"product_type"`
++	ProductName  string     `json:"product_name"`
++	Credits      int        `json:"credits"`
++	Amount       int64      `json:"amount"`
++	Currency     string     `json:"currency"`
++	Status       string     `json:"status"`
++	CreatedAt    time.Time  `json:"created_at"`
++	PaidAt       *time.Time `json:"paid_at,omitempty"`
++}
++
++type VasAbuseReport struct {
++	ID           int       `json:"id"`
++	ShareID      string    `json:"share_id"`
++	FolderPath   string    `json:"folder_path"`
++	Reason       string    `json:"reason"`
++	ReporterID   int       `json:"reporter_id"`
++	ReporterMail string    `json:"reporter_email"`
++	CreatedAt    time.Time `json:"created_at"`
++}
++
++// vasStoreMu serializes read-modify-write operations on the JSON settings used
++// by the small VAS extensions. The whole community edition process owns these
++// values, so a process-wide lock is sufficient.
++var vasStoreMu sync.Mutex
++
++func DefaultVasConfig() VasConfig {
++	return VasConfig{
++		CreditPrice:      100,
++		ShareScoreRate:   80,
++		BanBufferPeriod:  864000,
++		CreditPriceRatio: 100,
++		CurrencyCode:     "USD",
++		CurrencySymbol:   "$",
++		CurrencyUnit:     100,
++		Providers:        []VasProvider{},
++		StorageProducts:  []VasProduct{},
++		GroupProducts:    []VasProduct{},
++	}
++}
++
++func DefaultVasConfigJSON() string {
++	v, _ := json.Marshal(DefaultVasConfig())
++	return string(v)
++}
++
++func VasDefaultSettings() map[string]string {
++	return map[string]string{
++		VasConfigSettingKey:    DefaultVasConfigJSON(),
++		VasGiftCodesSettingKey: "[]",
++		VasOrdersSettingKey:    "[]",
++		VasReportsSettingKey:   "[]",
++	}
++}
++
++func loadVasConfig(ctx context.Context, sc SettingClient) (VasConfig, error) {
++	raw, err := sc.Get(ctx, VasConfigSettingKey)
++	if err != nil {
++		return DefaultVasConfig(), err
++	}
++	if strings.TrimSpace(raw) == "" {
++		return DefaultVasConfig(), nil
++	}
++	cfg := DefaultVasConfig()
++	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
++		return cfg, fmt.Errorf("invalid vas_config: %w", err)
++	}
++	return cfg, nil
++}
++
++// LoadVasConfig returns the persisted VAS configuration.
++func LoadVasConfig(ctx context.Context, sc SettingClient) (VasConfig, error) {
++	return loadVasConfig(ctx, sc)
++}
++
++// SaveVasConfig stores the VAS configuration and clears cached settings.
++func SaveVasConfig(ctx context.Context, sc SettingClient, cfg VasConfig) error {
++	raw, err := json.Marshal(cfg)
++	if err != nil {
++		return err
++	}
++	return sc.Set(ctx, map[string]string{VasConfigSettingKey: string(raw)})
++}
++
++func loadVasArray[T any](ctx context.Context, sc SettingClient, name string) ([]T, error) {
++	raw, err := sc.Get(ctx, name)
++	if err != nil {
++		return nil, err
++	}
++	if strings.TrimSpace(raw) == "" {
++		return []T{}, nil
++	}
++	res := make([]T, 0)
++	if err := json.Unmarshal([]byte(raw), &res); err != nil {
++		return nil, fmt.Errorf("invalid %s: %w", name, err)
++	}
++	return res, nil
++}
++
++func saveVasArray[T any](ctx context.Context, sc SettingClient, name string, value []T) error {
++	raw, err := json.Marshal(value)
++	if err != nil {
++		return err
++	}
++	return sc.Set(ctx, map[string]string{name: string(raw)})
++}
++
++func LoadVasGiftCodes(ctx context.Context, sc SettingClient) ([]VasGiftCode, error) {
++	return loadVasArray[VasGiftCode](ctx, sc, VasGiftCodesSettingKey)
++}
++
++func SaveVasGiftCodes(ctx context.Context, sc SettingClient, value []VasGiftCode) error {
++	return saveVasArray(ctx, sc, VasGiftCodesSettingKey, value)
++}
++
++func LoadVasOrders(ctx context.Context, sc SettingClient) ([]VasOrder, error) {
++	return loadVasArray[VasOrder](ctx, sc, VasOrdersSettingKey)
++}
++
++func SaveVasOrders(ctx context.Context, sc SettingClient, value []VasOrder) error {
++	return saveVasArray(ctx, sc, VasOrdersSettingKey, value)
++}
++
++func LoadVasAbuseReports(ctx context.Context, sc SettingClient) ([]VasAbuseReport, error) {
++	return loadVasArray[VasAbuseReport](ctx, sc, VasReportsSettingKey)
++}
++
++func SaveVasAbuseReports(ctx context.Context, sc SettingClient, value []VasAbuseReport) error {
++	return saveVasArray(ctx, sc, VasReportsSettingKey, value)
++}
++
++func nextVasID[T any](items []T, id func(T) int) int {
++	max := 0
++	for _, item := range items {
++		if v := id(item); v > max {
++			max = v
++		}
++	}
++	return max + 1
++}
++
++func NextVasGiftCodeID(items []VasGiftCode) int {
++	return nextVasID(items, func(i VasGiftCode) int { return i.ID })
++}
++
++func NextVasOrderID(items []VasOrder) int {
++	return nextVasID(items, func(i VasOrder) int { return i.ID })
++}
++
++func NextVasReportID(items []VasAbuseReport) int {
++	return nextVasID(items, func(i VasAbuseReport) int { return i.ID })
++}
++
++func randomVasCode(prefix string, length int) (string, error) {
++	buf := make([]byte, length)
++	if _, err := rand.Read(buf); err != nil {
++		return "", err
++	}
++	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
++	var b strings.Builder
++	for _, v := range buf {
++		b.WriteByte(alphabet[int(v)%len(alphabet)])
++	}
++	code := b.String()
++	if prefix != "" {
++		return prefix + "-" + code, nil
++	}
++	return code, nil
++}
++
++// NewVasGiftCode creates a human-friendly unique gift code.
++func NewVasGiftCode(existing []VasGiftCode, prefix string) (string, error) {
++	for tries := 0; tries < 10; tries++ {
++		candidate, err := randomVasCode(prefix, 10)
++		if err != nil {
++			return "", err
++		}
++		duplicated := false
++		for _, c := range existing {
++			if strings.EqualFold(c.Code, candidate) {
++				duplicated = true
++				break
++			}
++		}
++		if !duplicated {
++			return candidate, nil
++		}
++	}
++	// Extremely unlikely fallback; include time to guarantee uniqueness.
++	raw, err := randomVasCode(prefix, 16)
++	if err != nil {
++		return "", err
++	}
++	return raw + hex.EncodeToString([]byte(fmt.Sprintf("%d", time.Now().UnixNano())))[:4], nil
++}
++
++// AddUserCredit atomically adds or subtracts credits from a user's settings
++// JSON. Negative results are rejected.
++func AddUserCredit(ctx context.Context, db *ent.Client, userID int, amount int) (*ent.User, error) {
++	u, err := db.User.Query().Where(user.IDEQ(userID)).Only(ctx)
++	if err != nil {
++		return nil, err
++	}
++	if u.Status != user.StatusActive {
++		return nil, fmt.Errorf("user is not active")
++	}
++	settings := types.UserSetting{}
++	if u.Settings != nil {
++		settings = *u.Settings
++	}
++	next := settings.Credit + amount
++	if next < 0 {
++		return nil, fmt.Errorf("insufficient credit")
++	}
++	settings.Credit = next
++	return db.User.UpdateOneID(u.ID).SetSettings(&settings).Save(ctx)
++}
++
++// LockVasStore locks the VAS JSON store for a read-modify-write operation.
++func LockVasStore() func() {
++	vasStoreMu.Lock()
++	return vasStoreMu.Unlock
++}
++
++func SortVasGiftCodesByID(items []VasGiftCode) {
++	sort.Slice(items, func(i, j int) bool { return items[i].ID > items[j].ID })
++}
+diff --git a/middleware/auditlog.go b/middleware/auditlog.go
+index b6b9827..69c2e79 100644
+--- a/middleware/auditlog.go
++++ b/middleware/auditlog.go
+@@ -115,7 +115,7 @@ func redactAuditValue(v any) any {
+ 
+ func sensitiveAuditKey(key string) bool {
+ 	key = strings.ToLower(key)
+-	for _, part := range []string{"password", "passwd", "token", "secret", "credential", "authorization", "private_key", "access_key", "api_key", "appkey", "signkey", "sso_code"} {
++	for _, part := range []string{"password", "passwd", "token", "secret", "credential", "authorization", "private_key", "access_key", "api_key", "appkey", "signkey", "sso_code", "code"} {
+ 		if strings.Contains(key, part) {
+ 			return true
+ 		}
+@@ -347,6 +347,14 @@ func classifyAuditEvent(method, fullPath string, payload any) (types.AuditLogEve
+ 		return types.AuditEventStorageAdded, true
+ 	case method == http.MethodDelete && strings.HasPrefix(path, "/admin/share/"):
+ 		return types.AuditEventDeleteShare, true
++	case method == http.MethodPost && path == "/vas/order":
++		return types.AuditEventPaymentCreated, true
++	case method == http.MethodPost && strings.HasPrefix(path, "/vas/order/") && strings.HasSuffix(path, "/pay"):
++		return types.AuditEventPaymentPaid, true
++	case method == http.MethodPost && path == "/vas/gift-code":
++		return types.AuditEventRedeemGiftCode, true
++	case method == http.MethodPost && strings.HasPrefix(path, "/vas/report/share/"):
++		return types.AuditEventReportAbuse, true
+ 	default:
+ 		return 0, false
+ 	}
+diff --git a/routers/controllers/vas.go b/routers/controllers/vas.go
+new file mode 100644
+index 0000000..1d0dfa8
+--- /dev/null
++++ b/routers/controllers/vas.go
+@@ -0,0 +1,627 @@
++package controllers
++
++import (
++	"math"
++	"strconv"
++	"strings"
++	"time"
++
++	"github.com/cloudreve/Cloudreve/v4/application/dependency"
++	"github.com/cloudreve/Cloudreve/v4/ent"
++	entshare "github.com/cloudreve/Cloudreve/v4/ent/share"
++	"github.com/cloudreve/Cloudreve/v4/inventory"
++	"github.com/cloudreve/Cloudreve/v4/pkg/hashid"
++	"github.com/cloudreve/Cloudreve/v4/pkg/serializer"
++	"github.com/gin-gonic/gin"
++)
++
++type vasPageResponse struct {
++	Page       int `json:"page"`
++	PageSize   int `json:"page_size"`
++	TotalItems int `json:"total_items"`
++}
++
++type vasListResponse[T any] struct {
++	Items      []T             `json:"items"`
++	Pagination vasPageResponse `json:"pagination"`
++}
++
++func vasFail(c *gin.Context, code int, msg string) {
++	c.JSON(200, serializer.Err(c, serializer.NewError(code, msg, nil)))
++}
++
++func vasPage(c *gin.Context) (int, int) {
++	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
++	size, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
++	if page < 1 {
++		page = 1
++	}
++	if size < 1 {
++		size = 20
++	}
++	if size > 100 {
++		size = 100
++	}
++	return page, size
++}
++
++func vasPaginate[T any](items []T, page, size int) ([]T, vasPageResponse) {
++	total := len(items)
++	pages := int(math.Ceil(float64(total) / float64(size)))
++	if pages < 1 {
++		pages = 1
++	}
++	if page > pages {
++		page = pages
++	}
++	start := (page - 1) * size
++	if start > total {
++		start = total
++	}
++	end := start + size
++	if end > total {
++		end = total
++	}
++	return items[start:end], vasPageResponse{Page: page, PageSize: size, TotalItems: total}
++}
++
++// VasPublicConfig returns only the shop-related fields. Administrator-defined
++// payment providers are visible only by id, name and type; no secrets are part
++// of this configuration.
++type vasPublicConfig struct {
++	CreditEnabled     bool                    `json:"credit_enabled"`
++	CreditPrice       int64                   `json:"credit_price"`
++	ShopNavEnabled    bool                    `json:"shop_nav_enabled"`
++	AllowSellShares   bool                    `json:"allow_sell_shares"`
++	AnonymousPurchase bool                    `json:"anonymous_purchase"`
++	CurrencyCode      string                  `json:"currency_code"`
++	CurrencySymbol    string                  `json:"currency_symbol"`
++	CurrencyUnit      int                     `json:"currency_unit"`
++	Providers         []inventory.VasProvider `json:"providers"`
++	StorageProducts   []inventory.VasProduct  `json:"storage_products"`
++	GroupProducts     []inventory.VasProduct  `json:"group_products"`
++}
++
++func VasGetConfig(c *gin.Context) {
++	dep := dependency.FromContext(c)
++	cfg, err := inventory.LoadVasConfig(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load VAS configuration")
++		return
++	}
++	providers := make([]inventory.VasProvider, 0)
++	for _, p := range cfg.Providers {
++		if p.Enabled {
++			providers = append(providers, p)
++		}
++	}
++	c.JSON(200, serializer.Response{Data: vasPublicConfig{
++		CreditEnabled: cfg.CreditEnabled, CreditPrice: cfg.CreditPrice, ShopNavEnabled: cfg.ShopNavEnabled,
++		AllowSellShares: cfg.AllowSellShares, AnonymousPurchase: cfg.AnonymousPurchase, CurrencyCode: cfg.CurrencyCode,
++		CurrencySymbol: cfg.CurrencySymbol, CurrencyUnit: cfg.CurrencyUnit, Providers: providers,
++		StorageProducts: cfg.StorageProducts, GroupProducts: cfg.GroupProducts,
++	}})
++}
++
++func currentVasUser(c *gin.Context) (*ent.User, bool) {
++	u := inventory.UserFromContext(c)
++	if u == nil || u.ID == 0 {
++		vasFail(c, serializer.CodeNoPermissionErr, "Login required")
++		return nil, false
++	}
++	return u, true
++}
++
++func VasGetCredit(c *gin.Context) {
++	u, ok := currentVasUser(c)
++	if !ok {
++		return
++	}
++	dep := dependency.FromContext(c)
++	orders, err := inventory.LoadVasOrders(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load orders")
++		return
++	}
++	mine := make([]inventory.VasOrder, 0)
++	for _, o := range orders {
++		if o.UserID == u.ID {
++			mine = append(mine, o)
++		}
++	}
++	credit := 0
++	if u.Settings != nil {
++		credit = u.Settings.Credit
++	}
++	c.JSON(200, serializer.Response{Data: gin.H{"credit": credit, "orders": mine}})
++}
++
++type vasRedeemRequest struct {
++	Code string `json:"code"`
++}
++
++func VasRedeemGiftCode(c *gin.Context) {
++	u, ok := currentVasUser(c)
++	if !ok {
++		return
++	}
++	var req vasRedeemRequest
++	if err := c.ShouldBindJSON(&req); err != nil || strings.TrimSpace(req.Code) == "" {
++		vasFail(c, serializer.CodeParamErr, "Gift code is required")
++		return
++	}
++	dep := dependency.FromContext(c)
++	unlock := inventory.LockVasStore()
++	defer unlock()
++	codes, err := inventory.LoadVasGiftCodes(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load gift codes")
++		return
++	}
++	idx := -1
++	for i := range codes {
++		if strings.EqualFold(codes[i].Code, strings.TrimSpace(req.Code)) {
++			idx = i
++			break
++		}
++	}
++	if idx < 0 {
++		vasFail(c, serializer.CodeParamErr, "Gift code not found")
++		return
++	}
++	if codes[idx].Used {
++		vasFail(c, serializer.CodeParamErr, "Gift code has already been used")
++		return
++	}
++	if codes[idx].Type != inventory.VasGiftTypePoints || codes[idx].Amount <= 0 {
++		vasFail(c, serializer.CodeParamErr, "Unsupported gift code")
++		return
++	}
++	updated, err := inventory.AddUserCredit(c, dep.DBClient(), u.ID, codes[idx].Amount)
++	if err != nil {
++		vasFail(c, serializer.CodeParamErr, err.Error())
++		return
++	}
++	codes[idx].Used = true
++	codes[idx].UsedByID = u.ID
++	codes[idx].UsedByEmail = u.Email
++	codes[idx].UsedAt = time.Now()
++	if err := inventory.SaveVasGiftCodes(c, dep.SettingClient(), codes); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to save gift code")
++		return
++	}
++	credit := 0
++	if updated.Settings != nil {
++		credit = updated.Settings.Credit
++	}
++	c.JSON(200, serializer.Response{Data: gin.H{"credit": credit, "amount": codes[idx].Amount}})
++}
++
++type vasCreateOrderRequest struct {
++	ProviderID string `json:"provider_id"`
++	Credits    int    `json:"credits"`
++}
++
++func VasCreateOrder(c *gin.Context) {
++	u, ok := currentVasUser(c)
++	if !ok {
++		return
++	}
++	var req vasCreateOrderRequest
++	if err := c.ShouldBindJSON(&req); err != nil {
++		vasFail(c, serializer.CodeParamErr, "Invalid order request")
++		return
++	}
++	if req.Credits < 1 || req.Credits > 1000000 {
++		vasFail(c, serializer.CodeParamErr, "Credit amount must be between 1 and 1000000")
++		return
++	}
++	dep := dependency.FromContext(c)
++	cfg, err := inventory.LoadVasConfig(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load VAS configuration")
++		return
++	}
++	if !cfg.CreditEnabled || cfg.CreditPrice <= 0 {
++		vasFail(c, serializer.CodeFeatureNotEnabled, "Credit recharge is not enabled")
++		return
++	}
++	var provider *inventory.VasProvider
++	for i := range cfg.Providers {
++		if cfg.Providers[i].ID == req.ProviderID && cfg.Providers[i].Enabled {
++			provider = &cfg.Providers[i]
++			break
++		}
++	}
++	if provider == nil {
++		vasFail(c, serializer.CodeParamErr, "Payment provider is unavailable")
++		return
++	}
++	if provider.Type != "mock" {
++		vasFail(c, serializer.CodeParamErr, "Only mock payment providers are supported in this build")
++		return
++	}
++	unlock := inventory.LockVasStore()
++	defer unlock()
++	orders, err := inventory.LoadVasOrders(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load orders")
++		return
++	}
++	order := inventory.VasOrder{
++		ID: inventory.NextVasOrderID(orders), TradeNo: "VAS" + strconv.FormatInt(time.Now().UnixNano(), 10),
++		UserID: u.ID, UserEmail: u.Email, ProviderID: provider.ID, ProviderName: provider.Name,
++		ProductType: "credits", ProductName: "Credit recharge", Credits: req.Credits,
++		Amount: int64(req.Credits) * cfg.CreditPrice, Currency: cfg.CurrencyCode, Status: inventory.VasOrderPending,
++		CreatedAt: time.Now(),
++	}
++	orders = append(orders, order)
++	if err := inventory.SaveVasOrders(c, dep.SettingClient(), orders); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to save order")
++		return
++	}
++	c.JSON(200, serializer.Response{Data: order})
++}
++
++func VasPayOrder(c *gin.Context) {
++	u, ok := currentVasUser(c)
++	if !ok {
++		return
++	}
++	id, err := strconv.Atoi(c.Param("id"))
++	if err != nil {
++		vasFail(c, serializer.CodeParamErr, "Invalid order ID")
++		return
++	}
++	dep := dependency.FromContext(c)
++	unlock := inventory.LockVasStore()
++	defer unlock()
++	orders, err := inventory.LoadVasOrders(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load orders")
++		return
++	}
++	idx := -1
++	for i := range orders {
++		if orders[i].ID == id {
++			idx = i
++			break
++		}
++	}
++	if idx < 0 || orders[idx].UserID != u.ID {
++		vasFail(c, serializer.CodeNotFound, "Order not found")
++		return
++	}
++	if orders[idx].Status == inventory.VasOrderPaid {
++		credit := 0
++		if u.Settings != nil {
++			credit = u.Settings.Credit
++		}
++		c.JSON(200, serializer.Response{Data: gin.H{"order": orders[idx], "credit": credit}})
++		return
++	}
++	providerType := ""
++	cfg, err := inventory.LoadVasConfig(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load VAS configuration")
++		return
++	}
++	for _, p := range cfg.Providers {
++		if p.ID == orders[idx].ProviderID {
++			providerType = p.Type
++			break
++		}
++	}
++	if providerType != "mock" {
++		vasFail(c, serializer.CodeParamErr, "Payment provider is unavailable")
++		return
++	}
++	updated, err := inventory.AddUserCredit(c, dep.DBClient(), u.ID, orders[idx].Credits)
++	if err != nil {
++		vasFail(c, serializer.CodeParamErr, err.Error())
++		return
++	}
++	now := time.Now()
++	orders[idx].Status = inventory.VasOrderPaid
++	orders[idx].PaidAt = &now
++	if err := inventory.SaveVasOrders(c, dep.SettingClient(), orders); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to save order")
++		return
++	}
++	credit := 0
++	if updated.Settings != nil {
++		credit = updated.Settings.Credit
++	}
++	c.JSON(200, serializer.Response{Data: gin.H{"order": orders[idx], "credit": credit}})
++}
++
++// Admin gift code management
++
++type vasGenerateGiftCodesRequest struct {
++	Count  int    `json:"count"`
++	Amount int    `json:"amount"`
++	Prefix string `json:"prefix"`
++}
++
++type vasGiftCodeList struct {
++	GiftCodes  []inventory.VasGiftCode `json:"gift_codes"`
++	Pagination vasPageResponse         `json:"pagination"`
++}
++
++func AdminListGiftCodes(c *gin.Context) {
++	dep := dependency.FromContext(c)
++	codes, err := inventory.LoadVasGiftCodes(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load gift codes")
++		return
++	}
++	keyword := strings.ToLower(strings.TrimSpace(c.Query("keyword")))
++	if keyword != "" {
++		filtered := make([]inventory.VasGiftCode, 0)
++		for _, code := range codes {
++			if strings.Contains(strings.ToLower(code.Code), keyword) || strings.Contains(strings.ToLower(code.UsedByEmail), keyword) {
++				filtered = append(filtered, code)
++			}
++		}
++		codes = filtered
++	}
++	inventory.SortVasGiftCodesByID(codes)
++	page, size := vasPage(c)
++	items, pg := vasPaginate(codes, page, size)
++	c.JSON(200, serializer.Response{Data: vasGiftCodeList{GiftCodes: items, Pagination: pg}})
++}
++
++func AdminGenerateGiftCodes(c *gin.Context) {
++	var req vasGenerateGiftCodesRequest
++	if err := c.ShouldBindJSON(&req); err != nil {
++		vasFail(c, serializer.CodeParamErr, "Invalid gift code request")
++		return
++	}
++	if req.Count < 1 || req.Count > 100 {
++		vasFail(c, serializer.CodeParamErr, "Count must be between 1 and 100")
++		return
++	}
++	if req.Amount < 1 || req.Amount > 1000000000 {
++		vasFail(c, serializer.CodeParamErr, "Amount must be between 1 and 1000000000")
++		return
++	}
++	prefix := strings.ToUpper(strings.TrimSpace(req.Prefix))
++	prefix = strings.Map(func(r rune) rune {
++		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
++			return r
++		}
++		return -1
++	}, prefix)
++	if len(prefix) > 12 {
++		prefix = prefix[:12]
++	}
++	dep := dependency.FromContext(c)
++	unlock := inventory.LockVasStore()
++	defer unlock()
++	codes, err := inventory.LoadVasGiftCodes(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load gift codes")
++		return
++	}
++	now := time.Now()
++	nextID := inventory.NextVasGiftCodeID(codes)
++	for i := 0; i < req.Count; i++ {
++		code, err := inventory.NewVasGiftCode(codes, prefix)
++		if err != nil {
++			vasFail(c, serializer.CodeDBError, "Failed to generate gift code")
++			return
++		}
++		codes = append(codes, inventory.VasGiftCode{
++			ID: nextID + i, Code: code, Type: inventory.VasGiftTypePoints, Amount: req.Amount, CreatedAt: now,
++		})
++	}
++	if err := inventory.SaveVasGiftCodes(c, dep.SettingClient(), codes); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to save gift codes")
++		return
++	}
++	inventory.SortVasGiftCodesByID(codes)
++	page, size := vasPage(c)
++	items, pg := vasPaginate(codes, page, size)
++	c.JSON(200, serializer.Response{Data: vasGiftCodeList{GiftCodes: items, Pagination: pg}})
++}
++
++type vasIDsRequest struct {
++	IDs []int `json:"ids"`
++}
++
++func AdminBatchDeleteGiftCodes(c *gin.Context) {
++	var req vasIDsRequest
++	if err := c.ShouldBindJSON(&req); err != nil || len(req.IDs) == 0 {
++		vasFail(c, serializer.CodeParamErr, "IDs are required")
++		return
++	}
++	dep := dependency.FromContext(c)
++	unlock := inventory.LockVasStore()
++	defer unlock()
++	codes, err := inventory.LoadVasGiftCodes(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load gift codes")
++		return
++	}
++	ids := make(map[int]struct{}, len(req.IDs))
++	for _, id := range req.IDs {
++		ids[id] = struct{}{}
++	}
++	filtered := make([]inventory.VasGiftCode, 0, len(codes))
++	for _, code := range codes {
++		if _, ok := ids[code.ID]; !ok {
++			filtered = append(filtered, code)
++		}
++	}
++	deleted := len(codes) - len(filtered)
++	if err := inventory.SaveVasGiftCodes(c, dep.SettingClient(), filtered); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to save gift codes")
++		return
++	}
++	c.JSON(200, serializer.Response{Data: gin.H{"deleted": deleted}})
++}
++
++type vasOrderList struct {
++	Orders     []inventory.VasOrder `json:"orders"`
++	Pagination vasPageResponse      `json:"pagination"`
++}
++
++func AdminListVasOrders(c *gin.Context) {
++	dep := dependency.FromContext(c)
++	orders, err := inventory.LoadVasOrders(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load orders")
++		return
++	}
++	status := strings.TrimSpace(c.Query("status"))
++	if status != "" {
++		filtered := make([]inventory.VasOrder, 0)
++		for _, order := range orders {
++			if order.Status == status {
++				filtered = append(filtered, order)
++			}
++		}
++		orders = filtered
++	}
++	// Newest first.
++	for i, j := 0, len(orders)-1; i < j; i, j = i+1, j-1 {
++		orders[i], orders[j] = orders[j], orders[i]
++	}
++	page, size := vasPage(c)
++	items, pg := vasPaginate(orders, page, size)
++	c.JSON(200, serializer.Response{Data: vasOrderList{Orders: items, Pagination: pg}})
++}
++
++func AdminBatchDeleteVasOrders(c *gin.Context) {
++	var req vasIDsRequest
++	if err := c.ShouldBindJSON(&req); err != nil || len(req.IDs) == 0 {
++		vasFail(c, serializer.CodeParamErr, "IDs are required")
++		return
++	}
++	dep := dependency.FromContext(c)
++	unlock := inventory.LockVasStore()
++	defer unlock()
++	orders, err := inventory.LoadVasOrders(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load orders")
++		return
++	}
++	ids := make(map[int]struct{}, len(req.IDs))
++	for _, id := range req.IDs {
++		ids[id] = struct{}{}
++	}
++	filtered := make([]inventory.VasOrder, 0, len(orders))
++	for _, order := range orders {
++		if _, ok := ids[order.ID]; !ok {
++			filtered = append(filtered, order)
++		}
++	}
++	deleted := len(orders) - len(filtered)
++	if err := inventory.SaveVasOrders(c, dep.SettingClient(), filtered); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to save orders")
++		return
++	}
++	c.JSON(200, serializer.Response{Data: gin.H{"deleted": deleted}})
++}
++
++type vasReportList struct {
++	Reports    []inventory.VasAbuseReport `json:"reports"`
++	Pagination vasPageResponse            `json:"pagination"`
++}
++
++func AdminListVasReports(c *gin.Context) {
++	dep := dependency.FromContext(c)
++	reports, err := inventory.LoadVasAbuseReports(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load reports")
++		return
++	}
++	for i, j := 0, len(reports)-1; i < j; i, j = i+1, j-1 {
++		reports[i], reports[j] = reports[j], reports[i]
++	}
++	page, size := vasPage(c)
++	items, pg := vasPaginate(reports, page, size)
++	c.JSON(200, serializer.Response{Data: vasReportList{Reports: items, Pagination: pg}})
++}
++
++func AdminBatchDeleteVasReports(c *gin.Context) {
++	var req vasIDsRequest
++	if err := c.ShouldBindJSON(&req); err != nil || len(req.IDs) == 0 {
++		vasFail(c, serializer.CodeParamErr, "IDs are required")
++		return
++	}
++	dep := dependency.FromContext(c)
++	unlock := inventory.LockVasStore()
++	defer unlock()
++	reports, err := inventory.LoadVasAbuseReports(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load reports")
++		return
++	}
++	ids := make(map[int]struct{}, len(req.IDs))
++	for _, id := range req.IDs {
++		ids[id] = struct{}{}
++	}
++	filtered := make([]inventory.VasAbuseReport, 0, len(reports))
++	for _, report := range reports {
++		if _, ok := ids[report.ID]; !ok {
++			filtered = append(filtered, report)
++		}
++	}
++	deleted := len(reports) - len(filtered)
++	if err := inventory.SaveVasAbuseReports(c, dep.SettingClient(), filtered); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to save reports")
++		return
++	}
++	c.JSON(200, serializer.Response{Data: gin.H{"deleted": deleted}})
++}
++
++type vasReportRequest struct {
++	Reason string `json:"reason"`
++}
++
++func ReportVasAbuse(c *gin.Context) {
++	u := inventory.UserFromContext(c)
++	if u == nil || u.ID == 0 {
++		vasFail(c, serializer.CodeNoPermissionErr, "Login required")
++		return
++	}
++	var req vasReportRequest
++	if err := c.ShouldBindJSON(&req); err != nil {
++		vasFail(c, serializer.CodeParamErr, "Invalid report request")
++		return
++	}
++	reason := strings.TrimSpace(req.Reason)
++	if len(reason) < 2 || len(reason) > 500 {
++		vasFail(c, serializer.CodeParamErr, "Reason must be between 2 and 500 characters")
++		return
++	}
++	dep := dependency.FromContext(c)
++	shareID := hashid.FromContext(c)
++	sh, err := dep.DBClient().Share.Query().Where(entshare.IDEQ(shareID)).WithFile().Only(c)
++	if err != nil || sh == nil || sh.Edges.File == nil {
++		vasFail(c, serializer.CodeNotFound, "Share not found")
++		return
++	}
++	unlock := inventory.LockVasStore()
++	defer unlock()
++	reports, err := inventory.LoadVasAbuseReports(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load reports")
++		return
++	}
++	folder := ""
++	if sh.Edges.File != nil {
++		folder = sh.Edges.File.Name
++	}
++	report := inventory.VasAbuseReport{
++		ID: inventory.NextVasReportID(reports), ShareID: c.Param("id"), FolderPath: folder,
++		Reason: reason, ReporterID: u.ID, ReporterMail: u.Email, CreatedAt: time.Now(),
++	}
++	reports = append(reports, report)
++	if err := inventory.SaveVasAbuseReports(c, dep.SettingClient(), reports); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to save report")
++		return
++	}
++	c.JSON(200, serializer.Response{Data: report})
++}
+diff --git a/routers/router.go b/routers/router.go
+index 407a96a..12d68ff 100644
+--- a/routers/router.go
++++ b/routers/router.go
+@@ -1292,6 +1292,30 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
+ 						controllers.AdminBatchDeleteShare,
+ 					)
+ 				}
++
++				// VAS: gift codes, mock credit orders and abuse reports
++				vas := admin.Group("vas")
++				{
++					vas.GET("gift-codes", controllers.AdminListGiftCodes)
++					vas.POST("gift-codes",
++						middleware.RequiredScopes(types.ScopeAdminWrite),
++						controllers.AdminGenerateGiftCodes,
++					)
++					vas.POST("gift-codes/batch/delete",
++						middleware.RequiredScopes(types.ScopeAdminWrite),
++						controllers.AdminBatchDeleteGiftCodes,
++					)
++					vas.GET("orders", controllers.AdminListVasOrders)
++					vas.POST("orders/batch/delete",
++						middleware.RequiredScopes(types.ScopeAdminWrite),
++						controllers.AdminBatchDeleteVasOrders,
++					)
++					vas.GET("reports", controllers.AdminListVasReports)
++					vas.POST("reports/batch/delete",
++						middleware.RequiredScopes(types.ScopeAdminWrite),
++						controllers.AdminBatchDeleteVasReports,
++					)
++				}
+ 			}
+ 
+ 			// 用户
+@@ -1345,6 +1369,17 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
+ 				}
+ 			}
+ 
++			// VAS credit, gift code redemption, credit orders and public shop config
++			vas := auth.Group("vas")
++			{
++				vas.GET("config", controllers.VasGetConfig)
++				vas.GET("credit", controllers.VasGetCredit)
++				vas.POST("gift-code", controllers.VasRedeemGiftCode)
++				vas.POST("order", controllers.VasCreateOrder)
++				vas.POST("order/:id/pay", controllers.VasPayOrder)
++				vas.POST("report/share/:id", middleware.HashID(hashid.ShareID), controllers.ReportVasAbuse)
++			}
++
+ 			// WebDAV and devices
+ 			devices := auth.Group("devices")
+ 			devices.Use(middleware.RequiredScopes(types.ScopeDavAccountRead))
+diff --git a/service/user/response.go b/service/user/response.go
+index a89cac9..857605b 100644
+--- a/service/user/response.go
++++ b/service/user/response.go
+@@ -119,6 +119,7 @@ type User struct {
+ 	Language            string                         `json:"language,omitempty"`
+ 	DisableViewSync     bool                           `json:"disable_view_sync,omitempty"`
+ 	ShareLinksInProfile types.ShareLinksInProfileLevel `json:"share_links_in_profile,omitempty"`
++	Credit              int                            `json:"credit,omitempty"`
+ }
+ 
+ type Group struct {
+@@ -179,6 +180,7 @@ func BuildUser(user *ent.User, idEncoder hashid.Encoder) User {
+ 		Language:            user.Settings.Language,
+ 		DisableViewSync:     user.Settings.DisableViewSync,
+ 		ShareLinksInProfile: user.Settings.ShareLinksInProfile,
++		Credit:              user.Settings.Credit,
+ 	}
+ }
+ 

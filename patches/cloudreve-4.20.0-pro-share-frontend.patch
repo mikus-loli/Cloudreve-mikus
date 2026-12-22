@@ -1,0 +1,451 @@
+diff --git a/public/locales/en-US/application.json b/public/locales/en-US/application.json
+index 8ffab32..3c29ffa 100644
+--- a/public/locales/en-US/application.json
++++ b/public/locales/en-US/application.json
+@@ -499,6 +499,13 @@
+     "shareNote": "Note",
+     "shareNotePlaceholder": "Add a private note (optional, visible only to you)",
+     "clearPermissions": "Clear permission settings",
++    "shareCollaboration": "Share link collaboration",
++    "shareCollaborationDes": "Allow visitors with the share link to create, upload, modify, or delete content in this shared folder. They will be able to see and change files owned by you.",
++    "shareCollaborationGroupDisabled": "Your user group does not allow assigning write permissions to anonymous users. Contact an administrator to enable \"Escalate anonymity\".",
++    "sharePermissionCreate": "Create folders",
++    "sharePermissionUpload": "Upload files",
++    "sharePermissionModify": "Rename files and edit metadata",
++    "sharePermissionDelete": "Delete files",
+     "shortcutCreated": "Shortcut created.",
+     "createShortcut": "Create shortcut",
+     "createShortcutTo": "Create shortcut at <0></0>",
+diff --git a/public/locales/zh-CN/application.json b/public/locales/zh-CN/application.json
+index 8fd86cb..21772ee 100644
+--- a/public/locales/zh-CN/application.json
++++ b/public/locales/zh-CN/application.json
+@@ -499,6 +499,13 @@
+     "shareNote": "备注",
+     "shareNotePlaceholder": "添加仅自己可见的备注（可选）",
+     "clearPermissions": "清除权限设置",
++    "shareCollaboration": "分享链接协同编辑",
++    "shareCollaborationDes": "允许获得分享链接的匿名访客在此分享目录中创建、上传、修改或删除内容。访客将可以查看和更改你拥有的文件。",
++    "shareCollaborationGroupDisabled": "你所在的用户组不允许为匿名用户赋予写入权限，请联系管理员开启“提升匿名用户权限”。",
++    "sharePermissionCreate": "创建文件夹",
++    "sharePermissionUpload": "上传文件",
++    "sharePermissionModify": "重命名文件和编辑元数据",
++    "sharePermissionDelete": "删除文件",
+     "shortcutCreated": "快捷方式已创建",
+     "createShortcut": "创建快捷方式",
+     "createShortcutTo": "在 <0></0> 创建快捷方式",
+diff --git a/src/api/dashboard.ts b/src/api/dashboard.ts
+index 1f1e2a7..f2a2f15 100644
+--- a/src/api/dashboard.ts
++++ b/src/api/dashboard.ts
+@@ -62,6 +62,7 @@ export interface GroupSetting {
+   trash_retention?: number;
+   redirected_source?: boolean;
+   allowed_storage_policies?: number[];
++  esclate_anonymity?: boolean;
+ }
+ 
+ export interface AdminListGroupResponse {
+diff --git a/src/api/explorer.ts b/src/api/explorer.ts
+index 28cf427..02ac0a2 100644
+--- a/src/api/explorer.ts
++++ b/src/api/explorer.ts
+@@ -91,6 +91,7 @@ export interface Share {
+   password?: string;
+   show_readme?: boolean;
+   note?: string;
++  permissions?: string[];
+ }
+ 
+ export enum PolicyType {
+@@ -327,6 +328,7 @@ export interface ShareCreateService {
+   share_view?: boolean;
+   show_readme?: boolean;
+   note?: string;
++  permissions?: string[];
+ }
+ 
+ export interface CreateFileService {
+diff --git a/src/api/user.ts b/src/api/user.ts
+index baa58a7..f59137b 100644
+--- a/src/api/user.ts
++++ b/src/api/user.ts
+@@ -33,6 +33,7 @@ export interface Group {
+   permission?: string;
+   direct_link_batch_size?: number;
+   trash_retention?: number;
++  esclate_anonymity?: boolean;
+ }
+ 
+ export interface PinedFile {
+diff --git a/src/component/Admin/Group/EditGroup/ShareSection.tsx b/src/component/Admin/Group/EditGroup/ShareSection.tsx
+index 840cd5f..7acb761 100644
+--- a/src/component/Admin/Group/EditGroup/ShareSection.tsx
++++ b/src/component/Admin/Group/EditGroup/ShareSection.tsx
+@@ -39,6 +39,16 @@ const ShareSection = () => {
+     [setGroup],
+   );
+ 
++  const onEscalateAnonymityChange = useCallback(
++    (e: React.ChangeEvent<HTMLInputElement>) => {
++      setGroup((p: GroupEnt) => ({
++        ...p,
++        settings: { ...p.settings, esclate_anonymity: e.target.checked },
++      }));
++    },
++    [setGroup],
++  );
++
+   const onProClick = (e: React.MouseEvent<HTMLDivElement>) => {
+     e.stopPropagation();
+     setProOpen(true);
+@@ -91,15 +101,15 @@ const ShareSection = () => {
+         </SettingForm>
+         {values?.id != AnonymousGroupID && (
+           <SettingForm lgWidth={5}>
+-            <FormControl fullWidth onClick={onProClick}>
++            <FormControl fullWidth>
+               <FormControlLabel
+-                control={<Switch checked={false} />}
+-                label={
+-                  <Box sx={{ display: "flex", alignItems: "center" }}>
+-                    {t("group.esclateAnonymity")}
+-                    <ProChip size="small" label="Pro" />
+-                  </Box>
++                control={
++                  <Switch
++                    checked={!!values.settings?.esclate_anonymity}
++                    onChange={onEscalateAnonymityChange}
++                  />
+                 }
++                label={t("group.esclateAnonymity")}
+               />
+               <NoMarginHelperText>{t("group.esclateAnonymityDes")}</NoMarginHelperText>
+             </FormControl>
+diff --git a/src/component/Admin/Group/NewGroupDIalog.tsx b/src/component/Admin/Group/NewGroupDIalog.tsx
+index 56a1cf6..7c826ab 100644
+--- a/src/component/Admin/Group/NewGroupDIalog.tsx
++++ b/src/component/Admin/Group/NewGroupDIalog.tsx
+@@ -22,7 +22,6 @@ const defaultGroupBs = new Boolset("");
+ defaultGroupBs.sets({
+   [GroupPermission.share]: true,
+   [GroupPermission.share_download]: true,
+-  [GroupPermission.set_anonymous_permission]: true,
+ });
+ const defaultGroup: GroupEnt = {
+   name: "",
+@@ -36,6 +35,7 @@ const defaultGroup: GroupEnt = {
+     source_batch: 10,
+     aria2_batch: 1,
+     redirected_source: true,
++    esclate_anonymity: true,
+   },
+   edges: {
+     storage_policies: { id: 1 },
+diff --git a/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts b/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts
+index 57b0cb1..4653d04 100644
+--- a/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts
++++ b/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts
+@@ -118,9 +118,15 @@ export const getActionOpt = (
+     }
+ 
+     const parentCap = new Boolset(parent.capability);
+-    display.showCreateFolder = parentCap.enabled(NavigatorCapability.create_file) && parent.owned;
+-    display.showCreateFile = display.showCreateFolder && fmIndex == FileManagerIndex.main;
+-    display.showUpload = display.showCreateFile;
++    const isShareFs = new CrUri(parent.path).fs() == Filesystem.share;
++    if (isShareFs) {
++      display.showRemoteDownload = false;
++    }
++    display.showCreateFolder = parentCap.enabled(NavigatorCapability.create_file) && (parent.owned || isShareFs);
++    display.showCreateFile = display.showCreateFolder && fmIndex == FileManagerIndex.main && parent.owned;
++    display.showUpload =
++      display.showCreateFile ||
++      (isShareFs && fmIndex == FileManagerIndex.main && parentCap.enabled(NavigatorCapability.upload_file));
+     if (display.showCreateFile) {
+       const allViewers = Object.entries(ViewersByID);
+       for (let i = 0; i < allViewers.length; i++) {
+@@ -139,9 +145,25 @@ export const getActionOpt = (
+   }
+ 
+   const parentUrl = new CrUri(targets?.[0]?.path ?? defaultPath);
++  const parentFs = parentUrl.fs();
++  const inShareFs = parentFs == Filesystem.share;
+   targets.forEach((target) => {
+     let readable = true;
+-    let updatable = target.owned && parentUrl.fs() != Filesystem.share;
++    let updatable = target.owned && !inShareFs;
++    if (inShareFs && target.capability) {
++      let bs = capabilityMap[target.capability];
++      if (!bs) {
++        bs = new Boolset(target.capability);
++        capabilityMap[target.capability] = bs;
++      }
++      updatable =
++        bs.enabled(NavigatorCapability.rename_file) ||
++        bs.enabled(NavigatorCapability.update_metadata) ||
++        bs.enabled(NavigatorCapability.soft_delete) ||
++        bs.enabled(NavigatorCapability.delete_file) ||
++        bs.enabled(NavigatorCapability.create_file) ||
++        bs.enabled(NavigatorCapability.upload_file);
++    }
+ 
+     if (display.allReadable && !readable) {
+       display.allReadable = false;
+@@ -199,7 +221,7 @@ export const getActionOpt = (
+   });
+ 
+   const firstFileSuffix = fileExtension(targets[0]?.name ?? "");
+-  display.showPin = !display.hasTrashFile && targets.length == 1 && display.hasFolder;
++  display.showPin = !inShareFs && !display.hasTrashFile && targets.length == 1 && display.hasFolder;
+   display.showDelete =
+     display.hasUpdatable &&
+     display.orCapability &&
+@@ -211,9 +233,10 @@ export const getActionOpt = (
+     display.allUpdatable &&
+     display.orCapability &&
+     display.orCapability.enabled(NavigatorCapability.rename_file);
+-  display.showCopy = display.hasUpdatable && !!display.orCapability;
++  display.showCopy = display.hasUpdatable && !!display.orCapability && !inShareFs;
+   display.showShare =
+     targets.length == 1 &&
++    !inShareFs &&
+     !!currentUser &&
+     groupBs.enabled(GroupPermission.share) &&
+     display.allUpdatable &&
+@@ -222,7 +245,7 @@ export const getActionOpt = (
+     display.orCapability.enabled(NavigatorCapability.share) &&
+     (!targets[0].metadata ||
+       (!targets[0].metadata[Metadata.share_redirect] && !targets[0].metadata[Metadata.restore_uri]));
+-  display.showMove = display.hasUpdatable && !!display.orCapability;
++  display.showMove = display.hasUpdatable && !!display.orCapability && !inShareFs;
+   display.showTags =
+     display.hasUpdatable && display.orCapability && display.orCapability.enabled(NavigatorCapability.update_metadata);
+   display.showChangeFolderColor =
+@@ -263,6 +286,7 @@ export const getActionOpt = (
+     display.allReadable;
+   display.showExtractArchive =
+     targets.length == 1 &&
++    !inShareFs &&
+     display.hasFile &&
+     display.showDownload &&
+     !!currentUser &&
+@@ -270,6 +294,7 @@ export const getActionOpt = (
+     supportedArchiveTypes.includes(firstFileSuffix ?? "");
+   display.showTorrentRemoteDownload =
+     targets.length == 1 &&
++    !inShareFs &&
+     display.hasFile &&
+     display.showDownload &&
+     !!currentUser &&
+@@ -290,17 +315,20 @@ export const getActionOpt = (
+   display.showInfo = targets.length == 1 && display.orCapability && canShowInfo(display.orCapability);
+   display.showVersionControl =
+     targets.length == 1 &&
++    !inShareFs &&
+     display.orCapability &&
+     display.hasReadable &&
+     canManageVersion(targets[0], display.orCapability);
+   display.showManageShares =
+     targets.length == 1 &&
++    !inShareFs &&
+     targets[0].shared &&
+     display.orCapability &&
+     !!currentUser &&
+     groupBs.enabled(GroupPermission.share) &&
+     display.orCapability.enabled(NavigatorCapability.share);
+   display.showCreateArchive =
++    !inShareFs &&
+     display.hasReadable &&
+     !!currentUser &&
+     groupBs.enabled(GroupPermission.archive_task) &&
+diff --git a/src/component/FileManager/Dialogs/Share/ShareDialog.tsx b/src/component/FileManager/Dialogs/Share/ShareDialog.tsx
+index e2f80c1..d8e10c6 100644
+--- a/src/component/FileManager/Dialogs/Share/ShareDialog.tsx
++++ b/src/component/FileManager/Dialogs/Share/ShareDialog.tsx
+@@ -33,6 +33,7 @@ const initialSetting: ShareSetting = {
+   downloads_val: downloadOptions[0],
+   note_enabled: false,
+   note: "",
++  permissions: [],
+ };
+ 
+ interface ShareLinkPassword {
+@@ -47,6 +48,7 @@ const shareToSetting = (share: ShareModel, t: TFunction): ShareSetting => {
+     use_custom_password: true,
+     share_view: share.share_view,
+     show_readme: share.show_readme,
++    permissions: share.permissions ?? [],
+     downloads: share.remain_downloads != undefined && share.remain_downloads > 0,
+     note_enabled: !!share.note,
+     note: share.note ?? "",
+diff --git a/src/component/FileManager/Dialogs/Share/ShareSetting.tsx b/src/component/FileManager/Dialogs/Share/ShareSetting.tsx
+index 03f201c..29b3a64 100644
+--- a/src/component/FileManager/Dialogs/Share/ShareSetting.tsx
++++ b/src/component/FileManager/Dialogs/Share/ShareSetting.tsx
+@@ -21,11 +21,13 @@ import MuiAccordionSummary from "@mui/material/AccordionSummary";
+ import { useState } from "react";
+ import { Trans, useTranslation } from "react-i18next";
+ import { FileResponse, FileType } from "../../../../api/explorer.ts";
++import SessionManager from "../../../../session";
+ import { Code } from "../../../Common/Code.tsx";
+ import { FilledTextField, SmallFormControlLabel } from "../../../Common/StyledComponents.tsx";
+ import BookInformation from "../../../Icons/BookInformation.tsx";
+ import ClockArrowDownload from "../../../Icons/ClockArrowDownload.tsx";
+ import Eye from "../../../Icons/Eye.tsx";
++import Share from "../../../Icons/Share.tsx";
+ import TableSettingsOutlined from "../../../Icons/TableSettings.tsx";
+ import Tag from "../../../Icons/Tag.tsx";
+ import Timer from "../../../Icons/Timer.tsx";
+@@ -81,6 +83,7 @@ export interface ShareSetting {
+   password?: string;
+   share_view?: boolean;
+   show_readme?: boolean;
++  permissions?: string[];
+   downloads?: boolean;
+   expires?: boolean;
+   note_enabled?: boolean;
+@@ -122,6 +125,13 @@ export const downloadOptions: valueOption[] = [
+   { value: 100, label: "100" },
+ ];
+ 
++export const sharePermissionOptions = [
++  { value: "create", label: "application:modals.sharePermissionCreate" },
++  { value: "upload", label: "application:modals.sharePermissionUpload" },
++  { value: "modify", label: "application:modals.sharePermissionModify" },
++  { value: "delete", label: "application:modals.sharePermissionDelete" },
++];
++
+ const isNumeric = (num: any) =>
+   (typeof num === "number" || (typeof num === "string" && num.trim() !== "")) && !isNaN(num as number);
+ 
+@@ -129,6 +139,8 @@ const filter = createFilterOptions<valueOption>();
+ 
+ const ShareSettingContent = ({ setting, file, editing, onSettingChange }: ShareSettingProps) => {
+   const { t } = useTranslation();
++  const sharePermissionAllowed =
++    SessionManager.currentLoginOrNull()?.user.group?.esclate_anonymity === true;
+ 
+   const [expanded, setExpanded] = useState<string | undefined>(undefined);
+ 
+@@ -145,6 +157,16 @@ const ShareSettingContent = ({ setting, file, editing, onSettingChange }: ShareS
+       onSettingChange({ ...setting, [prop]: !setting[prop] });
+     };
+ 
++  const handlePermission = (permission: string) => () => {
++    const current = setting.permissions ?? [];
++    onSettingChange({
++      ...setting,
++      permissions: current.includes(permission)
++        ? current.filter((item) => item !== permission)
++        : [...current, permission],
++    });
++  };
++
+   return (
+     <List
+       sx={{
+@@ -237,6 +259,44 @@ const ShareSettingContent = ({ setting, file, editing, onSettingChange }: ShareS
+               <Trans i18nKey="application:modals.showReadmeDes" components={[<Code />]} />
+             </AccordionDetails>
+           </Accordion>
++          <Accordion expanded={expanded === "permissions"} onChange={handleExpand("permissions")}>
++            <AccordionSummary aria-controls="panel-permissions-content" id="panel-permissions-header">
++              <StyledListItemButton>
++                <ListItemIcon>
++                  <Share />
++                </ListItemIcon>
++                <ListItemText primary={t("application:modals.shareCollaboration")} />
++              </StyledListItemButton>
++            </AccordionSummary>
++            <AccordionDetails sx={{ display: "flex", flexDirection: "column" }}>
++              <Typography variant="body2">{t("application:modals.shareCollaborationDes")}</Typography>
++              {!sharePermissionAllowed && (
++                <Typography variant="caption" color="warning.main" sx={{ mt: 1 }}>
++                  {t("application:modals.shareCollaborationGroupDisabled")}
++                </Typography>
++              )}
++              <Stack sx={{ mt: 1 }}>
++                {sharePermissionOptions.map((permission) => {
++                  const checked = (setting.permissions ?? []).includes(permission.value);
++                  return (
++                    <SmallFormControlLabel
++                      key={permission.value}
++                      control={
++                        <Checkbox
++                          size="small"
++                          // Existing grants may still be revoked when the group disables escalation.
++                          disabled={!sharePermissionAllowed && !checked}
++                          checked={checked}
++                          onChange={handlePermission(permission.value)}
++                        />
++                      }
++                      label={t(permission.label)}
++                    />
++                  );
++                })}
++              </Stack>
++            </AccordionDetails>
++          </Accordion>
+         </>
+       )}
+       <Accordion expanded={expanded === "expires"} onChange={handleExpand("expires")}>
+diff --git a/src/component/FileManager/Explorer/EmptyFileList.tsx b/src/component/FileManager/Explorer/EmptyFileList.tsx
+index 3ffba71..39299fc 100644
+--- a/src/component/FileManager/Explorer/EmptyFileList.tsx
++++ b/src/component/FileManager/Explorer/EmptyFileList.tsx
+@@ -189,7 +189,7 @@ const EmptyFileList = memo(
+ 
+     const canCreate = useMemo(() => {
+       const bs = new Boolset(capability);
+-      return bs.enabled(NavigatorCapability.create_file);
++      return bs.enabled(NavigatorCapability.create_file) || bs.enabled(NavigatorCapability.upload_file);
+     }, [capability]);
+ 
+     return (
+diff --git a/src/component/FileManager/NewButton.tsx b/src/component/FileManager/NewButton.tsx
+index 4f49ad5..6dfdfa1 100644
+--- a/src/component/FileManager/NewButton.tsx
++++ b/src/component/FileManager/NewButton.tsx
+@@ -8,6 +8,8 @@ import { openNewContextMenu } from "../../redux/thunks/filemanager.ts";
+ import { emptyTrash } from "../../redux/thunks/file.ts";
+ import { FileManagerIndex } from "./FileManager.tsx";
+ import { Filesystem } from "../../util/uri.ts";
++import Boolset from "../../util/boolset.ts";
++import { NavigatorCapability } from "../../api/explorer.ts";
+ 
+ const NewButton = () => {
+   const { t } = useTranslation();
+@@ -16,6 +18,9 @@ const NewButton = () => {
+   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+   const currentFs = useAppSelector((s) => s.fileManager[FileManagerIndex.main].current_fs);
+   const isTrash = currentFs === Filesystem.trash;
++  const parent = useAppSelector((s) => s.fileManager[FileManagerIndex.main].list?.parent);
++  const parentCap = new Boolset(parent?.capability);
++  const canCreate = parentCap.enabled(NavigatorCapability.create_file) || parentCap.enabled(NavigatorCapability.upload_file);
+ 
+   if (isTrash) {
+     if (isMobile) {
+@@ -38,6 +43,10 @@ const NewButton = () => {
+     );
+   }
+ 
++  if (!canCreate) {
++    return null;
++  }
++
+   if (isMobile) {
+     return (
+       <IconButton onClick={(e) => dispatch(openNewContextMenu(FileManagerIndex.main, e))}>
+diff --git a/src/redux/thunks/share.ts b/src/redux/thunks/share.ts
+index 5b046b8..9357285 100644
+--- a/src/redux/thunks/share.ts
++++ b/src/redux/thunks/share.ts
+@@ -32,6 +32,7 @@ export function createOrUpdateShareLink(
+       password: setting.password,
+       share_view: setting.share_view,
+       show_readme: setting.show_readme,
++      permissions: setting.permissions ?? [],
+       downloads: setting.downloads && setting.downloads_val.value > 0 ? setting.downloads_val.value : undefined,
+       expire: setting.expires && setting.expires_val.value > 0 ? setting.expires_val.value : undefined,
+       note: trimmedNote || undefined,

@@ -1,0 +1,906 @@
+diff --git a/public/locales/en-US/application.json b/public/locales/en-US/application.json
+index 55115fb..8ffab32 100644
+--- a/public/locales/en-US/application.json
++++ b/public/locales/en-US/application.json
+@@ -14,6 +14,8 @@
+     "signupHint": "The account {{email}} does not exist, do you want to signup now?",
+     "accountNotFoundHint": "The account \"{{email}}\" you entered does not exist.",
+     "or": "Or",
++    "sso": "Sign in with SSO",
++    "ssoError": "SSO sign-in failed: {{error}}",
+     "selectAccountToUse": "Select an account to use",
+     "useOtherAccount": "Use another account",
+     "password": "Password",
+diff --git a/public/locales/en-US/dashboard.json b/public/locales/en-US/dashboard.json
+index fbcd608..cf18d8a 100644
+--- a/public/locales/en-US/dashboard.json
++++ b/public/locales/en-US/dashboard.json
+@@ -349,9 +349,17 @@
+     "logtoEndpointDes": "The Logto endpoint url obtained from the application management panel, which can be a self-hosted instance.",
+     "logtoKey": "Application secret",
+     "logtoKeyDes": "Application secret created in the application management page.",
++    "logtoAppID": "Application ID",
+     "logtoAppIDDes": "Application ID created in the application management page.",
+     "logto": "Logto",
+     "logtoDes": "With <0>Logto</0>, you can achieve more third-party platform sign-ins, such as Apple, GitHub, Microsoft Entra ID, Google, SMS, etc. Please create a \"Traditional Web Application\" in the Logto management portal and add <1>{{url}}</1> to the \"Redirect URIs\".",
++    "logtoDirectSignIn": "Allow direct sign-in",
++    "logtoDirectSignInDes": "When enabled together with a direct connector identifier, the Logto sign-in screen is skipped and the user is sent directly to that third-party sign-in or SSO connector.",
++    "logtoDirectSSOConnector": "Direct connector identifier",
++    "ssoDisplayName": "Sign-in method name",
++    "ssoDisplayNameDes": "Name of the sign-in method, displayed to users. Supports an i18next key; leave blank to use the default.",
++    "ssoSecretDes": "For security, the saved secret is not shown. Leave blank to keep the existing secret.",
++    "ssoSecretKept": "Saved (leave blank to keep)",
+     "thirdPartySignIn": "Third-party sign-in",
+     "logo": "LOGO",
+     "logoDes": "URL of the LOGO, please provide different logos for dark and light modes.",
+@@ -1628,6 +1636,7 @@
+     "disableSubAddressEmailDes": "After enabled, email addresses containing <0>+</0> cannot be used for sign-up.",
+     "confirmDelete": "Are you sure you want to delete these orders?",
+     "vas": "VAS",
++    "sso": "SSO single sign-on",
+     "reports": "Reports",
+     "orders": "Payments",
+     "initialFiles": "Initial files",
+@@ -1641,6 +1650,7 @@
+     "filterEmailProviderRuleDes": "Separate multiple fields with a semi-colon comma.",
+     "qqConnect": "QQ Connect",
+     "qqConnectHint": "When creating the application, please fill in the callback URL: {{url}}.",
++    "qqBindingUnavailable": "QQ account binding is not available in this build yet. With \"Login without registration\" disabled, new QQ identities cannot sign in; only accounts previously created through QQ direct sign-in can continue.",
+     "enableQQConnect": "Enable QQ Connect",
+     "enableQQConnectDes": "Whether to allow binding QQ, use QQ to login website.",
+     "loginWithoutBinding": "Login without registration",
+diff --git a/public/locales/zh-CN/application.json b/public/locales/zh-CN/application.json
+index 6c3f6b5..8fd86cb 100644
+--- a/public/locales/zh-CN/application.json
++++ b/public/locales/zh-CN/application.json
+@@ -13,6 +13,8 @@
+     "signupHint": "你输入的账号 {{email}} 不存在，是否立即注册？",
+     "accountNotFoundHint": "你输入的账号 {{email}} 不存在。",
+     "or": "或者",
++    "sso": "使用 SSO 登录",
++    "ssoError": "SSO 登录失败：{{error}}",
+     "selectAccountToUse": "选择要使用的账号",
+     "useOtherAccount": "使用其他账号",
+     "email": "电子邮箱",
+diff --git a/public/locales/zh-CN/dashboard.json b/public/locales/zh-CN/dashboard.json
+index fcb6c83..b8a4913 100644
+--- a/public/locales/zh-CN/dashboard.json
++++ b/public/locales/zh-CN/dashboard.json
+@@ -349,9 +349,17 @@
+     "logtoEndpointDes": "应用管理面板获取到的 Logto 端点地址，可以为自己部署的实例。",
+     "logtoKey": "应用密钥",
+     "logtoKeyDes": "应用管理页面创建的应用密钥。",
++    "logtoAppID": "应用 ID",
+     "logtoAppIDDes": "你所创建的应用 ID。",
+     "logto": "Logto",
+     "logtoDes": "借由 <0>Logto</0>，你可以实现更多第三方平台的互联登录，比如 Apple、GitHub、Microsoft Entra ID、Google、短信等。请在 Logto 管理面板创建一个 “传统网页应用”，并将 <1>{{url}}</1> 加入到 “重定向 URIs” 中。",
++    "logtoDirectSignIn": "允许直达登录",
++    "logtoDirectSignInDes": "开启并填写直达连接器标识后，将跳过 Logto 登录界面，直接跳转到该第三方登录或 SSO 连接器。",
++    "logtoDirectSSOConnector": "直达连接器标识",
++    "ssoDisplayName": "登录方式名称",
++    "ssoDisplayNameDes": "展示给用户的登录方式名称，支持 i18next 键值，留空使用默认名称。",
++    "ssoSecretDes": "出于安全考虑，已保存的密钥不会回显；留空表示保持当前密钥。",
++    "ssoSecretKept": "已保存（留空保持不变）",
+     "thirdPartySignIn": "第三方登录",
+     "logo": "LOGO",
+     "logoDes": "LOGO 图像的地址，用于在左上角展示；请分别提供黑暗模式和日间模式下不同的 LOGO。",
+@@ -1627,6 +1635,7 @@
+     "disableSubAddressEmailDes": "开启后，包含加号 <0>+</0> 的邮箱地址无法注册账户。",
+     "confirmDelete": "确认要删除这些订单？",
+     "vas": "增值服务",
++    "sso": "SSO 单点登录",
+     "reports": "举报",
+     "orders": "订单",
+     "initialFiles": "初始文件",
+@@ -1640,6 +1649,7 @@
+     "filterEmailProviderRuleDes": "多个域请使用半角逗号 , 隔开。",
+     "qqConnect": "QQ 互联",
+     "qqConnectHint": "在 <0>QQ 互联开放平台</0> 创建应用时，回调地址请填写：{{url}}。",
++    "qqBindingUnavailable": "当前版本尚未提供 QQ 绑定入口。关闭“未绑定时可直接登录”后，新的 QQ 身份将无法登录；仅此前由 QQ 直接登录创建的账号可继续登录。",
+     "enableQQConnect": "开启 QQ 互联",
+     "enableQQConnectDes": "是否允许绑定 QQ、使用 QQ 登录本站",
+     "loginWithoutBinding": "未绑定时可直接登录",
+diff --git a/src/api/api.ts b/src/api/api.ts
+index 40c3996..d350b69 100644
+--- a/src/api/api.ts
++++ b/src/api/api.ts
+@@ -105,6 +105,7 @@ import {
+   ResetPasswordService,
+   SendResetEmailService,
+   SignUpService,
++  SSOExchangeRequest,
+   Token,
+   TwoFALoginRequest,
+   User,
+@@ -216,6 +217,24 @@ export function send2FALogin(req: TwoFALoginRequest): ThunkResponse<LoginRespons
+   };
+ }
+ 
++export function sendSSOLogin(req: SSOExchangeRequest): ThunkResponse<LoginResponse> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        "/session/sso/exchange",
++        {
++          data: req,
++          method: "POST",
++        },
++        {
++          ...defaultOpts,
++          noCredential: true,
++        },
++      ),
++    );
++  };
++}
++
+ export function getUserMe(): ThunkResponse<User> {
+   return async (dispatch, _getState) => {
+     return await dispatch(
+diff --git a/src/api/site.ts b/src/api/site.ts
+index 4aae8de..5332090 100644
+--- a/src/api/site.ts
++++ b/src/api/site.ts
+@@ -1,6 +1,11 @@
+ import { CustomProps, ViewerGroup } from "./explorer.ts";
+ import { User } from "./user.ts";
+ 
++export interface SSOProvider {
++  type: string;
++  name: string;
++}
++
+ export enum CaptchaType {
+   NORMAL = "normal",
+   RECAPTCHA = "recaptcha",
+@@ -28,6 +33,7 @@ export interface SiteConfig {
+   captcha_cap_secret_key?: string;
+   captcha_cap_asset_server?: string;
+   register_enabled?: boolean;
++  sso_providers?: SSOProvider[];
+   logo?: string;
+   logo_light?: string;
+   tos_url?: string;
+diff --git a/src/api/user.ts b/src/api/user.ts
+index 5e8eda8..baa58a7 100644
+--- a/src/api/user.ts
++++ b/src/api/user.ts
+@@ -1,6 +1,8 @@
+ /**
+  * UserLoginService 管理用户登录的服务
+  */
++import type { SSOProvider } from "./site.ts";
++
+ export interface UserLoginService {
+   email: string;
+   password: string;
+@@ -43,6 +45,7 @@ export interface PrepareLoginResponse {
+   sso_enabled: boolean;
+   password_enabled: boolean;
+   qq_enabled: boolean;
++  sso_providers?: SSOProvider[];
+ }
+ 
+ export interface CaptchaRequest {
+@@ -54,6 +57,10 @@ export interface PasswordLoginRequest extends CaptchaRequest {
+   password: string;
+ }
+ 
++export interface SSOExchangeRequest {
++  sso_code: string;
++}
++
+ export interface Token {
+   access_token: string;
+   refresh_token: string;
+diff --git a/src/component/Admin/Settings/Settings.tsx b/src/component/Admin/Settings/Settings.tsx
+index d6ec83a..374a182 100644
+--- a/src/component/Admin/Settings/Settings.tsx
++++ b/src/component/Admin/Settings/Settings.tsx
+@@ -191,6 +191,13 @@ const Settings = () => {
+                     "avatar_size",
+                     "avatar_size_l",
+                     "gravatar_server",
++                    "siteURL",
++                    "logto_enabled",
++                    "logto_config",
++                    "oidc_enabled",
++                    "oidc_config",
++                    "qq_login",
++                    "qq_login_config",
+                   ]}
+                 >
+                   <UserSession />
+diff --git a/src/component/Admin/Settings/UserSession/SSOSettings.tsx b/src/component/Admin/Settings/UserSession/SSOSettings.tsx
+index 4492f18..2751c9c 100644
+--- a/src/component/Admin/Settings/UserSession/SSOSettings.tsx
++++ b/src/component/Admin/Settings/UserSession/SSOSettings.tsx
+@@ -1,10 +1,23 @@
+ import { ExpandMoreRounded } from "@mui/icons-material";
+-import { Accordion, AccordionDetails, FormControlLabel, styled } from "@mui/material";
++import {
++  Accordion,
++  AccordionDetails,
++  Alert,
++  FormControl,
++  FormControlLabel,
++  FormHelperText,
++  Link,
++  Stack,
++  Switch,
++  styled,
++} from "@mui/material";
+ import MuiAccordionSummary, { AccordionSummaryProps } from "@mui/material/AccordionSummary";
+-import { useCallback, useState } from "react";
+-import { useTranslation } from "react-i18next";
+-import { StyledCheckbox } from "../../../Common/StyledComponents.tsx";
+-import ProDialog from "../../Common/ProDialog.tsx";
++import { ReactNode, useContext, useMemo, useState } from "react";
++import { Trans, useTranslation } from "react-i18next";
++import { isTrueVal } from "../../../../session/utils.ts";
++import { Code } from "../../../Common/Code.tsx";
++import { DenseFilledTextField } from "../../../Common/StyledComponents.tsx";
++import { SettingContext } from "../SettingWrapper.tsx";
+ 
+ export const AccordionSummary = styled((props: AccordionSummaryProps) => <MuiAccordionSummary {...props} />)(
+   ({ theme }) => ({
+@@ -27,38 +40,364 @@ export const StyledAccordion = styled(Accordion)(({ theme }) => ({
+   },
+ }));
+ 
+-export interface SettingSectionProps {}
++interface LogtoConfig {
++  endpoint?: string;
++  app_id?: string;
++  app_secret?: string;
++  direct_sign_in?: boolean;
++  display_name?: string;
++  direct_sso?: string;
++}
++
++interface OIDCConfig {
++  well_known_url?: string;
++  client_id?: string;
++  client_secret?: string;
++  scope?: string;
++  display_name?: string;
++}
++
++interface QQConnectConfig {
++  app_id?: string;
++  app_secret?: string;
++  direct_sign_in?: boolean;
++}
++
++type ProviderType = "qq" | "logto" | "oidc";
++
++const parseConfig = <T extends object>(raw: string | undefined, fallback: T): T => {
++  if (!raw) {
++    return fallback;
++  }
++  try {
++    const parsed = JSON.parse(raw);
++    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
++      return { ...fallback, ...parsed };
++    }
++  } catch (e) {
++    // Fall back to defaults when saved configuration is malformed.
++  }
++  return fallback;
++};
++
++const helperSx = { mt: -0.5, mx: 0 };
+ 
+ const SSOSettings = () => {
+-  const [open, setOpen] = useState(false);
+   const { t } = useTranslation("dashboard");
+-  const onClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+-    event.stopPropagation();
+-    setOpen(true);
+-  }, []);
++  const { values, setSettings } = useContext(SettingContext);
++  const [open, setOpen] = useState<ProviderType | false>(false);
++
++  const qq = useMemo(() => parseConfig<QQConnectConfig>(values.qq_login_config, {}), [values.qq_login_config]);
++  const logto = useMemo(
++    () =>
++      parseConfig<LogtoConfig>(values.logto_config, {
++        direct_sign_in: true,
++        display_name: "vas.sso",
++      }),
++    [values.logto_config],
++  );
++  const oidc = useMemo(
++    () =>
++      parseConfig<OIDCConfig>(values.oidc_config, {
++        display_name: "vas.sso",
++      }),
++    [values.oidc_config],
++  );
++
++  const firstSiteURL = (values.siteURL ?? "")
++    .split(",")
++    .map((url) => url.trim())
++    .find((url) => url.length > 0);
++  const callbackBase = (firstSiteURL || window.location.origin).replace(/\/+$/, "");
++  const callbackURL = (provider: ProviderType) => `${callbackBase}/api/v4/session/sso/${provider}/callback`;
++
++  const qqEnabled = isTrueVal(values.qq_login ?? "0");
++  const logtoEnabled = isTrueVal(values.logto_enabled ?? "0");
++  const oidcEnabled = isTrueVal(values.oidc_enabled ?? "0");
++
++  const updateQQ = (patch: Partial<QQConnectConfig>) =>
++    setSettings({ qq_login_config: JSON.stringify({ ...qq, ...patch }) });
++  const updateLogto = (patch: Partial<LogtoConfig>) =>
++    setSettings({ logto_config: JSON.stringify({ ...logto, ...patch }) });
++  const updateOIDC = (patch: Partial<OIDCConfig>) =>
++    setSettings({ oidc_config: JSON.stringify({ ...oidc, ...patch }) });
++
++  const helper = (node: ReactNode) => <FormHelperText sx={helperSx}>{node}</FormHelperText>;
++
+   return (
+     <>
+-      <ProDialog open={open} onClose={() => setOpen(false)} />
+-      <div onClick={onClick}>
+-        <StyledAccordion expanded={false} disableGutters>
+-          <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+-            <FormControlLabel control={<StyledCheckbox size={"small"} checked={false} />} label={t("vas.qqConnect")} />
+-          </AccordionSummary>
+-          <AccordionDetails sx={{ display: "block" }}></AccordionDetails>
+-        </StyledAccordion>
+-        <StyledAccordion expanded={false} disableGutters>
+-          <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+-            <FormControlLabel control={<StyledCheckbox size={"small"} checked={false} />} label={t("settings.logto")} />
+-          </AccordionSummary>
+-          <AccordionDetails sx={{ display: "block" }}></AccordionDetails>
+-        </StyledAccordion>
+-        <StyledAccordion expanded={false} disableGutters>
+-          <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+-            <FormControlLabel control={<StyledCheckbox size={"small"} checked={false} />} label={t("settings.oidc")} />
+-          </AccordionSummary>
+-          <AccordionDetails sx={{ display: "block" }}></AccordionDetails>
+-        </StyledAccordion>
+-      </div>
++      <StyledAccordion
++        expanded={open === "qq"}
++        disableGutters
++        onChange={(_, expanded) => setOpen(expanded ? "qq" : false)}
++      >
++        <AccordionSummary expandIcon={<ExpandMoreRounded />}>
++          <FormControlLabel
++            onClick={(e) => e.stopPropagation()}
++            control={
++              <Switch checked={qqEnabled} onChange={(e) => setSettings({ qq_login: e.target.checked ? "1" : "0" })} />
++            }
++            label={t("vas.qqConnect")}
++          />
++        </AccordionSummary>
++        <AccordionDetails>
++          <Stack spacing={2}>
++            {helper(
++              <Trans
++                i18nKey="vas.qqConnectHint"
++                ns={"dashboard"}
++                values={{ url: callbackURL("qq") }}
++                components={[
++                  <Link
++                    key="qq-doc"
++                    href="https://connect.qq.com/"
++                    target="_blank"
++                    rel="noreferrer"
++                    underline="hover"
++                  />,
++                ]}
++              />,
++            )}
++            <DenseFilledTextField
++              fullWidth
++              label={t("vas.appid")}
++              value={qq.app_id ?? ""}
++              onChange={(e) => updateQQ({ app_id: e.target.value })}
++              helperText={t("vas.appidDes")}
++            />
++            <DenseFilledTextField
++              fullWidth
++              type="password"
++              autoComplete="new-password"
++              label={t("vas.appKey")}
++              placeholder={t("settings.ssoSecretKept")}
++              value={qq.app_secret ?? ""}
++              onChange={(e) => updateQQ({ app_secret: e.target.value })}
++              helperText={`${t("vas.appKeyDes")} ${t("settings.ssoSecretDes")}`}
++            />
++            <FormControl fullWidth>
++              <FormControlLabel
++                control={
++                  <Switch
++                    checked={Boolean(qq.direct_sign_in)}
++                    onChange={(e) => updateQQ({ direct_sign_in: e.target.checked })}
++                  />
++                }
++                label={t("vas.loginWithoutBinding")}
++              />
++              <FormHelperText sx={helperSx}>{t("vas.loginWithoutBindingDes")}</FormHelperText>
++            </FormControl>
++            {qqEnabled && !qq.direct_sign_in && <Alert severity="info">{t("vas.qqBindingUnavailable")}</Alert>}
++          </Stack>
++        </AccordionDetails>
++      </StyledAccordion>
++
++      <StyledAccordion
++        expanded={open === "logto"}
++        disableGutters
++        onChange={(_, expanded) => setOpen(expanded ? "logto" : false)}
++      >
++        <AccordionSummary expandIcon={<ExpandMoreRounded />}>
++          <FormControlLabel
++            onClick={(e) => e.stopPropagation()}
++            control={
++              <Switch
++                checked={logtoEnabled}
++                onChange={(e) => setSettings({ logto_enabled: e.target.checked ? "1" : "0" })}
++              />
++            }
++            label={t("settings.logto")}
++          />
++        </AccordionSummary>
++        <AccordionDetails>
++          <Stack spacing={2}>
++            {helper(
++              <Trans
++                i18nKey="settings.logtoDes"
++                ns={"dashboard"}
++                values={{ url: callbackURL("logto") }}
++                components={[
++                  <Link
++                    key="logto-home"
++                    href="https://logto.io/"
++                    target="_blank"
++                    rel="noreferrer"
++                    underline="hover"
++                  />,
++                  <Link
++                    key="logto-callback"
++                    href={callbackURL("logto")}
++                    target="_blank"
++                    rel="noreferrer"
++                    underline="hover"
++                  />,
++                ]}
++              />,
++            )}
++            <DenseFilledTextField
++              fullWidth
++              label={t("settings.logtoEndpoint")}
++              placeholder="https://logto.example.com"
++              value={logto.endpoint ?? ""}
++              onChange={(e) => updateLogto({ endpoint: e.target.value })}
++              helperText={t("settings.logtoEndpointDes")}
++            />
++            <DenseFilledTextField
++              fullWidth
++              label={t("settings.logtoAppID")}
++              value={logto.app_id ?? ""}
++              onChange={(e) => updateLogto({ app_id: e.target.value })}
++              helperText={t("settings.logtoAppIDDes")}
++            />
++            <DenseFilledTextField
++              fullWidth
++              type="password"
++              autoComplete="new-password"
++              label={t("settings.logtoKey")}
++              placeholder={t("settings.ssoSecretKept")}
++              value={logto.app_secret ?? ""}
++              onChange={(e) => updateLogto({ app_secret: e.target.value })}
++              helperText={`${t("settings.logtoKeyDes")} ${t("settings.ssoSecretDes")}`}
++            />
++            <DenseFilledTextField
++              fullWidth
++              label={t("settings.ssoDisplayName")}
++              placeholder={t("vas.sso")}
++              value={logto.display_name ?? ""}
++              onChange={(e) => updateLogto({ display_name: e.target.value })}
++              helperText={t("settings.ssoDisplayNameDes")}
++            />
++            <FormControl fullWidth>
++              <FormControlLabel
++                control={
++                  <Switch
++                    checked={Boolean(logto.direct_sign_in)}
++                    onChange={(e) => updateLogto({ direct_sign_in: e.target.checked })}
++                  />
++                }
++                label={t("settings.logtoDirectSignIn")}
++              />
++              <FormHelperText sx={helperSx}>{t("settings.logtoDirectSignInDes")}</FormHelperText>
++            </FormControl>
++            <DenseFilledTextField
++              fullWidth
++              label={t("settings.logtoDirectSSOConnector")}
++              value={logto.direct_sso ?? ""}
++              onChange={(e) => updateLogto({ direct_sso: e.target.value })}
++              helperText={
++                <Trans
++                  i18nKey="settings.logtoDirectSSODes"
++                  ns={"dashboard"}
++                  components={[
++                    <Link
++                      key="logto-direct-doc"
++                      href="https://docs.logto.io/collections/custom-jwt/direct-sign-in"
++                      target="_blank"
++                      rel="noreferrer"
++                      underline="hover"
++                    />,
++                  ]}
++                />
++              }
++            />
++          </Stack>
++        </AccordionDetails>
++      </StyledAccordion>
++
++      <StyledAccordion
++        expanded={open === "oidc"}
++        disableGutters
++        onChange={(_, expanded) => setOpen(expanded ? "oidc" : false)}
++      >
++        <AccordionSummary expandIcon={<ExpandMoreRounded />}>
++          <FormControlLabel
++            onClick={(e) => e.stopPropagation()}
++            control={
++              <Switch
++                checked={oidcEnabled}
++                onChange={(e) => setSettings({ oidc_enabled: e.target.checked ? "1" : "0" })}
++              />
++            }
++            label={t("settings.oidc")}
++          />
++        </AccordionSummary>
++        <AccordionDetails>
++          <Stack spacing={2}>
++            {helper(
++              <Trans
++                i18nKey="settings.oidcDes"
++                ns={"dashboard"}
++                values={{ url: callbackURL("oidc") }}
++                components={[
++                  <Link
++                    key="oidc-callback"
++                    href={callbackURL("oidc")}
++                    target="_blank"
++                    rel="noreferrer"
++                    underline="hover"
++                  />,
++                  <Link
++                    key="oidc-doc"
++                    href="https://openid.net/specs/openid-connect-core-1_0.html"
++                    target="_blank"
++                    rel="noreferrer"
++                    underline="hover"
++                  />,
++                ]}
++              />,
++            )}
++            <DenseFilledTextField
++              fullWidth
++              label={t("settings.oidcWellknownUrl")}
++              placeholder="https://accounts.example.com/.well-known/openid-configuration"
++              value={oidc.well_known_url ?? ""}
++              onChange={(e) => updateOIDC({ well_known_url: e.target.value })}
++              helperText={
++                <Trans
++                  i18nKey="settings.oidcWellknownUrlDes"
++                  ns={"dashboard"}
++                  components={[
++                    <Code key="oidc-wellknown-example">https://accounts.google.com/.well-known/openid-configuration</Code>,
++                  ]}
++                />
++              }
++            />
++            <DenseFilledTextField
++              fullWidth
++              label={t("settings.clientID")}
++              value={oidc.client_id ?? ""}
++              onChange={(e) => updateOIDC({ client_id: e.target.value })}
++              helperText={t("settings.clientIDDes")}
++            />
++            <DenseFilledTextField
++              fullWidth
++              type="password"
++              autoComplete="new-password"
++              label={t("settings.clientSecret")}
++              placeholder={t("settings.ssoSecretKept")}
++              value={oidc.client_secret ?? ""}
++              onChange={(e) => updateOIDC({ client_secret: e.target.value })}
++              helperText={`${t("settings.clientSecretDes")} ${t("settings.ssoSecretDes")}`}
++            />
++            <DenseFilledTextField
++              fullWidth
++              label={t("settings.scope")}
++              placeholder="openid email profile"
++              value={oidc.scope ?? ""}
++              onChange={(e) => updateOIDC({ scope: e.target.value })}
++              helperText={<Trans i18nKey="settings.scopeDes" ns={"dashboard"} components={[<Code key="scope-comma" />]} />}
++            />
++            <DenseFilledTextField
++              fullWidth
++              label={t("settings.ssoDisplayName")}
++              placeholder={t("vas.sso")}
++              value={oidc.display_name ?? ""}
++              onChange={(e) => updateOIDC({ display_name: e.target.value })}
++              helperText={t("settings.ssoDisplayNameDes")}
++            />
++          </Stack>
++        </AccordionDetails>
++      </StyledAccordion>
+     </>
+   );
+ };
+diff --git a/src/component/Admin/Settings/UserSession/UserSession.tsx b/src/component/Admin/Settings/UserSession/UserSession.tsx
+index bb264cc..a2d3a8d 100644
+--- a/src/component/Admin/Settings/UserSession/UserSession.tsx
++++ b/src/component/Admin/Settings/UserSession/UserSession.tsx
+@@ -179,7 +179,7 @@ const UserSession = () => {
+         </SettingSection>
+         <SettingSection>
+           <Typography variant="h6" gutterBottom sx={{ display: "flex", alignItems: "center" }}>
+-            {t("settings.thirdPartySignIn")} <ProChip label="Pro" color="primary" size="small" />
++            {t("settings.thirdPartySignIn")}
+           </Typography>
+           <SettingSectionContent>
+             <SettingForm lgWidth={5}>
+diff --git a/src/component/Pages/Login/Phases/PhaseCollectEmail.tsx b/src/component/Pages/Login/Phases/PhaseCollectEmail.tsx
+index 423836b..ede9498 100644
+--- a/src/component/Pages/Login/Phases/PhaseCollectEmail.tsx
++++ b/src/component/Pages/Login/Phases/PhaseCollectEmail.tsx
+@@ -9,6 +9,7 @@ import { OutlineIconTextField } from "../../../Common/Form/OutlineIconTextField.
+ import MailOutlined from "../../../Icons/MailOutlined.tsx";
+ import PasskeyLoginButton from "../Signin/PasskeyLoginButton.tsx";
+ import { Control } from "../Signin/SignIn.tsx";
++import SSOLoginButtons from "../Signin/SSOLoginButtons.tsx";
+ 
+ export const LegalLinks = () => {
+   const { t } = useTranslation();
+@@ -47,16 +48,26 @@ interface PhaseCollectEmailProps {
+   setEmail: (email: string) => void;
+   control?: Control;
+   onOAuthPasskeyLogin?: (response: LoginResponse) => void;
++  loading?: boolean;
++  allowSSO?: boolean;
+ }
+ 
+-const PhaseCollectEmail = ({ email, setEmail, control, onOAuthPasskeyLogin }: PhaseCollectEmailProps) => {
++const PhaseCollectEmail = ({
++  email,
++  setEmail,
++  control,
++  onOAuthPasskeyLogin,
++  loading,
++  allowSSO = true,
++}: PhaseCollectEmailProps) => {
+   const { t } = useTranslation();
+   const query = useQuery();
+-  const { register_enabled, authn } = useAppSelector((state) => state.siteConfig.login.config);
++  const { register_enabled, authn, sso_providers } = useAppSelector((state) => state.siteConfig.login.config);
+   const tos = useAppSelector((state) => state.siteConfig.login.config.tos_url);
+   const privacyPolicy = useAppSelector((state) => state.siteConfig.login.config.privacy_policy_url);
+ 
+-  const showFooter = tos || privacyPolicy || authn;
++  const showSSO = allowSSO && (sso_providers?.length ?? 0) > 0;
++  const showFooter = tos || privacyPolicy || authn || showSSO;
+ 
+   useEffect(() => {
+     if (!!query.get("email")) {
+@@ -97,7 +108,10 @@ const PhaseCollectEmail = ({ email, setEmail, control, onOAuthPasskeyLogin }: Ph
+       {showFooter && (
+         <>
+           <Divider sx={{ my: 2 }} />
+-          <Stack spacing={1}>{authn && <PasskeyLoginButton autoComplete onLoginSuccess={onOAuthPasskeyLogin} />}</Stack>
++          <Stack spacing={1}>
++            {showSSO && <SSOLoginButtons disabled={loading} />}
++            {authn && <PasskeyLoginButton autoComplete onLoginSuccess={onOAuthPasskeyLogin} />}
++          </Stack>
+           <LegalLinks />
+         </>
+       )}
+diff --git a/src/component/Pages/Login/Phases/PhaseCollectPassword.tsx b/src/component/Pages/Login/Phases/PhaseCollectPassword.tsx
+index 1d8b88e..d68b60d 100644
+--- a/src/component/Pages/Login/Phases/PhaseCollectPassword.tsx
++++ b/src/component/Pages/Login/Phases/PhaseCollectPassword.tsx
+@@ -7,6 +7,7 @@ import { OutlineIconTextField } from "../../../Common/Form/OutlineIconTextField.
+ import Password from "../../../Icons/Password.tsx";
+ import PasskeyLoginButton from "../Signin/PasskeyLoginButton.tsx";
+ import { Control } from "../Signin/SignIn.tsx";
++import SSOLoginButtons from "../Signin/SSOLoginButtons.tsx";
+ 
+ interface PhaseCollectPasswordProps {
+   pwd: string;
+@@ -18,6 +19,8 @@ interface PhaseCollectPasswordProps {
+   setCaptchaState: (state: CaptchaParams) => void;
+   onForget?: () => void;
+   onOAuthPasskeyLogin?: (response: LoginResponse) => void;
++  loading?: boolean;
++  allowSSO?: boolean;
+ }
+ 
+ const PhaseCollectPassword = ({
+@@ -30,11 +33,14 @@ const PhaseCollectPassword = ({
+   setCaptchaState,
+   onForget,
+   onOAuthPasskeyLogin,
++  loading,
++  allowSSO = true,
+ }: PhaseCollectPasswordProps) => {
+   const { t } = useTranslation();
+-  const { login_captcha, authn } = useAppSelector((state) => state.siteConfig.login.config);
++  const { login_captcha, authn, sso_providers } = useAppSelector((state) => state.siteConfig.login.config);
+ 
+-  const moreOptions = loginOptions?.webauthn_enabled && authn;
++  const showSSO = allowSSO && (sso_providers?.length ?? 0) > 0;
++  const moreOptions = (loginOptions?.webauthn_enabled && authn) || showSSO;
+   return (
+     <>
+       {loginOptions?.password_enabled && (
+@@ -68,13 +74,6 @@ const PhaseCollectPassword = ({
+             </FormControl>
+           )}
+           {control?.submit}
+-          {moreOptions && (
+-            <Divider sx={{ my: 2 }} role="presentation">
+-              <Typography variant="body2" color={"text.secondary"}>
+-                {t("login.or")}
+-              </Typography>
+-            </Divider>
+-          )}
+         </>
+       )}
+       {!loginOptions?.password_enabled && (
+@@ -82,7 +81,15 @@ const PhaseCollectPassword = ({
+           {t("login.paswordlessHint", { email: email })}
+         </Typography>
+       )}
++      {moreOptions && (
++        <Divider sx={{ my: 2 }} role="presentation">
++          <Typography variant="body2" color={"text.secondary"}>
++            {t("login.or")}
++          </Typography>
++        </Divider>
++      )}
+       <Stack spacing={1}>
++        {showSSO && <SSOLoginButtons disabled={loading} />}
+         {loginOptions?.webauthn_enabled && authn && <PasskeyLoginButton onLoginSuccess={onOAuthPasskeyLogin} />}
+       </Stack>
+       {control?.back}
+diff --git a/src/component/Pages/Login/Signin/SSOLoginButtons.tsx b/src/component/Pages/Login/Signin/SSOLoginButtons.tsx
+new file mode 100644
+index 0000000..1e08127
+--- /dev/null
++++ b/src/component/Pages/Login/Signin/SSOLoginButtons.tsx
+@@ -0,0 +1,50 @@
++import { Button, Stack } from "@mui/material";
++import { useTranslation } from "react-i18next";
++import { ApiPrefix } from "../../../../api/request.ts";
++import { useAppSelector } from "../../../../redux/hooks.ts";
++import { useQuery } from "../../../../util";
++
++interface SSOLoginButtonsProps {
++  disabled?: boolean;
++}
++
++const SSOLoginButtons = ({ disabled }: SSOLoginButtonsProps) => {
++  const { t, i18n } = useTranslation();
++  const query = useQuery();
++  const providers = useAppSelector((state) => state.siteConfig.login.config.sso_providers) ?? [];
++
++  if (providers.length === 0) {
++    return null;
++  }
++
++  const redirect = query.get("redirect");
++  const queryString = redirect ? `?redirect=${encodeURIComponent(redirect)}` : "";
++
++  return (
++    <Stack spacing={1}>
++      {providers.map((provider) => {
++        let label = provider.name?.trim();
++        if (!label || label === "vas.sso") {
++          label = t("login.sso");
++        } else if (i18n.exists(label, { ns: "dashboard" })) {
++          label = i18n.t(label, { ns: "dashboard" });
++        }
++        return (
++          <Button
++            key={provider.type}
++            component="a"
++            href={`${ApiPrefix}/session/sso/${encodeURIComponent(provider.type)}/authorize${queryString}`}
++            variant="outlined"
++            fullWidth
++            disabled={disabled}
++            sx={{ py: 1.05 }}
++          >
++            {label}
++          </Button>
++        );
++      })}
++    </Stack>
++  );
++};
++
++export default SSOLoginButtons;
+diff --git a/src/component/Pages/Login/Signin/SignIn.tsx b/src/component/Pages/Login/Signin/SignIn.tsx
+index 8bd172e..b0c6fa8 100644
+--- a/src/component/Pages/Login/Signin/SignIn.tsx
++++ b/src/component/Pages/Login/Signin/SignIn.tsx
+@@ -13,6 +13,7 @@ import {
+   sendLogin,
+   sendPrepareLogin,
+   sendResetEmail,
++  sendSSOLogin,
+ } from "../../../../api/api.ts";
+ import { AppError, Code } from "../../../../api/request.ts";
+ import { AppRegistration, GrantService, LoginResponse, PrepareLoginResponse } from "../../../../api/user.ts";
+@@ -262,6 +263,19 @@ const EmailLogin = ({ oauthConsent }: SignInProps) => {
+     [dispatch, isOAuthFlow, handleOAuthSessionSwitch, query],
+   );
+ 
++  const finishSSOLogin = useCallback(
++    async (ticket: string, redirect: string | null) => {
++      try {
++        setLoading(true);
++        const loginRes = await dispatch(sendSSOLogin({ sso_code: ticket }));
++        dispatch(refreshUserSession(loginRes, redirect));
++      } catch (e) {
++        setLoading(false);
++      }
++    },
++    [dispatch],
++  );
++
+   const submitSendResetEmail = useCallback(
+     async (email: string, captcha?: CaptchaParams) => {
+       try {
+@@ -314,6 +328,26 @@ const EmailLogin = ({ oauthConsent }: SignInProps) => {
+ 
+   // Initial load for OAuth or regular login
+   useEffect(() => {
++    const ssoTicket = query.get("sso_ticket");
++    const ssoError = query.get("sso_error");
++    const redirect = query.get("redirect");
++    if (!isOAuthFlow && (ssoTicket || ssoError)) {
++      const nextQuery = new URLSearchParams(query.toString());
++      nextQuery.delete("sso_ticket");
++      nextQuery.delete("sso_error");
++      const rest = nextQuery.toString();
++      navigate(`/session${rest ? `?${rest}` : ""}`, { replace: true });
++      if (ssoError) {
++        enqueueSnackbar({
++          message: t("login.ssoError", { error: ssoError }),
++          variant: "error",
++          action: DefaultCloseAction,
++        });
++      } else if (ssoTicket) {
++        finishSSOLogin(ssoTicket, redirect);
++      }
++    }
++
+     const init = async () => {
+       if (isOAuthFlow) {
+         const registration = await loadAppRegistration();
+@@ -475,6 +509,8 @@ const EmailLogin = ({ oauthConsent }: SignInProps) => {
+                   captchaGen={captchaGen}
+                   setCaptchaState={(s) => (captchaState.current = s)}
+                   onOAuthPasskeyLogin={isOAuthFlow ? handleOAuthSessionSwitch : undefined}
++                  loading={loading}
++                  allowSSO={!isOAuthFlow}
+                 />
+               )}
+               {phase === EmailLoginPhase.SignupNeeded && (
+@@ -494,6 +530,8 @@ const EmailLogin = ({ oauthConsent }: SignInProps) => {
+                   setEmail={setEmail}
+                   control={phaseConfig.control}
+                   onOAuthPasskeyLogin={isOAuthFlow ? handleOAuthSessionSwitch : undefined}
++                  loading={loading}
++                  allowSSO={!isOAuthFlow}
+                 />
+               )}
+               {phase === EmailLoginPhase.Consent && app && (

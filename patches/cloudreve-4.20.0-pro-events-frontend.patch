@@ -1,0 +1,783 @@
+diff --git a/public/locales/en-US/dashboard.json b/public/locales/en-US/dashboard.json
+index 69313a3..fbcd608 100644
+--- a/public/locales/en-US/dashboard.json
++++ b/public/locales/en-US/dashboard.json
+@@ -1470,6 +1470,12 @@
+   },
+   "event": {
+     "cleanup": "Cleanup",
++    "cleanupAllConfirm": "Delete all event logs? This action cannot be undone.",
++    "searchEvents": "Search path, user or metadata",
++    "anonymous": "Anonymous",
++    "path": "Path",
++    "noEvents": "No events found",
++    "details": "Details",
+     "cleanupAuditLog": "Event cleanup",
+     "cleanupAuditLogDescription": "Delete all events that meet the following conditions:",
+     "cleanupNotAfter": "Before this date",
+diff --git a/public/locales/zh-CN/dashboard.json b/public/locales/zh-CN/dashboard.json
+index 0f7181c..fcb6c83 100644
+--- a/public/locales/zh-CN/dashboard.json
++++ b/public/locales/zh-CN/dashboard.json
+@@ -1470,6 +1470,12 @@
+   },
+   "event": {
+     "cleanup": "清理",
++    "cleanupAllConfirm": "确认删除所有事件日志？此操作不可恢复。",
++    "searchEvents": "搜索路径、用户或元数据",
++    "anonymous": "匿名用户",
++    "path": "路径",
++    "noEvents": "暂无事件记录",
++    "details": "详情",
+     "cleanupAuditLog": "清理事件",
+     "cleanupAuditLogDescription": "删除满足以下条件的所有事件：",
+     "cleanupNotAfter": "在此日期之前",
+diff --git a/src/api/api.ts b/src/api/api.ts
+index 382ace3..40c3996 100644
+--- a/src/api/api.ts
++++ b/src/api/api.ts
+@@ -11,6 +11,8 @@ import {
+   ListShareResponse as AdminListShareResponse,
+   StoragePolicy as AdminStoragePolicy,
+   BatchIDService,
++  CleanupAuditLogResponse,
++  CleanupAuditLogService,
+   CleanupTaskService,
+   CreateStoragePolicyCorsService,
+   Entity,
+@@ -28,6 +30,7 @@ import {
+   ListOAuthClientResponse,
+   ListStoragePolicyResponse,
+   ListTaskResponse,
++  ListAuditLogResponse,
+   ListUserResponse,
+   Node,
+   OauthCredentialStatus,
+@@ -2261,3 +2264,45 @@ export function sendRebuildFTSIndex(req: RebuildFTSIndexWorkflowService): ThunkR
+     );
+   };
+ }
++
++export function getAuditLogs(args: AdminListService): ThunkResponse<ListAuditLogResponse> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        `/admin/event`,
++        { method: "POST", data: args },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
++export function sendCleanupAuditLogs(args: CleanupAuditLogService): ThunkResponse<CleanupAuditLogResponse> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        `/admin/event/cleanup`,
++        { method: "POST", data: args },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
++export function batchDeleteAuditLogs(args: BatchIDService): ThunkResponse<void> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        `/admin/event/batch/delete`,
++        { method: "POST", data: args },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
+diff --git a/src/api/dashboard.ts b/src/api/dashboard.ts
+index 117b953..1f1e2a7 100644
+--- a/src/api/dashboard.ts
++++ b/src/api/dashboard.ts
+@@ -573,6 +573,33 @@ export interface ListTaskResponse {
+   pagination: PaginationResults;
+ }
+ 
++export interface AuditLog extends CommonMixin {
++  event: number;
++  user_id?: number;
++  user_email?: string;
++  user_nick?: string;
++  ip?: string;
++  user_agent?: string;
++  method?: string;
++  path?: string;
++  metadata?: string;
++  user_hash_id?: string;
++}
++
++export interface ListAuditLogResponse {
++  logs: AuditLog[];
++  pagination: PaginationResults;
++}
++
++export interface CleanupAuditLogService {
++  not_after?: string;
++  events?: number[];
++}
++
++export interface CleanupAuditLogResponse {
++  deleted: number;
++}
++
+ export interface Share extends CommonMixin {
+   password?: string;
+   views?: number;
+diff --git a/src/component/Admin/AdminBundle.tsx b/src/component/Admin/AdminBundle.tsx
+index 1495197..6e29b76 100644
+--- a/src/component/Admin/AdminBundle.tsx
++++ b/src/component/Admin/AdminBundle.tsx
+@@ -1,4 +1,5 @@
+ import EntitySetting from "./Entity/EntitySetting";
++import EventList from "./Event/EventList";
+ import FileSetting from "./File/FileSetting";
+ import FileSystem from "./FileSystem/Filesystem";
+ import EditGroup from "./Group/EditGroup/EditGroup";
+@@ -22,6 +23,7 @@ export {
+   EditOAuthClient,
+   EditStoragePolicy,
+   EntitySetting,
++  EventList,
+   FileSetting,
+   FileSystem,
+   GroupSetting,
+diff --git a/src/component/Admin/Event/EventList.tsx b/src/component/Admin/Event/EventList.tsx
+new file mode 100644
+index 0000000..4eef1c4
+--- /dev/null
++++ b/src/component/Admin/Event/EventList.tsx
+@@ -0,0 +1,380 @@
++import { Delete, Search } from "@mui/icons-material";
++import {
++  Box,
++  Button,
++  Checkbox,
++  Chip,
++  Container,
++  Dialog,
++  DialogActions,
++  DialogContent,
++  DialogTitle,
++  FormControl,
++  InputAdornment,
++  InputLabel,
++  LinearProgress,
++  MenuItem,
++  Select,
++  Stack,
++  Table,
++  TableBody,
++  TableCell,
++  TableContainer,
++  TableHead,
++  TableRow,
++  TableSortLabel,
++  TextField,
++  Typography,
++} from "@mui/material";
++import dayjs from "dayjs";
++import { useQueryState } from "nuqs";
++import { useEffect, useMemo, useState } from "react";
++import { useTranslation } from "react-i18next";
++import { batchDeleteAuditLogs, getAuditLogs, sendCleanupAuditLogs } from "../../../api/api";
++import { AdminListService, AuditLog } from "../../../api/dashboard";
++import { useAppDispatch } from "../../../redux/hooks";
++import { confirmOperation } from "../../../redux/thunks/dialog";
++import { NoWrapTableCell, SecondaryButton, StyledTableContainerPaper } from "../../Common/StyledComponents";
++import PageContainer from "../../Pages/PageContainer";
++import PageHeader from "../../Pages/PageHeader";
++import TablePagination from "../Common/TablePagination";
++import { eventCategories, getEventName } from "../Settings/Event/Events";
++import { OrderByQuery, OrderDirectionQuery, PageQuery, PageSizeQuery } from "../StoragePolicy/StoragePolicySetting";
++
++export const EventQuery = "audit_event";
++export const KeywordQuery = "keyword";
++
++const EventList = () => {
++  const { t } = useTranslation("dashboard");
++  const dispatch = useAppDispatch();
++  const [loading, setLoading] = useState(true);
++  const [logs, setLogs] = useState<AuditLog[]>([]);
++  const [count, setCount] = useState(0);
++  const [selected, setSelected] = useState<readonly number[]>([]);
++  const [detailLog, setDetailLog] = useState<AuditLog | undefined>(undefined);
++  const [detailOpen, setDetailOpen] = useState(false);
++  const [page, setPage] = useQueryState(PageQuery, { defaultValue: "1" });
++  const [pageSize, setPageSize] = useQueryState(PageSizeQuery, { defaultValue: "10" });
++  const [orderBy, setOrderBy] = useQueryState(OrderByQuery, { defaultValue: "" });
++  const [orderDirection, setOrderDirection] = useQueryState(OrderDirectionQuery, { defaultValue: "desc" });
++  const [eventFilter, setEventFilter] = useQueryState(EventQuery, { defaultValue: "" });
++  const [keywordInput, setKeywordInput] = useQueryState(KeywordQuery, { defaultValue: "" });
++  const [keyword, setKeyword] = useState(keywordInput);
++
++  const pageInt = parseInt(page) || 1;
++  const pageSizeInt = parseInt(pageSize) || 10;
++  const direction = orderDirection as "asc" | "desc";
++  const orderByCreatedAt = orderBy === "created_at" || orderBy === "";
++
++  const eventOptions = useMemo(
++    () => Array.from(new Set(Object.values(eventCategories).flatMap((category) => category.events as number[]))).sort((a, b) => a - b),
++    [],
++  );
++
++  useEffect(() => {
++    const timer = setTimeout(() => setKeyword(keywordInput), 300);
++    return () => clearTimeout(timer);
++  }, [keywordInput]);
++
++  useEffect(() => {
++    fetchLogs();
++  }, [page, pageSize, orderBy, orderDirection, eventFilter, keyword]);
++
++  const fetchLogs = () => {
++    setLoading(true);
++    setSelected([]);
++
++    const params: AdminListService = {
++      page: pageInt,
++      page_size: pageSizeInt,
++      order_by: orderBy,
++      order_direction: orderDirection,
++      conditions: {
++        ...(eventFilter ? { audit_event: eventFilter } : {}),
++        ...(keyword ? { audit_keyword: keyword } : {}),
++      },
++    };
++
++    dispatch(getAuditLogs(params))
++      .then((res) => {
++        setLogs(res.logs ?? []);
++        setCount(res.pagination.total_items ?? 0);
++      })
++      .finally(() => {
++        setLoading(false);
++      });
++  };
++
++  const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
++    if (event.target.checked) {
++      setSelected(logs.map((log) => log.id));
++      return;
++    }
++    setSelected([]);
++  };
++
++  const handleSelect = (id: number) => {
++    setSelected((prev) => (prev.indexOf(id) === -1 ? [...prev, id] : prev.filter((item) => item !== id)));
++  };
++
++  const onSortClick = (field: string) => () => {
++    const alreadySorted = orderBy === field || (field === "created_at" && orderByCreatedAt);
++    setOrderBy(field);
++    setOrderDirection(alreadySorted ? (direction === "asc" ? "desc" : "asc") : "desc");
++  };
++
++  const handleCleanup = () => {
++    dispatch(confirmOperation(t("event.cleanupAllConfirm")))
++      .then(() => {
++        dispatch(sendCleanupAuditLogs({})).then(() => {
++          fetchLogs();
++        });
++      })
++      .catch(() => {});
++  };
++
++  const handleBatchDelete = () => {
++    dispatch(confirmOperation(t("event.confirmBatchDelete", { num: selected.length })))
++      .then(() => {
++        dispatch(batchDeleteAuditLogs({ ids: Array.from(selected) })).then(() => {
++          fetchLogs();
++        });
++      })
++      .catch(() => {});
++  };
++
++  const openDetails = (log: AuditLog) => {
++    setDetailLog(log);
++    setDetailOpen(true);
++  };
++
++  const metadataText = useMemo(() => {
++    if (!detailLog?.metadata) {
++      return "";
++    }
++    try {
++      return JSON.stringify(JSON.parse(detailLog.metadata), null, 2);
++    } catch {
++      return detailLog.metadata;
++    }
++  }, [detailLog]);
++
++  return (
++    <PageContainer>
++      <Container maxWidth="xl">
++        <PageHeader title={t("dashboard:nav.events")} />
++        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap", rowGap: 1 }}>
++          <TextField
++            size="small"
++            value={keywordInput}
++            onChange={(event) => setKeywordInput(event.target.value)}
++            placeholder={t("event.searchEvents")}
++            sx={{ minWidth: 220 }}
++            InputProps={{
++              startAdornment: (
++                <InputAdornment position="start">
++                  <Search fontSize="small" />
++                </InputAdornment>
++              ),
++            }}
++          />
++          <FormControl size="small" sx={{ minWidth: 190 }}>
++            <InputLabel id="audit-event-filter-label">{t("event.type")}</InputLabel>
++            <Select
++              labelId="audit-event-filter-label"
++              label={t("event.type")}
++              value={eventFilter}
++              onChange={(event) => {
++                setEventFilter(event.target.value as string);
++                setPage("1");
++              }}
++            >
++              <MenuItem value="">{t("event.allEventTypes")}</MenuItem>
++              {eventOptions.map((event) => (
++                <MenuItem key={event} value={String(event)}>
++                  {t(`settings.event.${getEventName(event)}`, getEventName(event))}
++                </MenuItem>
++              ))}
++            </Select>
++          </FormControl>
++          <SecondaryButton onClick={fetchLogs} disabled={loading} variant={"contained"}>
++            {t("node.refresh")}
++          </SecondaryButton>
++          <SecondaryButton onClick={handleCleanup} variant={"contained"}>
++            {t("event.cleanupAuditLog")}
++          </SecondaryButton>
++          {selected.length > 0 && (
++            <Button startIcon={<Delete />} variant="contained" color="error" onClick={handleBatchDelete}>
++              {t("event.deleteXEvents", { num: selected.length })}
++            </Button>
++          )}
++        </Stack>
++        {loading && <LinearProgress sx={{ mb: 1 }} />}
++        <TableContainer component={StyledTableContainerPaper} sx={{ mt: 1 }}>
++          <Table size="small" stickyHeader sx={{ width: "100%", tableLayout: "fixed" }}>
++            <TableHead>
++              <TableRow>
++                <TableCell padding="checkbox" sx={{ width: "44px!important" }}>
++                  <Checkbox
++                    size="small"
++                    indeterminate={selected.length > 0 && selected.length < logs.length}
++                    checked={logs.length > 0 && selected.length === logs.length}
++                    onChange={handleSelectAllClick}
++                  />
++                </TableCell>
++                <NoWrapTableCell width={190}>
++                  <TableSortLabel
++                    active={orderByCreatedAt}
++                    direction={orderByCreatedAt ? direction : "desc"}
++                    onClick={onSortClick("created_at")}
++                  >
++                    {t("event.datetime")}
++                  </TableSortLabel>
++                </NoWrapTableCell>
++                <NoWrapTableCell width={210}>{t("event.event")}</NoWrapTableCell>
++                <NoWrapTableCell width={200}>{t("event.initiator")}</NoWrapTableCell>
++                <NoWrapTableCell width={140}>{t("event.ip")}</NoWrapTableCell>
++                <NoWrapTableCell>{t("event.path")}</NoWrapTableCell>
++                <NoWrapTableCell width={80}></NoWrapTableCell>
++              </TableRow>
++            </TableHead>
++            <TableBody>
++              {logs.map((log) => (
++                <TableRow key={log.id} hover onClick={() => openDetails(log)} sx={{ cursor: "pointer" }}>
++                  <TableCell padding="checkbox" onClick={(event) => event.stopPropagation()}>
++                    <Checkbox
++                      size="small"
++                      checked={selected.indexOf(log.id) !== -1}
++                      onChange={() => handleSelect(log.id)}
++                    />
++                  </TableCell>
++                  <NoWrapTableCell>{dayjs(log.created_at).format("YYYY-MM-DD HH:mm:ss")}</NoWrapTableCell>
++                  <TableCell>
++                    <Typography variant="body2" noWrap>
++                      {t(`settings.event.${getEventName(log.event)}`, getEventName(log.event))}
++                    </Typography>
++                  </TableCell>
++                  <TableCell>
++                    <Typography variant="body2" noWrap>
++                      {log.user_email || log.user_nick || log.user_hash_id || t("event.anonymous")}
++                    </Typography>
++                  </TableCell>
++                  <NoWrapTableCell>{log.ip || "-"}</NoWrapTableCell>
++                  <TableCell>
++                    <Stack direction="row" spacing={0.5} alignItems="center">
++                      {log.method && <Chip label={log.method} size="small" variant="outlined" />}
++                      <Typography variant="body2" noWrap sx={{ flex: 1 }} title={log.path}>
++                        {log.path || "-"}
++                      </Typography>
++                    </Stack>
++                  </TableCell>
++                  <TableCell align="right">
++                    <Button size="small" onClick={(event) => { event.stopPropagation(); openDetails(log); }}>
++                      {t("event.details")}
++                    </Button>
++                  </TableCell>
++                </TableRow>
++              ))}
++              {!loading && logs.length === 0 && (
++                <TableRow>
++                  <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
++                    <Typography variant="body2" color="text.secondary">
++                      {t("event.noEvents")}
++                    </Typography>
++                  </TableCell>
++                </TableRow>
++              )}
++            </TableBody>
++          </Table>
++        </TableContainer>
++        {count > 0 && (
++          <Box sx={{ mt: 1 }}>
++            <TablePagination
++              page={pageInt}
++              totalItems={count}
++              rowsPerPage={pageSizeInt}
++              rowsPerPageOptions={[10, 25, 50, 100, 200]}
++              onRowsPerPageChange={(value) => {
++                setPageSize(value.toString());
++                setPage("1");
++              }}
++              onChange={(_, value) => setPage(value.toString())}
++            />
++          </Box>
++        )}
++        <Dialog open={detailOpen} onClose={() => setDetailOpen(false)} maxWidth="md" fullWidth>
++          <DialogTitle>{t("event.eventDialogTitle")}</DialogTitle>
++          <DialogContent dividers>
++            {detailLog && (
++              <Stack spacing={1.5}>
++                <Box>
++                  <Typography variant="caption" color="text.secondary">
++                    {t("event.datetime")}
++                  </Typography>
++                  <Typography variant="body2">{dayjs(detailLog.created_at).format("YYYY-MM-DD HH:mm:ss")}</Typography>
++                </Box>
++                <Box>
++                  <Typography variant="caption" color="text.secondary">
++                    {t("event.event")}
++                  </Typography>
++                  <Typography variant="body2">
++                    {t(`settings.event.${getEventName(detailLog.event)}`, getEventName(detailLog.event))}
++                  </Typography>
++                </Box>
++                <Box>
++                  <Typography variant="caption" color="text.secondary">
++                    {t("event.initiator")}
++                  </Typography>
++                  <Typography variant="body2">
++                    {detailLog.user_email || detailLog.user_nick || detailLog.user_hash_id || t("event.anonymous")}
++                    {detailLog.user_id ? ` (#${detailLog.user_id})` : ""}
++                  </Typography>
++                </Box>
++                <Box>
++                  <Typography variant="caption" color="text.secondary">
++                    {t("event.ip")}
++                  </Typography>
++                  <Typography variant="body2">{detailLog.ip || "-"}</Typography>
++                </Box>
++                <Box>
++                  <Typography variant="caption" color="text.secondary">
++                    {t("event.path")}
++                  </Typography>
++                  <Typography variant="body2" sx={{ wordBreak: "break-all" }}>
++                    {detailLog.method ? `${detailLog.method} ` : ""}
++                    {detailLog.path || "-"}
++                  </Typography>
++                </Box>
++                {detailLog.user_agent && (
++                  <Box>
++                    <Typography variant="caption" color="text.secondary">
++                      {t("event.userAgent")}
++                    </Typography>
++                    <Typography variant="body2" sx={{ wordBreak: "break-all" }}>
++                      {detailLog.user_agent}
++                    </Typography>
++                  </Box>
++                )}
++                {metadataText && (
++                  <Box>
++                    <Typography variant="caption" color="text.secondary">
++                      {t("event.rawContent")}
++                    </Typography>
++                    <Box component="pre" sx={{ mt: 0.5, p: 1, bgcolor: "action.hover", borderRadius: 1, overflow: "auto", fontSize: "body2.fontSize" }}>
++                      {metadataText}
++                    </Box>
++                  </Box>
++                )}
++              </Stack>
++            )}
++          </DialogContent>
++          <DialogActions>
++            <Button onClick={() => setDetailOpen(false)}>{t("common:close")}</Button>
++          </DialogActions>
++        </Dialog>
++      </Container>
++    </PageContainer>
++  );
++};
++
++export default EventList;
+diff --git a/src/component/Admin/Settings/Event/Events.tsx b/src/component/Admin/Settings/Event/Events.tsx
+index 5326c6d..31634f4 100644
+--- a/src/component/Admin/Settings/Event/Events.tsx
++++ b/src/component/Admin/Settings/Event/Events.tsx
+@@ -9,11 +9,9 @@ import {
+   Stack,
+   Typography,
+ } from "@mui/material";
+-import { useContext, useState } from "react";
++import { useContext, useMemo } from "react";
+ import { useTranslation } from "react-i18next";
+ import { AuditLogType } from "../../../../api/explorer";
+-import { ProChip } from "../../../Pages/Setting/SettingForm";
+-import ProDialog from "../../Common/ProDialog";
+ import { NoMarginHelperText, SettingSection, SettingSectionContent } from "../Settings";
+ import { SettingContext } from "../SettingWrapper";
+ 
+@@ -128,71 +126,138 @@ export const getEventName = (eventType: number): string => {
+   return Object.entries(AuditLogType).find(([_, value]) => value === eventType)?.[0] || `event_${eventType}`;
+ };
+ 
++const allEvents = Array.from(new Set(Object.values(eventCategories).flatMap((category) => category.events as number[])));
++
++const parseEventSetting = (raw?: string): Set<number> => {
++  const value = (raw ?? "all").trim();
++  if (!value || value.toLowerCase() === "all") {
++    return new Set(allEvents);
++  }
++  if (value.toLowerCase() === "none") {
++    return new Set<number>();
++  }
++  try {
++    const parsed: unknown = JSON.parse(value);
++    if (Array.isArray(parsed)) {
++      return new Set(parsed.filter((item): item is number => typeof item === "number" && allEvents.includes(item)));
++    }
++  } catch {
++    // Fall back to enabling all events when the stored value is corrupt.
++  }
++  return new Set(allEvents);
++};
++
++const serializeEventSetting = (enabled: Set<number>): string => {
++  if (allEvents.every((event) => enabled.has(event))) {
++    return "all";
++  }
++  if (enabled.size === 0) {
++    return "none";
++  }
++  return JSON.stringify(Array.from(enabled).sort((a, b) => a - b));
++};
++
+ const Events = () => {
+   const { t } = useTranslation("dashboard");
+   const { formRef, setSettings, values } = useContext(SettingContext);
+-  const [proOpen, setProOpen] = useState(false);
++  const enabledEvents = useMemo(() => parseEventSetting(values.audit_log_enabled_events), [values.audit_log_enabled_events]);
+ 
+-  const handleProClick = (e: React.MouseEvent<HTMLDivElement>) => {
+-    e.preventDefault();
+-    setProOpen(true);
++  const persist = (next: Set<number>) => {
++    setSettings({ audit_log_enabled_events: serializeEventSetting(next) });
+   };
+ 
+   return (
+     <Box component={"form"} ref={formRef} onSubmit={(e) => e.preventDefault()}>
+-      <ProDialog open={proOpen} onClose={() => setProOpen(false)} />
+       <Stack spacing={5}>
+         <SettingSection>
+           <Typography variant="h6" sx={{ display: "flex", alignItems: "center" }}>
+-            {t("settings.auditLog")} <ProChip label="Pro" color="primary" size="small" />
++            {t("settings.auditLog")}
+           </Typography>
+           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+             {t("settings.auditLogDes")}
+           </Typography>
+ 
+-          {Object.entries(eventCategories).map(([categoryKey, category]) => (
+-            <SettingSection key={categoryKey} onClick={handleProClick}>
+-              <Box>
+-                <Typography variant="subtitle1">{t(category.title)}</Typography>
+-                <Typography variant="body2" color="text.secondary">
+-                  {t(category.description)}
+-                </Typography>
+-              </Box>
++          {Object.entries(eventCategories).map(([categoryKey, category]) => {
++            const events = category.events as number[];
++            const checkedCount = events.filter((event) => enabledEvents.has(event)).length;
++            const allChecked = checkedCount === events.length;
++            const indeterminate = checkedCount > 0 && !allChecked;
++
++            return (
++              <SettingSection key={categoryKey}>
++                <Box>
++                  <Typography variant="subtitle1">{t(category.title)}</Typography>
++                  <Typography variant="body2" color="text.secondary">
++                    {t(category.description)}
++                  </Typography>
++                </Box>
+ 
+-              <SettingSectionContent>
+-                <FormControl component="fieldset">
+-                  <FormGroup>
+-                    <FormControlLabel
+-                      slotProps={{
+-                        typography: {
+-                          variant: "body2",
+-                        },
+-                      }}
+-                      control={<Checkbox size={"small"} checked={false} />}
+-                      label={t("settings.toggleAll")}
+-                    />
+-                    <NoMarginHelperText>{t("settings.toggleAllDes")}</NoMarginHelperText>
+-                  </FormGroup>
+-                </FormControl>
+-                <Grid container spacing={1}>
+-                  {category.events.map((eventType) => (
+-                    <Grid item xs={12} sm={6} md={4} lg={3} key={eventType}>
++                <SettingSectionContent>
++                  <FormControl component="fieldset">
++                    <FormGroup>
+                       <FormControlLabel
+                         slotProps={{
+                           typography: {
+                             variant: "body2",
+                           },
+                         }}
+-                        control={<Checkbox size={"small"} checked={false} />}
+-                        label={t(`settings.event.${getEventName(eventType)}`, getEventName(eventType))}
++                        control={
++                          <Checkbox
++                            size={"small"}
++                            checked={allChecked}
++                            indeterminate={indeterminate}
++                            onChange={(_, checked) => {
++                              const next = new Set(enabledEvents);
++                              events.forEach((event) => {
++                                if (checked) {
++                                  next.add(event);
++                                } else {
++                                  next.delete(event);
++                                }
++                              });
++                              persist(next);
++                            }}
++                          />
++                        }
++                        label={t("settings.toggleAll")}
+                       />
+-                    </Grid>
+-                  ))}
+-                </Grid>
+-              </SettingSectionContent>
+-              <Divider sx={{ mt: 1 }} />
+-            </SettingSection>
+-          ))}
++                      <NoMarginHelperText>{t("settings.toggleAllDes")}</NoMarginHelperText>
++                    </FormGroup>
++                  </FormControl>
++                  <Grid container spacing={1}>
++                    {events.map((eventType) => (
++                      <Grid item xs={12} sm={6} md={4} lg={3} key={eventType}>
++                        <FormControlLabel
++                          slotProps={{
++                            typography: {
++                              variant: "body2",
++                            },
++                          }}
++                          control={
++                            <Checkbox
++                              size={"small"}
++                              checked={enabledEvents.has(eventType)}
++                              onChange={(_, checked) => {
++                                const next = new Set(enabledEvents);
++                                if (checked) {
++                                  next.add(eventType);
++                                } else {
++                                  next.delete(eventType);
++                                }
++                                persist(next);
++                              }}
++                            />
++                          }
++                          label={t(`settings.event.${getEventName(eventType)}`, getEventName(eventType))}
++                        />
++                      </Grid>
++                    ))}
++                  </Grid>
++                </SettingSectionContent>
++                <Divider sx={{ mt: 1 }} />
++              </SettingSection>
++            );
++          })}
+         </SettingSection>
+       </Stack>
+     </Box>
+diff --git a/src/component/Admin/Settings/Settings.tsx b/src/component/Admin/Settings/Settings.tsx
+index e95bfb5..d6ec83a 100644
+--- a/src/component/Admin/Settings/Settings.tsx
++++ b/src/component/Admin/Settings/Settings.tsx
+@@ -319,7 +319,7 @@ const Settings = () => {
+                 </SettingsWrapper>
+               )}
+               {tab === SettingsPageTab.Events && (
+-                <SettingsWrapper settings={[]}>
++                <SettingsWrapper settings={["audit_log_enabled_events"]}>
+                   <Events />
+                 </SettingsWrapper>
+               )}
+diff --git a/src/component/Frame/NavBar/PageNavigation.tsx b/src/component/Frame/NavBar/PageNavigation.tsx
+index 00be5cc..6bdb4ed 100644
+--- a/src/component/Frame/NavBar/PageNavigation.tsx
++++ b/src/component/Frame/NavBar/PageNavigation.tsx
+@@ -217,7 +217,6 @@ AdminNavigationItems = [
+     label: "dashboard:nav.events",
+     icon: [SendLoggingFilled, SendLogging],
+     path: "/admin/event",
+-    pro: true,
+   },
+   {
+     label: "dashboard:nav.abuseReport",
+diff --git a/src/router/index.tsx b/src/router/index.tsx
+index 8552277..0e06a8b 100644
+--- a/src/router/index.tsx
++++ b/src/router/index.tsx
+@@ -197,6 +197,13 @@ export const router = createBrowserRouter([
+                   return { Component: TaskList };
+                 },
+               },
++              {
++                path: "event",
++                async lazy() {
++                  let { EventList } = await import("../component/Admin/AdminBundle.tsx");
++                  return { Component: EventList };
++                },
++              },
+               {
+                 path: "share",
+                 async lazy() {

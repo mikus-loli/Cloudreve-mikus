@@ -1,0 +1,909 @@
+diff --git a/public/locales/en-US/dashboard.json b/public/locales/en-US/dashboard.json
+index 3badfda81fca87370a695b543a3d33867d856837..aefa0cd7520fa305494eb20f4297bf781fbc8eea 100644
+--- a/public/locales/en-US/dashboard.json
++++ b/public/locales/en-US/dashboard.json
+@@ -1099,6 +1099,34 @@
+     "cosCDNDomainDes": "Go to <0>Tencent Cloud CDN Management Console</0> to create a CDN acceleration domain and set the source site to the COS bucket you just created. Fill in the CDN domain name below and select whether to use HTTPS.",
+     "cosCredentialDes": "Fill in the access keys obtained from the <0>Access Keys</0> page of Tencent Cloud. Please make sure the pair of keys has access permission to COS services. You can also create a <2>sub-user</2> with <1>Programmatic Access</1> permission and grant it access to COS service.",
+     "obsCredentialDes": "Fill in the access keys obtained from the <0>Access Keys</0> page of Huawei Cloud. You can also create a <2>IAM user</2> with <1>Programmatic Access</1> permission and grant it <3>OBS OperateAccess</3> permission.",
++    "baidu": "Baidu Netdisk",
++    "baiduAppKey": "AppKey",
++    "baiduAppKeyPlaceholder": "AppKey of the Baidu open platform app",
++    "baiduSecretKey": "SecretKey",
++    "baiduSecretKeyPlaceholder": "SecretKey of the Baidu open platform app",
++    "baiduAppCredentialDes": "Used to sign in and access Baidu Netdisk. Please create a third-party app with Netdisk permission on Baidu Open Platform.",
++    "baiduSecretKeyDes": "Only used for device-code authorization and token refresh; keep it private.",
++    "baiduSecretKeySavedPlaceholder": "Saved (leave empty to keep unchanged)",
++    "baiduSecretKeyKeepHint": "Leave empty to keep the saved SecretKey.",
++    "baiduRoot": "Baidu root directory",
++    "baiduRootDes": "Directory under /apps/<product> accessible to third-party apps. Default: /apps/cloudreve.",
++    "baiduConsole": "Baidu Netdisk Open Platform",
++    "baiduAuthorize": "Authorize Baidu Netdisk",
++    "baiduAuthDes": "Baidu third-party apps only have access to their own /apps/<product> directory. Sign in with the Baidu account that owns the app data.",
++    "baiduScanQR": "Scan with the Baidu Netdisk app, or visit the link below and enter the user code:",
++    "baiduUserCode": "User code",
++    "baiduVerificationUrl": "Open verification page",
++    "baiduWaiting": "Waiting for authorization",
++    "baiduExpired": "The device authorization code has expired. Please retry.",
++    "baiduAuthFailed": "Failed to create device authorization",
++    "baiduAuthPollFailed": "Authorization status check failed; retrying…",
++    "baiduRetry": "Retry",
++    "baiduNotAuthorized": "Not authorized",
++    "baiduAuthorized": "Authorized",
++    "baiduAuthorizeNow": "Authorize now",
++    "baiduAuthorizeAgain": "Re-authorize",
++    "baiduAuthSaveFirst": "Save the app credentials before authorizing.",
++    "baiduAuthSuccess": "Baidu Netdisk authorized successfully.",
+     "grantAccess": "Grant access",
+     "grantAccessLater": "After creating the storage policy, you need to sign in and grant access in the storage policy settings page.",
+     "odHttpsWarning": "You must enable HTTPS to use OneDrive/SharePoint storage policies; after enabled, make sure to change Settings - Basic - Site Information - Site URL.",
+diff --git a/public/locales/zh-CN/dashboard.json b/public/locales/zh-CN/dashboard.json
+index 2b8afde0eaa4b375781f1ff6e7f2d8eeaea786b7..882f5aca0f194ebea5bc8d2c12406b4bd835ff9b 100644
+--- a/public/locales/zh-CN/dashboard.json
++++ b/public/locales/zh-CN/dashboard.json
+@@ -1099,6 +1099,34 @@
+     "cosCDNDomainDes": "前往 <0>腾讯云 CDN 管理控制台</0> 创建 CDN 加速域名，并设定源站为刚创建的 COS 存储桶。在下方填写 CDN 加速域名，并选择是否使用 HTTPS：",
+     "cosCredentialDes": "填写在腾讯云 <0>访问密钥</0> 页面获取一对访问密钥。请确保这对密钥拥有 COS 服务的访问权限。你也可以创建带有 <1>编程访问</1> 能力的 <2>子用户</2>，为其赋予 COS 服务的访问权限。",
+     "obsCredentialDes": "填写在华为云 <0>访问密钥</0> 页面获取一对访问密钥。你也可以创建带有 <1>编程访问</1> 能力的 <2>IAM 用户</2>，为其赋予 <3>OBS OperateAccess</3> 权限。",
++    "baidu": "百度网盘",
++    "baiduAppKey": "AppKey",
++    "baiduAppKeyPlaceholder": "百度开放平台应用的 AppKey",
++    "baiduSecretKey": "SecretKey",
++    "baiduSecretKeyPlaceholder": "百度开放平台应用的 SecretKey",
++    "baiduAppCredentialDes": "用于登录并访问百度网盘。请在百度开放平台创建拥有网盘权限的第三方应用。",
++    "baiduSecretKeyDes": "仅用于设备码授权与令牌刷新，请妥善保管。",
++    "baiduSecretKeySavedPlaceholder": "已保存（留空则保持不变）",
++    "baiduSecretKeyKeepHint": "留空将保留已保存的 SecretKey。",
++    "baiduRoot": "百度网盘根目录",
++    "baiduRootDes": "第三方应用仅能访问 /apps/<产品名> 下的目录，默认 /apps/cloudreve。",
++    "baiduConsole": "百度网盘开放平台",
++    "baiduAuthorize": "授权百度网盘",
++    "baiduAuthDes": "百度第三方应用只能访问自己的 /apps/<产品名> 目录，请使用拥有该目录数据的百度账号登录授权。",
++    "baiduScanQR": "使用百度网盘 App 扫码，或访问下方链接并输入用户码：",
++    "baiduUserCode": "用户码",
++    "baiduVerificationUrl": "打开验证页面",
++    "baiduWaiting": "等待授权中",
++    "baiduExpired": "设备授权码已过期，请重试。",
++    "baiduAuthFailed": "发起设备授权失败",
++    "baiduAuthPollFailed": "查询授权状态失败，稍后重试…",
++    "baiduRetry": "重试",
++    "baiduNotAuthorized": "账号未授权",
++    "baiduAuthorized": "已授权",
++    "baiduAuthorizeNow": "立即授权",
++    "baiduAuthorizeAgain": "重新授权",
++    "baiduAuthSaveFirst": "请先保存 AppKey 与 SecretKey 后再授权。",
++    "baiduAuthSuccess": "百度网盘授权成功",
+     "grantAccess": "账号授权",
+     "grantAccessLater": "点击下方按钮创建存储策略后，还需要在存储策略设置页面进行账号授权。",
+     "odHttpsWarning": "你必须启用 HTTPS 才能使用 OneDrive/SharePoint 存储策略；启用后同步更改 参数设置 - 站点信息 - 站点 URL。",
+diff --git a/public/static/img/baidu.svg b/public/static/img/baidu.svg
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0f2d76d3a0cb89569ccf2995478c777340b9ea8
+--- /dev/null
++++ b/public/static/img/baidu.svg
+@@ -0,0 +1,12 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
++  <defs>
++    <linearGradient id="bd-g" x1="0" y1="0" x2="1" y2="1">
++      <stop offset="0" stop-color="#3b82f6"/>
++      <stop offset="1" stop-color="#2932e1"/>
++    </linearGradient>
++  </defs>
++  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bd-g)"/>
++  <path d="M18 40.5h26.5a8.5 8.5 0 0 0 1.8-16.8A12.5 12.5 0 0 0 22 20.2 10.2 10.2 0 0 0 18 40.5Z" fill="#fff"/>
++  <path d="M27 34.5a10 10 0 0 0 14.5 1.6l3.9 4.4a14.6 14.6 0 0 1-23.4-4.6Z" fill="#bcd4ff"/>
++  <circle cx="39.5" cy="30.5" r="3.5" fill="#2932e1"/>
++</svg>
+diff --git a/src/api/api.ts b/src/api/api.ts
+index 0fb83ec694dcd29f33e4629f7aa8bb67d3343b73..d60125de16fc8a6b36c83e8ac81187a7f849c1d7 100644
+--- a/src/api/api.ts
++++ b/src/api/api.ts
+@@ -4,6 +4,10 @@ import i18n from "../i18n.ts";
+ import {
+   AdminListGroupResponse,
+   AdminListService,
++  BaiduDeviceAuthPollResponse,
++  BaiduDeviceAuthService,
++  BaiduDeviceCodeResponse,
++  BaiduPollDeviceAuthService,
+   ListShareResponse as AdminListShareResponse,
+   StoragePolicy as AdminStoragePolicy,
+   BatchIDService,
+@@ -1585,6 +1589,34 @@ export function getPolicyOauthUrl(args: GetOauthRedirectService): ThunkResponse<
+   };
+ }
+ 
++export function startBaiduDeviceAuth(args: BaiduDeviceAuthService): ThunkResponse<BaiduDeviceCodeResponse> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        `/admin/policy/oauth/baidu/device`,
++        { method: "POST", data: args },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
++export function pollBaiduDeviceAuth(args: BaiduPollDeviceAuthService): ThunkResponse<BaiduDeviceAuthPollResponse> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        `/admin/policy/oauth/baidu/poll`,
++        { method: "POST", data: args },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
+ export function finishOauthCallback(args: FinishOauthCallbackService): ThunkResponse<void> {
+   return async (dispatch, _getState) => {
+     return await dispatch(
+diff --git a/src/api/dashboard.ts b/src/api/dashboard.ts
+index 64ba13e0c06c2776ee3b2eb544969eb16f6b2fcc..92d75ae7afbbddc23ce8ffb1b74b92ec562ee047 100644
+--- a/src/api/dashboard.ts
++++ b/src/api/dashboard.ts
+@@ -244,6 +244,7 @@ export interface PolicySetting {
+   qiniu_upload_cdn?: boolean;
+   chunk_concurrency?: number;
+   encryption?: boolean;
++  baidu_root?: string;
+ }
+ 
+ export interface User extends CommonMixin {
+@@ -330,6 +331,33 @@ export interface OauthCredentialStatus {
+   valid: boolean;
+ }
+ 
++export interface BaiduDeviceCodeResponse {
++  device_code: string;
++  user_code: string;
++  verification_url: string;
++  qrcode_url: string;
++  expires_in: number;
++  interval: number;
++  error?: string;
++  error_description?: string;
++}
++
++export interface BaiduDeviceAuthService {
++  id: number;
++}
++
++export interface BaiduPollDeviceAuthService {
++  id: number;
++  device_code: string;
++}
++
++export interface BaiduDeviceAuthPollResponse {
++  status: "pending" | "authorized";
++  interval?: number;
++  valid?: boolean;
++  last_refresh_time?: string;
++}
++
+ export interface GetOauthRedirectService {
+   id: number;
+   secret: string;
+diff --git a/src/api/explorer.ts b/src/api/explorer.ts
+index 5e828d5d18b58c98e1e66748196e76369afab663..361adaa58c4b94f1f8ac5d57eb02338100eb3c4a 100644
+--- a/src/api/explorer.ts
++++ b/src/api/explorer.ts
+@@ -104,6 +104,7 @@ export enum PolicyType {
+   s3 = "s3",
+   ks3 = "ks3",
+   obs = "obs",
++  baidu = "baidu",
+   load_balance = "load_balance",
+ }
+ 
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BaiduSignInStatus.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BaiduSignInStatus.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..ddc72e2ae541dcded130e3389bbff55b9f523259
+--- /dev/null
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BaiduSignInStatus.tsx
+@@ -0,0 +1,107 @@
++import { Box, Typography } from "@mui/material";
++import { useSnackbar } from "notistack";
++import { useCallback, useContext, useEffect, useState } from "react";
++import { Trans, useTranslation } from "react-i18next";
++import { getPolicyOauthCredentialRefreshTime } from "../../../../../api/api";
++import { BaiduDeviceAuthPollResponse, OauthCredentialStatus } from "../../../../../api/dashboard";
++import { PolicyType } from "../../../../../api/explorer";
++import { useAppDispatch } from "../../../../../redux/hooks";
++import FacebookCircularProgress from "../../../../Common/CircularProgress";
++import { SecondaryButton } from "../../../../Common/StyledComponents";
++import { DefaultCloseAction } from "../../../../Common/Snackbar/snackbar";
++import TimeBadge from "../../../../Common/TimeBadge";
++import CheckCircleFilled from "../../../../Icons/CheckCircleFilled";
++import DismissCircleFilled from "../../../../Icons/DismissCircleFilled";
++import BaiduAuthDialog from "../../Wizards/Baidu/BaiduAuthDialog";
++import { StoragePolicySettingContext } from "../StoragePolicySettingWrapper";
++
++const BaiduSignInStatus = () => {
++  const { t } = useTranslation("dashboard");
++  const { values, savedRevision } = useContext(StoragePolicySettingContext);
++  const dispatch = useAppDispatch();
++  const { enqueueSnackbar } = useSnackbar();
++  const [status, setStatus] = useState<OauthCredentialStatus | undefined>(undefined);
++  const [loading, setLoading] = useState<boolean>(false);
++  const [dialogOpen, setDialogOpen] = useState<boolean>(false);
++
++  const loadStatus = useCallback(() => {
++    if (!values.id || values.id <= 0) {
++      setStatus({ valid: false, last_refresh_time: "" });
++      return;
++    }
++    setLoading(true);
++    dispatch(getPolicyOauthCredentialRefreshTime(values.id.toString()))
++      .then((res) => {
++        setStatus(res);
++      })
++      .catch(() => {
++        setStatus({ valid: false, last_refresh_time: "" });
++      })
++      .finally(() => {
++        setLoading(false);
++      });
++  }, [dispatch, values.id]);
++
++  useEffect(() => {
++    loadStatus();
++  }, [loadStatus, savedRevision]);
++
++  const authorized = !loading && !!status?.valid;
++
++  const onAuthorized = useCallback(
++    (res: BaiduDeviceAuthPollResponse) => {
++      setDialogOpen(false);
++      setStatus({ valid: true, last_refresh_time: res.last_refresh_time ?? "" });
++      enqueueSnackbar(t("policy.baiduAuthSuccess"), {
++        variant: "success",
++        action: DefaultCloseAction,
++      });
++    },
++    [enqueueSnackbar, t],
++  );
++
++  return (
++    <Box sx={{ mt: 1 }}>
++      {loading && <FacebookCircularProgress size={30} />}
++      {!loading && (
++        <>
++          {!authorized && (
++            <Typography variant="body2" color="warning" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
++              <DismissCircleFilled />
++              {t("policy.baiduNotAuthorized")}
++            </Typography>
++          )}
++          {authorized && (
++            <Typography variant="body2" color="success" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
++              <CheckCircleFilled />
++              {status?.last_refresh_time ? (
++                <Trans
++                  i18nKey="policy.granted"
++                  ns="dashboard"
++                  components={[<TimeBadge datetime={status.last_refresh_time} variant="inherit" />]}
++                />
++              ) : (
++                <>{t("policy.baiduAuthorized")}</>
++              )}
++            </Typography>
++          )}
++          <SecondaryButton sx={{ mt: 1 }} variant="contained" onClick={() => setDialogOpen(true)}>
++            {t(authorized ? "policy.baiduAuthorizeAgain" : "policy.baiduAuthorizeNow")}
++          </SecondaryButton>
++          <Typography variant="caption" color="textSecondary" sx={{ display: "block", mt: 1 }}>
++            {t("policy.baiduAuthSaveFirst")}
++          </Typography>
++        </>
++      )}
++
++      <BaiduAuthDialog
++        open={dialogOpen}
++        policyID={values.id}
++        onClose={() => setDialogOpen(false)}
++        onAuthorized={onAuthorized}
++      />
++    </Box>
++  );
++};
++
++export default BaiduSignInStatus;
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BasicInfoSection.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BasicInfoSection.tsx
+index 33675fed75f092c71ae886a49ef2df1c3e798549..330061fd6c7765d1aeda5476d70cbb8b9de1a446 100644
+--- a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BasicInfoSection.tsx
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BasicInfoSection.tsx
+@@ -27,10 +27,12 @@ import NodeSelectionInput from "../../../Common/NodeSelectionInput";
+ import { NoMarginHelperText, SettingSection, SettingSectionContent } from "../../../Settings/Settings";
+ import { PolicyPropsMap } from "../../StoragePolicySetting";
+ import GraphEndpointSelection from "../../Wizards/OneDrive/GraphEndpointSelection";
++import ExplicitCredentialField from "../../Wizards/Baidu/ExplicitCredentialField";
+ import BucketACLInput from "../BucketACLInput";
+ import BucketCorsTable from "../BucketCorsTable";
+ import { StoragePolicySettingContext } from "../StoragePolicySettingWrapper";
+ import OdSignInStatus from "./OdSignInStatus";
++import BaiduSignInStatus from "./BaiduSignInStatus";
+ 
+ export const SharePointDriverPending = "sharepoint_pending";
+ 
+@@ -279,6 +281,17 @@ const BasicInfoSection = () => {
+     },
+     [setPolicy],
+   );
++
++  const onBaiduRootChange = useCallback(
++    (e: React.ChangeEvent<HTMLInputElement>) => {
++      setPolicy((p: StoragePolicy) => ({
++        ...p,
++        settings: { ...p.settings, baidu_root: e.target.value ? e.target.value : undefined },
++      }));
++    },
++    [setPolicy],
++  );
++
+   return (
+     <SettingSection>
+       <Typography variant="h6" gutterBottom>
+@@ -291,6 +304,60 @@ const BasicInfoSection = () => {
+             <NoMarginHelperText>{t("policy.policyName")}</NoMarginHelperText>
+           </FormControl>
+         </SettingForm>
++        {values.type === PolicyType.baidu && (
++          <>
++            <SettingForm title={t("policy.baiduAppKey")} lgWidth={5}>
++              <FormControl fullWidth>
++                <ExplicitCredentialField
++                  fullWidth
++                  required
++                  secure={false}
++                  placeholder={t("policy.baiduAppKeyPlaceholder")}
++                  value={values.bucket_name ?? ""}
++                  onChange={onBucketNameChange}
++                />
++                <NoMarginHelperText>
++                  <Link href="https://pan.baidu.com/union/console/applist" target="_blank">
++                    {t("policy.baiduConsole")}
++                  </Link>
++                </NoMarginHelperText>
++              </FormControl>
++            </SettingForm>
++            <SettingForm title={t("policy.baiduSecretKey")} lgWidth={5}>
++              <FormControl fullWidth>
++                <ExplicitCredentialField
++                  fullWidth
++                  required={values.id <= 0}
++                  placeholder={
++                    values.id > 0
++                      ? t("policy.baiduSecretKeySavedPlaceholder")
++                      : t("policy.baiduSecretKeyPlaceholder")
++                  }
++                  value={values.secret_key ?? ""}
++                  onChange={onSecretKeyChange}
++                />
++                <NoMarginHelperText>
++                  {t("policy.baiduSecretKeyDes")}
++                  {values.id > 0 && <> {t("policy.baiduSecretKeyKeepHint")}</>}
++                </NoMarginHelperText>
++              </FormControl>
++            </SettingForm>
++            <SettingForm title={t("policy.baiduRoot")} lgWidth={5}>
++              <FormControl fullWidth>
++                <DenseFilledTextField
++                  fullWidth
++                  placeholder="/apps/cloudreve"
++                  value={values.settings?.baidu_root ?? ""}
++                  onChange={onBaiduRootChange}
++                />
++                <NoMarginHelperText>{t("policy.baiduRootDes")}</NoMarginHelperText>
++              </FormControl>
++            </SettingForm>
++            <SettingForm title={t("policy.grantAccess")} lgWidth={5}>
++              <BaiduSignInStatus />
++            </SettingForm>
++          </>
++        )}
+         {showBucket && (
+           <>
+             <SettingForm title={t(policyProps.bucketName ?? "")} lgWidth={5}>
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/StorageAndUploadSection.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/StorageAndUploadSection.tsx
+index 670687115e9674601069f637f6c8c6823f74d865..0e8fd83a4f1ad2b2d325ef3d4cc4c2cb69ceb035 100644
+--- a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/StorageAndUploadSection.tsx
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/StorageAndUploadSection.tsx
+@@ -330,7 +330,7 @@ const StorageAndUploadSection = () => {
+             <NoMarginHelperText>{t("policy.fileNameRegexDes")}</NoMarginHelperText>
+           </FormControl>
+         </SettingForm>
+-        {values.type !== PolicyType.upyun && (
++        {values.type !== PolicyType.upyun && values.type !== PolicyType.baidu && (
+           <SettingForm title={t("policy.chunkSize")} lgWidth={5}>
+             <FormControl fullWidth>
+               <SizeInput
+@@ -409,7 +409,13 @@ const StorageAndUploadSection = () => {
+             <SettingForm lgWidth={5}>
+               <FormControl fullWidth>
+                 <FormControlLabel
+-                  control={<Switch checked={values.settings?.relay ?? false} onChange={onUploadRelayChange} />}
++                  control={
++                    <Switch
++                      checked={values.type === PolicyType.baidu ? true : (values.settings?.relay ?? false)}
++                      onChange={onUploadRelayChange}
++                      disabled={values.type === PolicyType.baidu}
++                    />
++                  }
+                   label={t("policy.uploadRelay")}
+                 />
+                 <NoMarginHelperText>{t("policy.uploadRelayDes")}</NoMarginHelperText>
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/StoragePolicySettingWrapper.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/StoragePolicySettingWrapper.tsx
+index abc032fd61a7ea8e61488c022468a717ac868042..8aa14810798136e1ba5b3dd7b29cc863a12cd6bd 100644
+--- a/src/component/Admin/StoragePolicy/EditStoragePolicy/StoragePolicySettingWrapper.tsx
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/StoragePolicySettingWrapper.tsx
+@@ -21,6 +21,7 @@ export interface StoragePolicySettingContextProps {
+   values: StoragePolicy;
+   setPolicy: (f: (p: StoragePolicy) => StoragePolicy) => void;
+   formRef?: React.RefObject<HTMLFormElement>;
++  savedRevision?: number;
+ }
+ 
+ const defaultPolicy: StoragePolicy = {
+@@ -33,6 +34,7 @@ const defaultPolicy: StoragePolicy = {
+ export const StoragePolicySettingContext = createContext<StoragePolicySettingContextProps>({
+   values: { ...defaultPolicy },
+   setPolicy: () => {},
++  savedRevision: 0,
+ });
+ 
+ const StoragePolicySettingWrapper = ({ policyID, children, onPolicyChange }: StoragePolicySettingWrapperProps) => {
+@@ -46,6 +48,7 @@ const StoragePolicySettingWrapper = ({ policyID, children, onPolicyChange }: Sto
+   });
+   const [loading, setLoading] = useState(true);
+   const [submitting, setSubmitting] = useState(false);
++  const [savedRevision, setSavedRevision] = useState(0);
+   const formRef = useRef<HTMLFormElement>(null);
+ 
+   const showSaveButton = useMemo(() => {
+@@ -58,6 +61,7 @@ const StoragePolicySettingWrapper = ({ policyID, children, onPolicyChange }: Sto
+       .then((res) => {
+         setValues(res);
+         setModifiedValues(res);
++        setSavedRevision((revision) => revision + 1);
+         onPolicyChange(res);
+       })
+       .finally(() => {
+@@ -86,6 +90,7 @@ const StoragePolicySettingWrapper = ({ policyID, children, onPolicyChange }: Sto
+       .then((res) => {
+         setValues(res);
+         setModifiedValues(res);
++        setSavedRevision((revision) => revision + 1);
+         onPolicyChange(res);
+       })
+       .finally(() => {
+@@ -99,6 +104,7 @@ const StoragePolicySettingWrapper = ({ policyID, children, onPolicyChange }: Sto
+         values: modifiedValues,
+         setPolicy: setModifiedValues,
+         formRef,
++        savedRevision,
+       }}
+     >
+       <SwitchTransition>
+diff --git a/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx b/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx
+index 653455a16298a6db33192f9a728f9920ba74bd04..9ac499fa3e38f066762c5753d8712dc41289727b 100644
+--- a/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx
++++ b/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx
+@@ -30,6 +30,7 @@ import RemoteWizard from "./Wizards/Remote/RemoteWizard";
+ import S3Wizard from "./Wizards/S3/S3Wizard";
+ import KS3Wizard from "./Wizards/KS3/KS3Wizard";
+ import UpyunWizard from "./Wizards/Upyun/UpyunWizard";
++import BaiduWizard from "./Wizards/Baidu/BaiduWizard";
+ 
+ export const PageQuery = "page";
+ export const PageSizeQuery = "page_size";
+@@ -328,6 +329,16 @@ export const PolicyPropsMap: Record<PolicyType, PolicyProps> = {
+     ),
+     bucketType: "policy.tokenStatus",
+   },
++  [PolicyType.baidu]: {
++    name: "policy.baidu",
++    img: "/static/img/baidu.svg",
++    wizardSize: "sm",
++    wizard: BaiduWizard,
++    bucketName: "policy.baiduAppKey",
++    bucketNameDes: "policy.baiduAppCredentialDes",
++    akName: "policy.baiduAppKey",
++    skName: "policy.baiduSecretKey",
++  },
+ };
+ 
+ const StoragePolicySetting = () => {
+diff --git a/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduAuthDialog.tsx b/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduAuthDialog.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..e0a66beec8c219240c493f04ad5aff88e539c743
+--- /dev/null
++++ b/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduAuthDialog.tsx
+@@ -0,0 +1,185 @@
++import {
++  Alert,
++  Box,
++  Button,
++  CircularProgress,
++  DialogActions,
++  DialogContent,
++  Link,
++  Stack,
++  Typography,
++} from "@mui/material";
++import { useEffect, useMemo, useRef, useState } from "react";
++import { useTranslation } from "react-i18next";
++import { BaiduDeviceCodeResponse, BaiduDeviceAuthPollResponse } from "../../../../../api/dashboard";
++import { pollBaiduDeviceAuth, startBaiduDeviceAuth } from "../../../../../api/api";
++import { useAppDispatch } from "../../../../../redux/hooks";
++import DraggableDialog from "../../../../Dialogs/DraggableDialog";
++import FacebookCircularProgress from "../../../../Common/CircularProgress";
++
++export interface BaiduAuthDialogProps {
++  open: boolean;
++  policyID: number;
++  onClose: () => void;
++  onAuthorized: (result: BaiduDeviceAuthPollResponse) => void;
++}
++
++const BaiduAuthDialog = ({ open, policyID, onClose, onAuthorized }: BaiduAuthDialogProps) => {
++  const { t } = useTranslation("dashboard");
++  const dispatch = useAppDispatch();
++  const [starting, setStarting] = useState(false);
++  const [challenge, setChallenge] = useState<BaiduDeviceCodeResponse | undefined>(undefined);
++  const [error, setError] = useState<string>("");
++  const [now, setNow] = useState(Date.now());
++  const startedAtRef = useRef(Date.now());
++  const onAuthorizedRef = useRef(onAuthorized);
++  onAuthorizedRef.current = onAuthorized;
++
++  const startAuth = () => {
++    setStarting(true);
++    setError("");
++    setChallenge(undefined);
++    dispatch(startBaiduDeviceAuth({ id: policyID }))
++      .then((res) => {
++        startedAtRef.current = Date.now();
++        setChallenge(res);
++      })
++      .catch((e) => {
++        setError(e?.message || t("policy.baiduAuthFailed"));
++      })
++      .finally(() => {
++        setStarting(false);
++      });
++  };
++
++  useEffect(() => {
++    if (!open) {
++      setChallenge(undefined);
++      setError("");
++      setStarting(false);
++      return;
++    }
++    startAuth();
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [open, policyID]);
++
++  useEffect(() => {
++    if (!open) return;
++    const timer = window.setInterval(() => setNow(Date.now()), 1000);
++    return () => window.clearInterval(timer);
++  }, [open]);
++
++  const remaining = useMemo(() => {
++    if (!challenge) return 0;
++    const lifetime = (challenge.expires_in > 0 ? challenge.expires_in : 300) * 1000;
++    return Math.max(0, Math.floor((startedAtRef.current + lifetime - now) / 1000));
++  }, [challenge, now]);
++
++  useEffect(() => {
++    if (!open || !challenge) return;
++    let stopped = false;
++    let timer: number | undefined;
++    let inFlight = false;
++    const lifetime = (challenge.expires_in > 0 ? challenge.expires_in : 300) * 1000;
++    const deadline = startedAtRef.current + lifetime;
++
++    const poll = () => {
++      if (stopped || inFlight) return;
++      if (Date.now() >= deadline) {
++        setError(t("policy.baiduExpired"));
++        return;
++      }
++      inFlight = true;
++      dispatch(pollBaiduDeviceAuth({ id: policyID, device_code: challenge.device_code }))
++        .then((res) => {
++          inFlight = false;
++          if (stopped) return;
++          if (res.status === "authorized") {
++            onAuthorizedRef.current(res);
++            return;
++          }
++          const interval = Math.max(res.interval ?? challenge.interval ?? 5, 3);
++          if (Date.now() + interval * 1000 < deadline) {
++            timer = window.setTimeout(poll, interval * 1000);
++          } else {
++            setError(t("policy.baiduExpired"));
++          }
++        })
++        .catch(() => {
++          inFlight = false;
++          if (stopped) return;
++          setError(t("policy.baiduAuthPollFailed"));
++          if (Date.now() + 5000 < deadline) {
++            timer = window.setTimeout(poll, 5000);
++          }
++        });
++    };
++
++    const initialInterval = Math.max(challenge.interval ?? 5, 3);
++    timer = window.setTimeout(poll, initialInterval * 1000);
++    return () => {
++      stopped = true;
++      if (timer) window.clearTimeout(timer);
++    };
++  }, [open, challenge, policyID, dispatch, t]);
++
++  return (
++    <DraggableDialog
++      title={t("policy.baiduAuthorize")}
++      dialogProps={{ open, onClose, maxWidth: "sm", fullWidth: true }}
++    >
++      <DialogContent>
++        <Stack spacing={2} sx={{ mt: 1 }}>
++          <Typography variant="body2" color="textSecondary">
++            {t("policy.baiduAuthDes")}
++          </Typography>
++          {starting && (
++            <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
++              <FacebookCircularProgress />
++            </Box>
++          )}
++          {error && <Alert severity="error">{error}</Alert>}
++          {challenge && remaining > 0 && (
++            <>
++              <Typography variant="body2">{t("policy.baiduScanQR")}</Typography>
++              {challenge.qrcode_url && (
++                <Box sx={{ display: "flex", justifyContent: "center" }}>
++                  <img src={challenge.qrcode_url} alt="Baidu Netdisk QR" width={160} height={160} />
++                </Box>
++              )}
++              <Box sx={{ textAlign: "center" }}>
++                <Typography variant="caption" color="textSecondary">
++                  {t("policy.baiduUserCode")}
++                </Typography>
++                <Typography variant="h5" sx={{ letterSpacing: 2, fontFamily: "monospace" }}>
++                  {challenge.user_code}
++                </Typography>
++              </Box>
++              <Box sx={{ textAlign: "center" }}>
++                <Link href={challenge.verification_url} target="_blank" rel="noopener noreferrer">
++                  {t("policy.baiduVerificationUrl")}
++                </Link>
++              </Box>
++              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 1 }}>
++                <CircularProgress size={16} />
++                <Typography variant="body2" color="textSecondary">
++                  {t("policy.baiduWaiting")} ({remaining}s)
++                </Typography>
++              </Box>
++            </>
++          )}
++        </Stack>
++      </DialogContent>
++      <DialogActions>
++        {error && (
++          <Button onClick={startAuth} variant="contained" disabled={starting}>
++            {t("policy.baiduRetry")}
++          </Button>
++        )}
++        <Button onClick={onClose}>{t("common:close")}</Button>
++      </DialogActions>
++    </DraggableDialog>
++  );
++};
++
++export default BaiduAuthDialog;
+diff --git a/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduWizard.tsx b/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduWizard.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..d04c7c0cf847b461681ed03ba841e60c33aab961
+--- /dev/null
++++ b/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduWizard.tsx
+@@ -0,0 +1,101 @@
++import { Box, Button, Stack } from "@mui/material";
++import { useRef, useState } from "react";
++import { useTranslation } from "react-i18next";
++import { StoragePolicy } from "../../../../../api/dashboard";
++import { PolicyType } from "../../../../../api/explorer";
++import { DenseFilledTextField } from "../../../../Common/StyledComponents";
++import SettingForm from "../../../../Pages/Setting/SettingForm";
++import { NoMarginHelperText } from "../../../Settings/Settings";
++import { AddWizardProps } from "../../AddWizardDialog";
++import ExplicitCredentialField from "./ExplicitCredentialField";
++
++const BaiduWizard = ({ onSubmit }: AddWizardProps) => {
++  const { t } = useTranslation("dashboard");
++  const formRef = useRef<HTMLFormElement>(null);
++  const [policy, setPolicy] = useState<StoragePolicy>({
++    id: 0,
++    node_id: 0,
++    name: "",
++    type: PolicyType.baidu,
++    server: "https://pan.baidu.com",
++    is_private: true,
++    dir_name_rule: "uploads/{uid}/{path}",
++    file_name_rule: "{uuid}_{originname}",
++    bucket_name: "",
++    settings: {
++      relay: true,
++      internal_proxy: true,
++      thumb_generator_proxy: true,
++      baidu_root: "/apps/cloudreve",
++    },
++    edges: {},
++  });
++
++  const handleSubmit = () => {
++    if (!formRef.current?.checkValidity()) {
++      formRef.current?.reportValidity();
++      return;
++    }
++    onSubmit(policy);
++  };
++
++  return (
++    <form ref={formRef} onSubmit={handleSubmit}>
++      <Stack spacing={2}>
++        <SettingForm title={t("policy.name")} lgWidth={12}>
++          <DenseFilledTextField
++            fullWidth
++            required
++            value={policy.name}
++            onChange={(e) => setPolicy({ ...policy, name: e.target.value })}
++          />
++          <NoMarginHelperText>{t("policy.policyName")}</NoMarginHelperText>
++        </SettingForm>
++        <SettingForm title={t("policy.baiduAppKey")} lgWidth={12}>
++          <ExplicitCredentialField
++            fullWidth
++            required
++            secure={false}
++            placeholder={t("policy.baiduAppKeyPlaceholder")}
++            value={policy.bucket_name ?? ""}
++            onChange={(e) => setPolicy({ ...policy, bucket_name: e.target.value })}
++          />
++          <NoMarginHelperText>{t("policy.baiduAppCredentialDes")}</NoMarginHelperText>
++        </SettingForm>
++        <SettingForm title={t("policy.baiduSecretKey")} lgWidth={12}>
++          <ExplicitCredentialField
++            fullWidth
++            required
++            placeholder={t("policy.baiduSecretKeyPlaceholder")}
++            value={policy.secret_key ?? ""}
++            onChange={(e) => setPolicy({ ...policy, secret_key: e.target.value })}
++          />
++          <NoMarginHelperText>{t("policy.baiduSecretKeyDes")}</NoMarginHelperText>
++        </SettingForm>
++        <SettingForm title={t("policy.baiduRoot")} lgWidth={12}>
++          <DenseFilledTextField
++            fullWidth
++            value={policy.settings?.baidu_root}
++            onChange={(e) =>
++              setPolicy({
++                ...policy,
++                settings: { ...policy.settings, baidu_root: e.target.value },
++              })
++            }
++          />
++          <NoMarginHelperText>{t("policy.baiduRootDes")}</NoMarginHelperText>
++        </SettingForm>
++        <SettingForm title={t("policy.grantAccess")} lgWidth={12}>
++          <NoMarginHelperText sx={{ mt: 0 }}>{t("policy.grantAccessLater")}</NoMarginHelperText>
++        </SettingForm>
++        <Box>
++          <Button variant="contained" color="primary" sx={{ mt: 2 }} onClick={handleSubmit}>
++            {t("policy.create")}
++          </Button>
++        </Box>
++      </Stack>
++    </form>
++  );
++};
++
++export default BaiduWizard;
+diff --git a/src/component/Admin/StoragePolicy/Wizards/Baidu/ExplicitCredentialField.tsx b/src/component/Admin/StoragePolicy/Wizards/Baidu/ExplicitCredentialField.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..cdfd659d003f6fe3640d993db9062751abad482a
+--- /dev/null
++++ b/src/component/Admin/StoragePolicy/Wizards/Baidu/ExplicitCredentialField.tsx
+@@ -0,0 +1,71 @@
++import type { SxProps, Theme } from "@mui/material";
++import type * as React from "react";
++import { DenseFilledTextField } from "../../../../Common/StyledComponents";
++
++export interface ExplicitCredentialFieldProps {
++  value: string;
++  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
++  placeholder?: string;
++  required?: boolean;
++  fullWidth?: boolean;
++  sx?: SxProps<Theme>;
++  secure?: boolean;
++  autoFocus?: boolean;
++}
++
++const isExplicitInput = (inputType: string): boolean => {
++  return (
++    inputType.startsWith("delete") ||
++    inputType === "insertText" ||
++    inputType === "insertFromPaste" ||
++    inputType === "insertCompositionText" ||
++    inputType === "historyUndo" ||
++    inputType === "historyRedo"
++  );
++};
++
++// Credential inputs must ignore browser/password-manager autofill and scripted
++// value injection. Only explicit keyboard/paste/undo/redo/delete edits pass.
++const ExplicitCredentialField = ({
++  value,
++  onChange,
++  placeholder,
++  required,
++  fullWidth = true,
++  sx,
++  secure = true,
++  autoFocus,
++}: ExplicitCredentialFieldProps) => {
++  const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
++    const inputType = (event.nativeEvent as InputEvent).inputType ?? "";
++    if (!isExplicitInput(inputType)) {
++      event.target.value = value ?? "";
++      return;
++    }
++    onChange(event as React.ChangeEvent<HTMLInputElement>);
++  };
++
++  return (
++    <DenseFilledTextField
++      fullWidth={fullWidth}
++      required={required}
++      placeholder={placeholder}
++      sx={sx}
++      autoFocus={autoFocus}
++      type={secure ? "password" : "text"}
++      value={value ?? ""}
++      onChange={handleChange}
++      autoComplete={secure ? "new-password" : "off"}
++      slotProps={{
++        htmlInput: {
++          autoComplete: secure ? "new-password" : "off",
++          autoCorrect: "off",
++          autoCapitalize: "none",
++          spellCheck: false,
++        },
++      }}
++    />
++  );
++};
++
++export default ExplicitCredentialField;
+diff --git a/src/component/Uploader/core/uploader/base.ts b/src/component/Uploader/core/uploader/base.ts
+index 61a3d5db87133f2025d41ef6f618275a0229bfae..6a2f58082e67463a55599961603bb715944c3dd8 100644
+--- a/src/component/Uploader/core/uploader/base.ts
++++ b/src/component/Uploader/core/uploader/base.ts
+@@ -63,6 +63,7 @@ const resumePolicy = [
+   PolicyType.onedrive,
+   PolicyType.s3,
+   PolicyType.ks3,
++  PolicyType.baidu,
+ ];
+ const deleteUploadSessionDelay = 500;
+ 

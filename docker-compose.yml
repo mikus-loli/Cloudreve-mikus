@@ -1,0 +1,22 @@
+services:
+  cloudreve-pro:
+    image: ${CPRO_IMAGE:-ghcr.io/mikus-loli/cloudreve-pro:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: "4.20.0"
+        LAST_COMMIT: "pro"
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    container_name: ${CPRO_CONTAINER_NAME:-cloudreve-pro}
+    restart: unless-stopped
+    ports:
+      - "${CPRO_PORT:-5215}:5215"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - cpro_data:/cloudreve/data
+
+volumes:
+  cpro_data:
+    name: ${CPRO_DATA_VOLUME:-cpro_data}

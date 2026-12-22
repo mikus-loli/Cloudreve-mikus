@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+VERSION="4.20.0"
+BIN_SHA256="3771a958371d9232da80004ad751f459f681728111e3660bd0ad4e519f88e98e"
+
+mkdir -p bin data
+if [ ! -e bin/data ]; then
+  ln -s ../data bin/data
+elif [ ! -L bin/data ]; then
+  echo "bin/data 已存在但不是指向 ../data 的符号链接，请手动处理后重试。" >&2
+  exit 1
+fi
+
+if [ ! -x bin/cloudreve ]; then
+  cat >&2 <<EOF
+缺少自定义构建的 bin/cloudreve（Cloudreve ${VERSION} Pro 破解版 IsPro=true + 百度网盘存储策略 + 自研 Pro 多存储策略、活动日志、SSO、分享协同、积分/VAS 扩展与可用性审计修复）。
+本项目包含对上游源码的修改，不再自动下载官方二进制。
+请按 docs/baidu-netdisk.md、docs/pro-multipolicy.md、docs/pro-events.md、docs/pro-sso.md、docs/pro-share.md、docs/pro-vas.md 与 docs/pro-audit.md 的构建步骤构建并安装，或从既有归档恢复。
+期望 SHA-256：${BIN_SHA256}
+EOF
+  exit 1
+fi
+
+echo "${BIN_SHA256}  bin/cloudreve" | sha256sum -c -
+echo "bin/cloudreve 已存在且为自定义构建，校验通过，跳过下载。"
+
+if [ ! -f data/conf.ini ]; then
+  secret="$(openssl rand -hex 32 2>/dev/null || od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  umask 077
+  cat > data/conf.ini <<EOF
+[System]
+Debug = false
+Mode = master
+Listen = 0.0.0.0:5215
+SessionSecret = ${secret}
+HashIDSalt = {HashIDSalt}
+EOF
+  echo "已生成 data/conf.ini（监听 0.0.0.0:5215）。"
+else
+  echo "data/conf.ini 已存在，保留现有配置。"
+fi
+
+cat <<'EOF'
+
+准备完成。执行以下命令以前台方式启动：
+  ./run.sh
+然后访问 http://127.0.0.1:5215
+EOF

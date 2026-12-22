@@ -1,0 +1,257 @@
+diff --git a/routers/controllers/vas.go b/routers/controllers/vas.go
+index 1d0dfa8..9e7da34 100644
+--- a/routers/controllers/vas.go
++++ b/routers/controllers/vas.go
+@@ -153,8 +153,14 @@ func VasRedeemGiftCode(c *gin.Context) {
+ 	dep := dependency.FromContext(c)
+ 	unlock := inventory.LockVasStore()
+ 	defer unlock()
+-	codes, err := inventory.LoadVasGiftCodes(c, dep.SettingClient())
++	sc, tx, txCtx, err := inventory.WithTx(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to create transaction")
++		return
++	}
++	codes, err := inventory.LoadVasGiftCodes(txCtx, sc)
+ 	if err != nil {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeDBError, "Failed to load gift codes")
+ 		return
+ 	}
+@@ -166,19 +172,23 @@ func VasRedeemGiftCode(c *gin.Context) {
+ 		}
+ 	}
+ 	if idx < 0 {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeParamErr, "Gift code not found")
+ 		return
+ 	}
+ 	if codes[idx].Used {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeParamErr, "Gift code has already been used")
+ 		return
+ 	}
+ 	if codes[idx].Type != inventory.VasGiftTypePoints || codes[idx].Amount <= 0 {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeParamErr, "Unsupported gift code")
+ 		return
+ 	}
+-	updated, err := inventory.AddUserCredit(c, dep.DBClient(), u.ID, codes[idx].Amount)
++	updated, err := inventory.AddUserCredit(txCtx, sc.GetClient(), u.ID, codes[idx].Amount)
+ 	if err != nil {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeParamErr, err.Error())
+ 		return
+ 	}
+@@ -186,10 +196,15 @@ func VasRedeemGiftCode(c *gin.Context) {
+ 	codes[idx].UsedByID = u.ID
+ 	codes[idx].UsedByEmail = u.Email
+ 	codes[idx].UsedAt = time.Now()
+-	if err := inventory.SaveVasGiftCodes(c, dep.SettingClient(), codes); err != nil {
++	if err := inventory.SaveVasGiftCodes(txCtx, sc, codes); err != nil {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeDBError, "Failed to save gift code")
+ 		return
+ 	}
++	if err := inventory.Commit(tx); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to commit gift code redemption")
++		return
++	}
+ 	credit := 0
+ 	if updated.Settings != nil {
+ 		credit = updated.Settings.Credit
+@@ -276,8 +291,20 @@ func VasPayOrder(c *gin.Context) {
+ 	dep := dependency.FromContext(c)
+ 	unlock := inventory.LockVasStore()
+ 	defer unlock()
+-	orders, err := inventory.LoadVasOrders(c, dep.SettingClient())
++	cfg, err := inventory.LoadVasConfig(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to load VAS configuration")
++		return
++	}
++	providerType := ""
++	sc, tx, txCtx, err := inventory.WithTx(c, dep.SettingClient())
++	if err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to create transaction")
++		return
++	}
++	orders, err := inventory.LoadVasOrders(txCtx, sc)
+ 	if err != nil {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeDBError, "Failed to load orders")
+ 		return
+ 	}
+@@ -289,10 +316,12 @@ func VasPayOrder(c *gin.Context) {
+ 		}
+ 	}
+ 	if idx < 0 || orders[idx].UserID != u.ID {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeNotFound, "Order not found")
+ 		return
+ 	}
+ 	if orders[idx].Status == inventory.VasOrderPaid {
++		_ = inventory.Rollback(tx)
+ 		credit := 0
+ 		if u.Settings != nil {
+ 			credit = u.Settings.Credit
+@@ -300,12 +329,6 @@ func VasPayOrder(c *gin.Context) {
+ 		c.JSON(200, serializer.Response{Data: gin.H{"order": orders[idx], "credit": credit}})
+ 		return
+ 	}
+-	providerType := ""
+-	cfg, err := inventory.LoadVasConfig(c, dep.SettingClient())
+-	if err != nil {
+-		vasFail(c, serializer.CodeDBError, "Failed to load VAS configuration")
+-		return
+-	}
+ 	for _, p := range cfg.Providers {
+ 		if p.ID == orders[idx].ProviderID {
+ 			providerType = p.Type
+@@ -313,21 +336,28 @@ func VasPayOrder(c *gin.Context) {
+ 		}
+ 	}
+ 	if providerType != "mock" {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeParamErr, "Payment provider is unavailable")
+ 		return
+ 	}
+-	updated, err := inventory.AddUserCredit(c, dep.DBClient(), u.ID, orders[idx].Credits)
++	updated, err := inventory.AddUserCredit(txCtx, sc.GetClient(), u.ID, orders[idx].Credits)
+ 	if err != nil {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeParamErr, err.Error())
+ 		return
+ 	}
+ 	now := time.Now()
+ 	orders[idx].Status = inventory.VasOrderPaid
+ 	orders[idx].PaidAt = &now
+-	if err := inventory.SaveVasOrders(c, dep.SettingClient(), orders); err != nil {
++	if err := inventory.SaveVasOrders(txCtx, sc, orders); err != nil {
++		_ = inventory.Rollback(tx)
+ 		vasFail(c, serializer.CodeDBError, "Failed to save order")
+ 		return
+ 	}
++	if err := inventory.Commit(tx); err != nil {
++		vasFail(c, serializer.CodeDBError, "Failed to commit payment")
++		return
++	}
+ 	credit := 0
+ 	if updated.Settings != nil {
+ 		credit = updated.Settings.Credit
+diff --git a/routers/router.go b/routers/router.go
+index 12d68ff..9b313fc 100644
+--- a/routers/router.go
++++ b/routers/router.go
+@@ -1372,12 +1372,17 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
+ 			// VAS credit, gift code redemption, credit orders and public shop config
+ 			vas := auth.Group("vas")
+ 			{
+-				vas.GET("config", controllers.VasGetConfig)
+-				vas.GET("credit", controllers.VasGetCredit)
+-				vas.POST("gift-code", controllers.VasRedeemGiftCode)
+-				vas.POST("order", controllers.VasCreateOrder)
+-				vas.POST("order/:id/pay", controllers.VasPayOrder)
+-				vas.POST("report/share/:id", middleware.HashID(hashid.ShareID), controllers.ReportVasAbuse)
++				vas.GET("config", middleware.RequiredScopes(types.ScopeFinanceRead), controllers.VasGetConfig)
++				vas.GET("credit", middleware.RequiredScopes(types.ScopeFinanceRead), controllers.VasGetCredit)
++				vas.POST("gift-code", middleware.RequiredScopes(types.ScopeFinanceWrite), controllers.VasRedeemGiftCode)
++				vas.POST("order", middleware.RequiredScopes(types.ScopeFinanceWrite), controllers.VasCreateOrder)
++				vas.POST("order/:id/pay", middleware.RequiredScopes(types.ScopeFinanceWrite), controllers.VasPayOrder)
++				vas.POST(
++					"report/share/:id",
++					middleware.RequiredScopes(types.ScopeFinanceWrite),
++					middleware.HashID(hashid.ShareID),
++					controllers.ReportVasAbuse,
++				)
+ 			}
+ 
+ 			// WebDAV and devices
+diff --git a/service/user/sso.go b/service/user/sso.go
+index c186835..20b563b 100644
+--- a/service/user/sso.go
++++ b/service/user/sso.go
+@@ -28,6 +28,7 @@ import (
+ 	userent "github.com/cloudreve/Cloudreve/v4/ent/user"
+ 	"github.com/cloudreve/Cloudreve/v4/inventory"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/cache"
++	"github.com/cloudreve/Cloudreve/v4/pkg/request"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/serializer"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/setting"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/util"
+@@ -234,7 +235,13 @@ func SSOAuthorize(c *gin.Context) {
+ 	q.Set("code_challenge", pkceChallenge(verifier))
+ 	q.Set("code_challenge_method", "S256")
+ 	if cfg.Provider == "logto" && cfg.DirectSignIn && cfg.DirectSSO != "" {
+-		q.Set("direct_sign_in", cfg.DirectSSO)
++		// Logto expects the prefixed form (social:<idp-name> or sso:<connector-id>).
++		// Older saved values without a prefix are treated as enterprise SSO connectors.
++		direct := strings.TrimSpace(cfg.DirectSSO)
++		if !strings.HasPrefix(direct, "social:") && !strings.HasPrefix(direct, "sso:") {
++			direct = "sso:" + direct
++		}
++		q.Set("direct_sign_in", direct)
+ 	}
+ 	authURL.RawQuery = q.Encode()
+ 	c.Redirect(http.StatusFound, authURL.String())
+@@ -489,13 +496,23 @@ func truncateSSOMessage(raw string) string {
+ func redirectSSOError(c *gin.Context, dep dependency.Dep, redirect string, err error) {
+ 	site := strings.TrimRight(dep.SettingProvider().SiteURL(c).String(), "/")
+ 	q := url.Values{}
+-	q.Set("sso_error", truncateSSOMessage(err.Error()))
++	q.Set("sso_error", sanitizeSSOError(err))
+ 	if redirect != "" {
+ 		q.Set("redirect", redirect)
+ 	}
+ 	c.Redirect(http.StatusFound, site+"/session?"+q.Encode())
+ }
+ 
++// sanitizeSSOError removes credentials embedded in transport errors (for example
++// the QQ token endpoint URL carrying client_secret) before exposing the error in
++// the public sso_error redirect parameter.
++func sanitizeSSOError(err error) string {
++	if err == nil {
++		return "SSO sign-in failed"
++	}
++	return truncateSSOMessage(request.RedactText(err.Error()))
++}
++
+ func randomSSOString(n int) (string, error) {
+ 	buf := make([]byte, n)
+ 	if _, err := rand.Read(buf); err != nil {
+diff --git a/service/user/sso_test.go b/service/user/sso_test.go
+new file mode 100644
+index 0000000..6ed392a
+--- /dev/null
++++ b/service/user/sso_test.go
+@@ -0,0 +1,30 @@
++package user
++
++import (
++	"errors"
++	"strings"
++	"testing"
++)
++
++func TestSanitizeSSOErrorRedactsURLCredentials(t *testing.T) {
++	err := errors.New(`Get "https://graph.qq.com/oauth2.0/token?access_token=SECRET-ACCESS&client_secret=SECRET-CLIENT&code=AUTH-CODE": dial tcp: i/o timeout`)
++	got := sanitizeSSOError(err)
++	for _, secret := range []string{"SECRET-ACCESS", "SECRET-CLIENT", "AUTH-CODE"} {
++		if strings.Contains(got, secret) {
++			t.Fatalf("sanitized error still contains %q: %s", secret, got)
++		}
++	}
++	if !strings.Contains(got, "REDACTED") {
++		t.Fatalf("expected redacted query values, got: %s", got)
++	}
++}
++
++func TestSanitizeSSOErrorBoundsAndNil(t *testing.T) {
++	if got := sanitizeSSOError(nil); got == "" {
++		t.Fatal("nil error should produce a generic non-empty message")
++	}
++	got := sanitizeSSOError(errors.New(strings.Repeat("x", 500)))
++	if len([]rune(got)) != 300 {
++		t.Fatalf("expected 300 runes, got %d", len([]rune(got)))
++	}
++}

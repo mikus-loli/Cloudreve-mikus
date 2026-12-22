@@ -1,0 +1,267 @@
+diff --git a/public/locales/en-US/dashboard.json b/public/locales/en-US/dashboard.json
+index a1c89f3..2ef3319 100644
+--- a/public/locales/en-US/dashboard.json
++++ b/public/locales/en-US/dashboard.json
+@@ -344,7 +344,7 @@
+     "logtoName": "Sign-in method name",
+     "logtoNameDes": "Name of the sign-in method, displayed to users. Default is \"SSO\", support i18next key.",
+     "logtoDirectSSO": "Direct sign-in",
+-    "logtoDirectSSODes": "If you want to skip the Logto login screen and directly jump to the third-party login or SSO, please fill in the identifier of the social connector here. For details, please refer to <0>Logto documentation</0>.",
++    "logtoDirectSSODes": "When enabled, Logto skips its login screen using the direct_sign_in parameter. Enter social:<IdP name> (for example social:google) or sso:<enterprise SSO connector ID>; values without a prefix are treated as sso:. For details, please refer to <0>Logto documentation</0>.",
+     "logtoEndpoint": "Logto endpoint",
+     "logtoEndpointDes": "The Logto endpoint url obtained from the application management panel, which can be a self-hosted instance.",
+     "logtoKey": "Application secret",
+@@ -355,11 +355,11 @@
+     "logtoDes": "With <0>Logto</0>, you can achieve more third-party platform sign-ins, such as Apple, GitHub, Microsoft Entra ID, Google, SMS, etc. Please create a \"Traditional Web Application\" in the Logto management portal and add <1>{{url}}</1> to the \"Redirect URIs\".",
+     "logtoDirectSignIn": "Allow direct sign-in",
+     "logtoDirectSignInDes": "When enabled together with a direct connector identifier, the Logto sign-in screen is skipped and the user is sent directly to that third-party sign-in or SSO connector.",
+-    "logtoDirectSSOConnector": "Direct connector identifier",
++    "logtoDirectSSOConnector": "Direct sign-in identifier",
+     "ssoDisplayName": "Sign-in method name",
+     "ssoDisplayNameDes": "Name of the sign-in method, displayed to users. Supports an i18next key; leave blank to use the default.",
+-    "ssoSecretDes": "For security, the saved secret is not shown. Leave blank to keep the existing secret.",
+-    "ssoSecretKept": "Saved (leave blank to keep)",
++    "ssoSecretDes": "For security, the saved secret is not shown. Leave blank only while the App ID / Client ID stays the same; if you change the ID, re-enter the secret.",
++    "ssoSecretKept": "Saved (re-enter after changing the ID)",
+     "thirdPartySignIn": "Third-party sign-in",
+     "logo": "LOGO",
+     "logoDes": "URL of the LOGO, please provide different logos for dark and light modes.",
+@@ -1546,7 +1546,9 @@
+     "none": "None",
+     "srcType": "Source object type",
+     "folder": "Folder",
+-    "file": "File"
++    "file": "File",
++    "permissions": "Visitor permissions",
++    "readOnly": "Read-only (no write permissions)"
+   },
+   "task": {
+     "cleanupTasks": "Cleanup tasks",
+@@ -1654,6 +1656,8 @@
+     "sso": "SSO single sign-on",
+     "reports": "Reports",
+     "orders": "Payments",
++    "statusPending": "Pending",
++    "statusPaid": "Paid",
+     "initialFiles": "Initial files",
+     "initialFilesDes": "Specify the files that the user initially owns after signups. Enter a file ID to search existing files.",
+     "filterEmailProvider": "Filter email provider",
+diff --git a/public/locales/zh-CN/dashboard.json b/public/locales/zh-CN/dashboard.json
+index b1e611c..6d01e86 100644
+--- a/public/locales/zh-CN/dashboard.json
++++ b/public/locales/zh-CN/dashboard.json
+@@ -344,7 +344,7 @@
+     "logtoName": "登录方式名称",
+     "logtoNameDes": "用于展示给用户的登录方式名称，默认为 “SSO”，支持 i18next 键值。",
+     "logtoDirectSSO": "直达第三方登录",
+-    "logtoDirectSSODes": "如果你想要跳过 Logto 登录屏幕，直接跳转到对接的第三方登录或 SSO，请在此填写第三方登录连接器的标识，详情请参考 <0>Logto 文档</0>。",
++    "logtoDirectSSODes": "开启后，Logto 将使用 direct_sign_in 参数跳过登录页，直达第三方登录或 SSO。请填写 social:<IdP 名称>（例如 social:google）或 sso:<企业 SSO 连接器 ID>；未带前缀时按 sso: 处理。详情请参考 <0>Logto 文档</0>。",
+     "logtoEndpoint": "Logto 端点",
+     "logtoEndpointDes": "应用管理面板获取到的 Logto 端点地址，可以为自己部署的实例。",
+     "logtoKey": "应用密钥",
+@@ -355,11 +355,11 @@
+     "logtoDes": "借由 <0>Logto</0>，你可以实现更多第三方平台的互联登录，比如 Apple、GitHub、Microsoft Entra ID、Google、短信等。请在 Logto 管理面板创建一个 “传统网页应用”，并将 <1>{{url}}</1> 加入到 “重定向 URIs” 中。",
+     "logtoDirectSignIn": "允许直达登录",
+     "logtoDirectSignInDes": "开启并填写直达连接器标识后，将跳过 Logto 登录界面，直接跳转到该第三方登录或 SSO 连接器。",
+-    "logtoDirectSSOConnector": "直达连接器标识",
++    "logtoDirectSSOConnector": "直达登录标识",
+     "ssoDisplayName": "登录方式名称",
+     "ssoDisplayNameDes": "展示给用户的登录方式名称，支持 i18next 键值，留空使用默认名称。",
+-    "ssoSecretDes": "出于安全考虑，已保存的密钥不会回显；留空表示保持当前密钥。",
+-    "ssoSecretKept": "已保存（留空保持不变）",
++    "ssoSecretDes": "出于安全考虑，已保存的密钥不会回显；仅当应用 ID / 客户端 ID 未变化时可留空保持原密钥，修改 ID 后必须重新填写密钥。",
++    "ssoSecretKept": "已保存（修改 ID 后需重新填写）",
+     "thirdPartySignIn": "第三方登录",
+     "logo": "LOGO",
+     "logoDes": "LOGO 图像的地址，用于在左上角展示；请分别提供黑暗模式和日间模式下不同的 LOGO。",
+@@ -1545,7 +1545,9 @@
+     "none": "无",
+     "srcType": "源文件类型",
+     "folder": "目录",
+-    "file": "文件"
++    "file": "文件",
++    "permissions": "访客权限",
++    "readOnly": "只读（无写入权限）"
+   },
+   "task": {
+     "cleanupTasks": "清理任务",
+@@ -1653,6 +1655,8 @@
+     "sso": "SSO 单点登录",
+     "reports": "举报",
+     "orders": "订单",
++    "statusPending": "待支付",
++    "statusPaid": "已支付",
+     "initialFiles": "初始文件",
+     "initialFilesDes": "指定用户注册后初始拥有的文件。输入文件 ID 搜索并添加现有文件。",
+     "filterEmailProvider": "过滤注册邮箱域",
+diff --git a/src/api/dashboard.ts b/src/api/dashboard.ts
+index f2a2f15..54ecdf9 100644
+--- a/src/api/dashboard.ts
++++ b/src/api/dashboard.ts
+@@ -611,6 +611,7 @@ export interface Share extends CommonMixin {
+     share_view?: boolean;
+     show_read_me?: boolean;
+     note?: string;
++    permissions?: string[];
+   };
+   edges: {
+     user?: User;
+diff --git a/src/component/Admin/Share/ShareDialog/ShareForm.tsx b/src/component/Admin/Share/ShareDialog/ShareForm.tsx
+index e73d818..01f6eee 100644
+--- a/src/component/Admin/Share/ShareDialog/ShareForm.tsx
++++ b/src/component/Admin/Share/ShareDialog/ShareForm.tsx
+@@ -1,4 +1,4 @@
+-import { Box, Grid2 as Grid, Link, Typography, useMediaQuery, useTheme } from "@mui/material";
++import { Box, Chip, Grid2 as Grid, Link, Typography, useMediaQuery, useTheme } from "@mui/material";
+ import { useState } from "react";
+ import { useTranslation } from "react-i18next";
+ import { Share } from "../../../../api/dashboard";
+@@ -10,6 +10,13 @@ import SettingForm from "../../../Pages/Setting/SettingForm";
+ import FileDialog from "../../File/FileDialog/FileDialog";
+ import UserDialog from "../../User/UserDialog/UserDialog";
+ 
++const sharePermissionLabels: Record<string, string> = {
++  create: "application:modals.sharePermissionCreate",
++  upload: "application:modals.sharePermissionUpload",
++  modify: "application:modals.sharePermissionModify",
++  delete: "application:modals.sharePermissionDelete",
++};
++
+ const ShareForm = ({ values }: { values: Share }) => {
+   const theme = useTheme();
+   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+@@ -18,6 +25,7 @@ const ShareForm = ({ values }: { values: Share }) => {
+   const [userDialogID, setUserDialogID] = useState<number>(0);
+   const [fileDialogOpen, setFileDialogOpen] = useState(false);
+   const [fileDialogID, setFileDialogID] = useState<number>(0);
++  const permissions = values.props?.permissions ?? [];
+ 
+   const userClicked = (e: React.MouseEvent<HTMLElement>) => {
+     e.preventDefault();
+@@ -114,6 +122,24 @@ const ShareForm = ({ values }: { values: Share }) => {
+             </Typography>
+           </SettingForm>
+ 
++          <SettingForm title={t("share.permissions")} noContainer lgWidth={12}>
++            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
++              {permissions.length === 0 ? (
++                <Typography variant={"body2"} color={"textSecondary"}>
++                  {t("share.readOnly")}
++                </Typography>
++              ) : (
++                permissions.map((permission) => (
++                  <Chip
++                    key={permission}
++                    size="small"
++                    label={t(sharePermissionLabels[permission] ?? permission)}
++                  />
++                ))
++              )}
++            </Box>
++          </SettingForm>
++
+           {values.props?.note && (
+             <SettingForm title={t("application:modals.shareNote")} noContainer lgWidth={12}>
+               <Typography variant={"body2"} color={"textSecondary"} sx={{ wordBreak: "break-word" }}>
+diff --git a/src/component/Admin/Vas/PaymentList.tsx b/src/component/Admin/Vas/PaymentList.tsx
+index f48fcca..ffaf4fb 100644
+--- a/src/component/Admin/Vas/PaymentList.tsx
++++ b/src/component/Admin/Vas/PaymentList.tsx
+@@ -15,9 +15,10 @@ import { useSnackbar } from "notistack";
+ import { useEffect, useState } from "react";
+ import { useTranslation } from "react-i18next";
+ import dayjs from "dayjs";
+-import { getVasOrders, sendDeleteVasOrders, VasOrder } from "../../../api/vas.ts";
++import { getVasConfig, getVasOrders, sendDeleteVasOrders, VasOrder, VasShopConfig } from "../../../api/vas.ts";
+ import { useAppDispatch } from "../../../redux/hooks.ts";
+ import { confirmOperation } from "../../../redux/thunks/dialog.ts";
++import { formatPrice } from "../../../util/index.ts";
+ import { NoWrapCell, StyledTableContainerPaper } from "../../Common/StyledComponents.tsx";
+ import PageContainer from "../../Pages/PageContainer.tsx";
+ import PageHeader from "../../Pages/PageHeader.tsx";
+@@ -32,6 +33,7 @@ const PaymentList = () => {
+   const [page, setPage] = useState(1);
+   const [pageSize, setPageSize] = useState(10);
+   const [total, setTotal] = useState(0);
++  const [config, setConfig] = useState<VasShopConfig | undefined>(undefined);
+ 
+   const load = async (nextPage = page, nextSize = pageSize) => {
+     setLoading(true);
+@@ -50,6 +52,18 @@ const PaymentList = () => {
+     void load(page, pageSize);
+   }, [page, pageSize]);
+ 
++  useEffect(() => {
++    dispatch(getVasConfig())
++      .then((res) => setConfig(res))
++      .catch(() => {});
++  }, []);
++
++  const statusLabel = (status: string) => {
++    if (status === "paid") return t("vas.statusPaid");
++    if (status === "pending") return t("vas.statusPending");
++    return status;
++  };
++
+   const remove = (id: number) => {
+     dispatch(confirmOperation(t("vas.confirmDeleteOrder", { defaultValue: "Are you sure you want to delete this payment order?" })))
+       .then(async () => {
+@@ -94,13 +108,13 @@ const PaymentList = () => {
+                   <NoWrapCell>{order.provider_name}</NoWrapCell>
+                   <NoWrapCell>{order.credits}</NoWrapCell>
+                   <NoWrapCell>
+-                    {order.currency} {(order.amount / 100).toFixed(2)}
++                    {formatPrice(config?.currency_symbol || order.currency, order.amount, config?.currency_unit || 100)}
+                   </NoWrapCell>
+                   <NoWrapCell>
+                     <Chip
+                       size="small"
+                       color={order.status === "paid" ? "success" : "warning"}
+-                      label={order.status}
++                      label={statusLabel(order.status)}
+                     />
+                   </NoWrapCell>
+                   <NoWrapCell>{dayjs(order.created_at).format("YYYY-MM-DD HH:mm")}</NoWrapCell>
+diff --git a/src/component/Pages/Setting/CreditSetting.tsx b/src/component/Pages/Setting/CreditSetting.tsx
+index 28db0aa..df0e7db 100644
+--- a/src/component/Pages/Setting/CreditSetting.tsx
++++ b/src/component/Pages/Setting/CreditSetting.tsx
+@@ -23,6 +23,7 @@ import {
+ } from "../../../api/vas.ts";
+ import { useAppDispatch } from "../../../redux/hooks.ts";
+ import { DenseFilledTextField, SecondaryButton } from "../../Common/StyledComponents.tsx";
++import { formatPrice } from "../../../util/index.ts";
+ 
+ const CreditSetting = () => {
+   const { t } = useTranslation();
+@@ -95,6 +96,11 @@ const CreditSetting = () => {
+ 
+   const creditEnabled = config?.credit_enabled ?? false;
+   const providers = config?.providers ?? [];
++  const statusLabel = (status: string) => {
++    if (status === "paid") return t("dashboard:vas.statusPaid", { defaultValue: status });
++    if (status === "pending") return t("dashboard:vas.statusPending", { defaultValue: status });
++    return status;
++  };
+ 
+   return (
+     <Stack spacing={3}>
+@@ -180,10 +186,16 @@ const CreditSetting = () => {
+             {orders.map((order) => (
+               <Stack key={order.id} direction="row" justifyContent="space-between" alignItems="center">
+                 <Typography variant="body2">
+-                  {order.product_name} × {order.credits} ({order.currency} {(order.amount / 100).toFixed(2)})
++                  {order.product_name} × {order.credits} (
++                  {formatPrice(
++                    config?.currency_symbol || order.currency,
++                    order.amount,
++                    config?.currency_unit || 100,
++                  )}
++                  )
+                 </Typography>
+                 <Typography variant="caption" color="text.secondary">
+-                  {order.status}
++                  {statusLabel(order.status)}
+                 </Typography>
+               </Stack>
+             ))}
