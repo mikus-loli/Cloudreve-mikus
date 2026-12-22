@@ -1,0 +1,875 @@
+diff --git a/inventory/client.go b/inventory/client.go
+index 43cc218..6e598c2 100644
+--- a/inventory/client.go
++++ b/inventory/client.go
+@@ -88,6 +88,23 @@ func InitializeDBClient(l logging.Logger,
+ 		}
+ 	}
+ 
++	// Add defaults for the receipt/quota email templates and the quota
++	// tolerance days. Older databases do not run the versioned migration
++	// again, so seed any missing key here.
++	for _, name := range []string{"exceed_tolerance_days", "mail_receipt_template", "mail_exceed_quota_template"} {
++		value, exists := DefaultSettings[name]
++		if !exists {
++			continue
++		}
++		if _, err := client.Setting.Query().Where(entsetting.NameEQ(name)).First(ctx); ent.IsNotFound(err) {
++			if _, err := client.Setting.Create().SetName(name).SetValue(value).Save(ctx); err != nil {
++				return nil, fmt.Errorf("failed to create default email setting %q: %w", name, err)
++			}
++		} else if err != nil {
++			return nil, fmt.Errorf("failed to check email setting %q: %w", name, err)
++		}
++	}
++
+ 	//createMockData(client, ctx)
+ 	return client, nil
+ }
+diff --git a/inventory/setting.go b/inventory/setting.go
+index 37c0a20..c45af62 100644
+--- a/inventory/setting.go
++++ b/inventory/setting.go
+@@ -369,6 +369,11 @@ var (
+ 	defaultResetMailBody  = `<html lang=[[ .Language ]] xmlns=http://www.w3.org/1999/xhtml xmlns:o=urn:schemas-microsoft-com:office:office xmlns:v=urn:schemas-microsoft-com:vml><title></title><meta charset=UTF-8><meta content="text/html; charset=UTF-8"http-equiv=Content-Type><!--[if !mso]>--><meta content="IE=edge"http-equiv=X-UA-Compatible><!--<![endif]--><meta content=""name=x-apple-disable-message-reformatting><meta content="target-densitydpi=device-dpi"name=viewport><meta content=true name=HandheldFriendly><meta content="width=device-width"name=viewport><meta content="telephone=no, date=no, address=no, email=no, url=no"name=format-detection><style>table{border-collapse:separate;table-layout:fixed;mso-table-lspace:0;mso-table-rspace:0}table td{border-collapse:collapse}.ExternalClass{width:100%}.ExternalClass,.ExternalClass div,.ExternalClass font,.ExternalClass p,.ExternalClass span,.ExternalClass td{line-height:100%}a,body,h1,h2,h3,li,p{-ms-text-size-adjust:100%;-webkit-text-size-adjust:100%}html{-webkit-text-size-adjust:none!important}#innerTable,body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}#innerTable img+div{display:none;display:none!important}img{Margin:0;padding:0;-ms-interpolation-mode:bicubic}a,h1,h2,h3,p{line-height:inherit;overflow-wrap:normal;white-space:normal;word-break:break-word}a{text-decoration:none}h1,h2,h3,p{min-width:100%!important;width:100%!important;max-width:100%!important;display:inline-block!important;border:0;padding:0;margin:0}a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;font-size:inherit!important;font-family:inherit!important;font-weight:inherit!important;line-height:inherit!important}u+#body a{color:inherit;text-decoration:none;font-size:inherit;font-family:inherit;font-weight:inherit;line-height:inherit}a[href^=mailto],a[href^=sms],a[href^=tel]{color:inherit;text-decoration:none}</style><style>@media (min-width:481px){.hd{display:none!important}}</style><style>@media (max-width:480px){.hm{display:none!important}}</style><style>@media (max-width:480px){.t41,.t46{mso-line-height-alt:0!important;line-height:0!important;display:none!important}.t42{padding:40px!important}.t44{border-radius:0!important;width:480px!important}.t15,.t39,.t9{width:398px!important}.t32{text-align:left!important}.t25{display:revert!important}.t27,.t31{vertical-align:top!important;width:auto!important;max-width:100%!important}}</style><!--[if !mso]>--><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Sofia+Sans:wght@700&family=Open+Sans:wght@400;500;600&display=swap"rel=stylesheet><!--<![endif]--><!--[if mso]><xml><o:officedocumentsettings><o:allowpng><o:pixelsperinch>96</o:pixelsperinch></o:officedocumentsettings></xml><![endif]--><body class=t49 id=body style=min-width:100%;Margin:0;padding:0;background-color:#fff><div style=background-color:#fff class=t48><table cellpadding=0 cellspacing=0 role=presentation align=center border=0 width=100%><tr><td class=t47 style=font-size:0;line-height:0;mso-line-height-rule:exactly;background-color:#fff align=center valign=top><!--[if mso]><v:background xmlns:v=urn:schemas-microsoft-com:vml fill=true stroke=false><v:fill color=#FFFFFF></v:background><![endif]--><table cellpadding=0 cellspacing=0 role=presentation align=center border=0 width=100% id=innerTable><tr><td><div style=mso-line-height-rule:exactly;mso-line-height-alt:50px;line-height:50px;font-size:1px;display:block class=t41>  </div><tr><td align=center><table cellpadding=0 cellspacing=0 role=presentation class=t45 style=Margin-left:auto;Margin-right:auto><tr><!--[if mso]><td class=t44 style="background-color:#fff;border:1px solid #ebebeb;overflow:hidden;width:600px;border-radius:12px 12px 12px 12px"width=600><![endif]--><!--[if !mso]>--><td class=t44 style="background-color:#fff;border:1px solid #ebebeb;overflow:hidden;width:600px;border-radius:12px 12px 12px 12px"><!--<![endif]--><table cellpadding=0 cellspacing=0 role=presentation class=t43 style=width:100% width=100%><tr><td class=t42 style="padding:44px 42px 32px 42px"><table cellpadding=0 cellspacing=0 role=presentation style=width:100%!important width=100%><tr><td align=left><table cellpadding=0 cellspacing=0 role=presentation class=t4 style=Margin-right:auto><tr><!--[if mso]><td class=t3 style=width:42px width=42><![endif]--><!--[if !mso]>--><td class=t3 style=width:100px><!--<![endif]--><table cellpadding=0 cellspacing=0 role=presentation class=t2 style=width:100% width=100%><tr><td class=t1><div style=font-size:0><a href="{{ .CommonContext.SiteUrl }}"><img alt=""class=t0 height=100 src="{{ .CommonContext.Logo.Normal }}"style=display:block;border:0;height:auto;width:100%;Margin:0;max-width:100%></a></div></table></table><tr><td><div style=mso-line-height-rule:exactly;mso-line-height-alt:22px;line-height:22px;font-size:1px;display:block class=t5>  </div><tr><td align=center><table cellpadding=0 cellspacing=0 role=presentation class=t10 style=Margin-left:auto;Margin-right:auto><tr><!--[if mso]><td class=t9 style="border-bottom:1px solid #eff1f4;width:514px"width=514><![endif]--><!--[if !mso]>--><td class=t9 style="border-bottom:1px solid #eff1f4;width:514px"><!--<![endif]--><table cellpadding=0 cellspacing=0 role=presentation class=t8 style=width:100% width=100%><tr><td class=t7 style="padding:0 0 18px 0"><h1 class=t6 style="margin:0;Margin:0;font-family:Montserrat,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;line-height:28px;font-weight:700;font-style:normal;font-size:24px;text-decoration:none;text-transform:none;letter-spacing:-1px;direction:ltr;color:#141414;text-align:left;mso-line-height-rule:exactly;mso-text-raise:1px">[[ .ResetTitle ]]</h1></table></table><tr><td><div style=mso-line-height-rule:exactly;mso-line-height-alt:18px;line-height:18px;font-size:1px;display:block class=t11>  </div><tr><td align=center><table cellpadding=0 cellspacing=0 role=presentation class=t16 style=Margin-left:auto;Margin-right:auto><tr><!--[if mso]><td class=t15 style=width:514px width=514><![endif]--><!--[if !mso]>--><td class=t15 style=width:514px><!--<![endif]--><table cellpadding=0 cellspacing=0 role=presentation class=t14 style=width:100% width=100%><tr><td class=t13><p class=t12 style="margin:0;Margin:0;font-family:Open Sans,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;line-height:25px;font-weight:400;font-style:normal;font-size:15px;text-decoration:none;text-transform:none;letter-spacing:-.1px;direction:ltr;color:#141414;text-align:left;mso-line-height-rule:exactly;mso-text-raise:3px">[[ .ResetDes ]]</table></table><tr><td><div style=mso-line-height-rule:exactly;mso-line-height-alt:24px;line-height:24px;font-size:1px;display:block class=t18>  </div><tr><td align=left><a href="{{ .Url }}"><table cellpadding=0 cellspacing=0 role=presentation class=t22 style=margin-right:auto><tr><!--[if mso]><td class=t21 style="background-color:#0666eb;overflow:hidden;width:auto;border-radius:40px 40px 40px 40px"><![endif]--><!--[if !mso]>--><td class=t21 style="background-color:#0666eb;overflow:hidden;width:auto;border-radius:40px 40px 40px 40px"><!--<![endif]--><table cellpadding=0 cellspacing=0 role=presentation class=t20 style=width:auto><tr><td class=t19 style="line-height:34px;mso-line-height-rule:exactly;mso-text-raise:5px;padding:0 23px 0 23px"><span class=t17 style="display:block;margin:0;Margin:0;font-family:Sofia Sans,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;line-height:34px;font-weight:700;font-style:normal;font-size:16px;text-decoration:none;text-transform:none;letter-spacing:-.2px;direction:ltr;color:#fff;mso-line-height-rule:exactly;mso-text-raise:5px">[[ .ResetButton ]]</span></table></table></a><tr><td><div style=mso-line-height-rule:exactly;mso-line-height-alt:40px;line-height:40px;font-size:1px;display:block class=t36>  </div><tr><td align=center><table cellpadding=0 cellspacing=0 role=presentation class=t40 style=Margin-left:auto;Margin-right:auto><tr><!--[if mso]><td class=t39 style="border-top:1px solid #dfe1e4;width:514px"width=514><![endif]--><!--[if !mso]>--><td class=t39 style="border-top:1px solid #dfe1e4;width:514px"><!--<![endif]--><table cellpadding=0 cellspacing=0 role=presentation class=t38 style=width:100% width=100%><tr><td class=t37 style="padding:24px 0 0 0"><div style=width:100%;text-align:left class=t35><div style=display:inline-block class=t34><table cellpadding=0 cellspacing=0 role=presentation class=t33 align=left valign=top><tr class=t32><td><td class=t27 valign=top><table cellpadding=0 cellspacing=0 role=presentation class=t26 style=width:auto width=100%><tr><td class=t24 style=background-color:#fff;line-height:20px;mso-line-height-rule:exactly;mso-text-raise:2px><span class=t23 style="margin:0;Margin:0;font-family:Open Sans,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;line-height:20px;font-weight:600;font-style:normal;font-size:14px;text-decoration:none;direction:ltr;color:#222;mso-line-height-rule:exactly;mso-text-raise:2px">{{ .CommonContext.SiteBasic.Name }}</span> <span class=t28 style="margin:0;Margin:0;font-family:Open Sans,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif;line-height:20px;font-weight:500;font-style:normal;font-size:14px;text-decoration:none;direction:ltr;color:#b4becc;mso-line-height-rule:exactly;mso-text-raise:2px;margin-left:8px">[[ .EmailIsAutoSend ]]</span><td class=t25 style=width:20px width=20></table><td></table></div></div></table></table></table></table></table><tr><td><div style=mso-line-height-rule:exactly;mso-line-height-alt:50px;line-height:50px;font-size:1px;display:block class=t46>  </div></table></table></div><div style="display:none;white-space:nowrap;font:15px courier;line-height:0"class=gmail-fix>                                                           </div>`
+ )
+ 
++var (
++	defaultReceiptMailBody = `<html lang=[[ .Language ]] xmlns=http://www.w3.org/1999/xhtml><head><meta charset=UTF-8><meta content="text/html; charset=UTF-8"http-equiv=Content-Type><meta content="width=device-width"name=viewport></head><body style="margin:0;padding:0;background-color:#f6f7f9;font-family:Open Sans,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif"><table cellpadding=0 cellspacing=0 role=presentation align=center border=0 width=100%><tr><td align=center style=padding:24px><table cellpadding=0 cellspacing=0 role=presentation align=center border=0 width=600 style="max-width:600px;background-color:#fff;border-radius:12px"><tr><td style="padding:32px 32px 16px"><a href="{{ .CommonContext.SiteUrl }}"><img alt="" height=48 src="{{ .CommonContext.Logo.Normal }}"style="display:block;border:0;height:auto;width:auto"></a></td></tr><tr><td style="padding:0 32px"><h1 style="margin:16px 0 8px;font-size:22px;line-height:28px;font-weight:700;color:#141414">[[ .ReceiptTitle ]]</h1><p style="margin:0 0 16px;font-size:14px;line-height:22px;color:#555">[[ .ReceiptDes ]]</p></td></tr><tr><td style="padding:0 32px 8px"><table cellpadding=0 cellspacing=0 role=presentation border=0 width=100% style="border-collapse:collapse;font-size:14px;line-height:20px;color:#222"><tr><td style="padding:4px 0">Order</td><td align=right style=padding:4px 0>{{ .Payment.TradeNo }}</td></tr><tr><td style="padding:4px 0">Product</td><td align=right style=padding:4px 0>{{ .Payment.Name }}</td></tr><tr><td style="padding:4px 0">Quantity</td><td align=right style=padding:4px 0>{{ .Payment.Qyt }}</td></tr><tr><td style="padding:4px 0">Unit price</td><td align=right style=padding:4px 0>{{ .Payment.PriceMark }}{{ .Payment.PriceOneUnit }}</td></tr><tr><td style="padding:4px 0">Total</td><td align=right style="padding:4px 0;font-weight:600">{{ .Payment.PriceMark }}{{ .Payment.PriceUnit }} {{ .Payment.PriceID }}</td></tr></table></td></tr><tr><td style="padding:16px 32px 24px"><div style="border-top:1px solid #dfe1e4;padding-top:16px;font-size:13px;color:#b4becc">{{ .CommonContext.SiteBasic.Name }} <span>[[ .EmailIsAutoSend ]]</span></div></td></tr></table></td></tr></table></body></html>`
++	defaultQuotaMailBody   = `<html lang=[[ .Language ]] xmlns=http://www.w3.org/1999/xhtml><head><meta charset=UTF-8><meta content="text/html; charset=UTF-8"http-equiv=Content-Type><meta content="width=device-width"name=viewport></head><body style="margin:0;padding:0;background-color:#f6f7f9;font-family:Open Sans,BlinkMacSystemFont,Segoe UI,Helvetica Neue,Arial,sans-serif"><table cellpadding=0 cellspacing=0 role=presentation align=center border=0 width=100%><tr><td align=center style=padding:24px><table cellpadding=0 cellspacing=0 role=presentation align=center border=0 width=600 style="max-width:600px;background-color:#fff;border-radius:12px"><tr><td style="padding:32px 32px 16px"><a href="{{ .CommonContext.SiteUrl }}"><img alt="" height=48 src="{{ .CommonContext.Logo.Normal }}"style="display:block;border:0;height:auto;width:auto"></a></td></tr><tr><td style="padding:0 32px"><h1 style="margin:16px 0 8px;font-size:22px;line-height:28px;font-weight:700;color:#141414">[[ .QuotaTitle ]]</h1><p style="margin:0 0 16px;font-size:14px;line-height:22px;color:#555">[[ .QuotaDes ]]</p><p style="margin:0 0 8px;font-size:14px;line-height:22px;color:#222">Account: {{ .User.Nick }} ({{ .User.Email }})</p><p style="margin:0 0 8px;font-size:14px;line-height:22px;color:#222">Tolerance period: {{ .Days }} days.</p></td></tr><tr><td style="padding:16px 32px 24px"><div style="border-top:1px solid #dfe1e4;padding-top:16px;font-size:13px;color:#b4becc">{{ .CommonContext.SiteBasic.Name }} <span>[[ .EmailIsAutoSend ]]</span></div></td></tr></table></td></tr></table></body></html>`
++)
++
+ type MailTemplateContent struct {
+ 	Language        string
+ 	EmailIsAutoSend string // Translation of `此邮件由系统自动发送。`
+@@ -380,6 +385,12 @@ type MailTemplateContent struct {
+ 	ResetTitle  string // Translation of `重设密码`
+ 	ResetDes    string // Translation of `请点击下方按钮重设你的密码，此链接有效期为 1 小时。`
+ 	ResetButton string // Translation of `重设密码`
++
++	ReceiptTitle string // Translation of `支付回执`
++	ReceiptDes   string // Translation of `感谢您的支付，以下是本次订单的详情。`
++
++	QuotaTitle string // Translation of `存储空间超限`
++	QuotaDes   string // Translation of `你的存储空间已超出所属用户组配额，请清理文件或升级配额后再继续上传。`
+ }
+ 
+ var mailTemplateContents = []MailTemplateContent{
+@@ -392,6 +403,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "Reset your password",
+ 		ResetDes:        "Please click the button below to reset your password. This link is valid for 1 hour.",
+ 		ResetButton:     "Reset",
++		ReceiptTitle:    "Payment receipt",
++		ReceiptDes:      "Thanks for your payment. The details of your order are listed below.",
++		QuotaTitle:      "Storage quota exceeded",
++		QuotaDes:        "Your storage usage has exceeded the quota of your group. Clean up your files or increase the quota to continue uploading.",
+ 	},
+ 	{
+ 		Language:        "zh-CN",
+@@ -402,6 +417,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "重设密码",
+ 		ResetDes:        "请点击下方按钮重设你的密码，此链接有效期为 1 小时。",
+ 		ResetButton:     "重设密码",
++		ReceiptTitle:    "支付回执",
++		ReceiptDes:      "感谢您的支付，以下是本次订单的详情。",
++		QuotaTitle:      "存储空间超限",
++		QuotaDes:        "你的存储空间已超出所属用户组配额，请清理文件或升级配额后再继续上传。",
+ 	},
+ 	{
+ 		Language:        "zh-TW",
+@@ -412,6 +431,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "重設密碼",
+ 		ResetDes:        "請點擊下方按鈕重設你的密碼，此連結有效期為 1 小時。",
+ 		ResetButton:     "重設密碼",
++		ReceiptTitle:    "付款收據",
++		ReceiptDes:      "感謝你的付款，以下為本次訂單的詳細資料。",
++		QuotaTitle:      "儲存空間超限",
++		QuotaDes:        "你的儲存空間已超出所屬使用者群組配額，請清理檔案或升級配額後再繼續上傳。",
+ 	},
+ 	{
+ 		Language:        "de-DE",
+@@ -422,6 +445,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "Passwort zurücksetzen",
+ 		ResetDes:        "Bitte klicken Sie auf die Schaltfläche unten, um Ihr Passwort zurückzusetzen. Dieser Link ist 1 Stunde lang gültig.",
+ 		ResetButton:     "Passwort zurücksetzen",
++		ReceiptTitle:    "Zahlungsbeleg",
++		ReceiptDes:      "Vielen Dank für deine Zahlung. Die Details deiner Bestellung findest du unten.",
++		QuotaTitle:      "Speicherkontingent überschritten",
++		QuotaDes:        "Dein Speicherverbrauch hat das Kontingent deiner Benutzergruppe überschritten. Bereinige deine Dateien oder erweitere das Kontingent, um weiter hochladen zu können.",
+ 	},
+ 	{
+ 		Language:        "es-ES",
+@@ -432,6 +459,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "Restablecer tu contraseña",
+ 		ResetDes:        "Por favor, haz clic en el botón de abajo para restablecer tu contraseña. Este enlace es válido por 1 hora.",
+ 		ResetButton:     "Restablecer",
++		ReceiptTitle:    "Recibo de pago",
++		ReceiptDes:      "Gracias por tu pago. Los detalles de tu pedido se muestran a continuación.",
++		QuotaTitle:      "Cuota de almacenamiento excedida",
++		QuotaDes:        "Tu uso de almacenamiento ha superado la cuota de tu grupo. Libera espacio o amplía la cuota para seguir subiendo archivos.",
+ 	},
+ 	{
+ 		Language:        "fr-FR",
+@@ -442,6 +473,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "Réinitialiser votre mot de passe",
+ 		ResetDes:        "Veuillez cliquer sur le bouton ci-dessous pour réinitialiser votre mot de passe. Ce lien est valable 1 heure.",
+ 		ResetButton:     "Réinitialiser",
++		ReceiptTitle:    "Reçu de paiement",
++		ReceiptDes:      "Merci pour votre paiement. Les détails de votre commande sont listés ci-dessous.",
++		QuotaTitle:      "Quota de stockage dépassé",
++		QuotaDes:        "Votre espace de stockage a dépassé le quota de votre groupe. Libérez de l'espace ou augmentez le quota pour continuer à téléverser.",
+ 	},
+ 	{
+ 		Language:        "it-IT",
+@@ -452,6 +487,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "Reimposta la tua password",
+ 		ResetDes:        "Per favore, clicca sul pulsante qui sotto per reimpostare la tua password. Questo link è valido per 1 ora.",
+ 		ResetButton:     "Reimposta",
++		ReceiptTitle:    "Ricevuta di pagamento",
++		ReceiptDes:      "Grazie per il tuo pagamento. I dettagli del tuo ordine sono elencati di seguito.",
++		QuotaTitle:      "Quota di archiviazione superata",
++		QuotaDes:        "Lo spazio di archiviazione ha superato la quota del tuo gruppo. Libera spazio o aumenta la quota per continuare a caricare file.",
+ 	},
+ 	{
+ 		Language:        "ja-JP",
+@@ -462,6 +501,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "パスワードをリセットする",
+ 		ResetDes:        "以下のボタンをクリックしてパスワードをリセットしてください。このリンクは1時間有効です。",
+ 		ResetButton:     "リセットする",
++		ReceiptTitle:    "お支払い明細",
++		ReceiptDes:      "お支払いありがとうございます。ご注文の詳細は以下のとおりです。",
++		QuotaTitle:      "ストレージ容量超過",
++		QuotaDes:        "ストレージ使用量が所属グループの割り当てを超えました。整理するか、割り当てを増やしてアップロードを継続してください。",
+ 	},
+ 	{
+ 		Language:        "ko-KR",
+@@ -472,6 +515,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "비밀번호 재설정",
+ 		ResetDes:        "아래 버튼을 클릭하여 비밀번호를 재설정하세요. 이 링크는 1시간 동안 유효합니다.",
+ 		ResetButton:     "비밀번호 재설정",
++		ReceiptTitle:    "결제 영수증",
++		ReceiptDes:      "결제해 주셔서 감사합니다. 주문 상세 정보는 아래와 같습니다.",
++		QuotaTitle:      "저장 공간 한도 초과",
++		QuotaDes:        "저장 공간 사용량이 소속 그룹의 할당량을 초과했습니다. 정리하거나 할당량을 늘린 후 다시 업로드해 주세요.",
+ 	},
+ 	{
+ 		Language:        "pt-BR",
+@@ -482,6 +529,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "Redefinir sua senha",
+ 		ResetDes:        "Por favor, clique no botão abaixo para redefinir sua senha. Este link é válido por 1 hora.",
+ 		ResetButton:     "Redefinir",
++		ReceiptTitle:    "Recibo de pagamento",
++		ReceiptDes:      "Obrigado pelo seu pagamento. Os detalhes do seu pedido estão listados abaixo.",
++		QuotaTitle:      "Cota de armazenamento excedida",
++		QuotaDes:        "Seu uso de armazenamento excedeu a cota do seu grupo. Libere espaço ou aumente a cota para continuar enviando arquivos.",
+ 	},
+ 	{
+ 		Language:        "ru-RU",
+@@ -492,6 +543,10 @@ var mailTemplateContents = []MailTemplateContent{
+ 		ResetTitle:      "Сбросить ваш пароль",
+ 		ResetDes:        "Пожалуйста, нажмите кнопку ниже, чтобы сбросить ваш пароль. Эта ссылка действительна в течение 1 часа.",
+ 		ResetButton:     "Сбросить пароль",
++		ReceiptTitle:    "Квитанция об оплате",
++		ReceiptDes:      "Спасибо за оплату. Детали вашего заказа приведены ниже.",
++		QuotaTitle:      "Квота хранилища исчерпана",
++		QuotaDes:        "Использование хранилища превысило квоту вашей группы. Освободите место или увеличьте квоту, чтобы продолжать загружать файлы.",
+ 	},
+ }
+ 
+@@ -701,6 +756,7 @@ var DefaultSettings = map[string]string{
+ 	"fts_chunk_size":                             "2000",
+ 	"viewer_default_apps":                        "{}",
+ 	"expose_user_email":                          "1",
++	"exceed_tolerance_days":                      "30",
+ }
+ 
+ var RedactedSettings = map[string]struct{}{
+@@ -767,6 +823,44 @@ func init() {
+ 	}
+ 	DefaultSettings["mail_reset_template"] = string(mailResetTemplates)
+ 
++	receiptMails := []map[string]string{}
++	for _, langContents := range mailTemplateContents {
++		receiptMails = append(receiptMails, map[string]string{
++			"language": langContents.Language,
++			"title":    "[{{ .CommonContext.SiteBasic.Name }}] " + langContents.ReceiptTitle,
++			"body": util.Replace(map[string]string{
++				"[[ .Language ]]":        langContents.Language,
++				"[[ .ReceiptTitle ]]":    langContents.ReceiptTitle,
++				"[[ .ReceiptDes ]]":      langContents.ReceiptDes,
++				"[[ .EmailIsAutoSend ]]": langContents.EmailIsAutoSend,
++			}, defaultReceiptMailBody),
++		})
++	}
++	mailReceiptTemplates, err := json.Marshal(receiptMails)
++	if err != nil {
++		panic(err)
++	}
++	DefaultSettings["mail_receipt_template"] = string(mailReceiptTemplates)
++
++	quotaMails := []map[string]string{}
++	for _, langContents := range mailTemplateContents {
++		quotaMails = append(quotaMails, map[string]string{
++			"language": langContents.Language,
++			"title":    "[{{ .CommonContext.SiteBasic.Name }}] " + langContents.QuotaTitle,
++			"body": util.Replace(map[string]string{
++				"[[ .Language ]]":        langContents.Language,
++				"[[ .QuotaTitle ]]":      langContents.QuotaTitle,
++				"[[ .QuotaDes ]]":        langContents.QuotaDes,
++				"[[ .EmailIsAutoSend ]]": langContents.EmailIsAutoSend,
++			}, defaultQuotaMailBody),
++		})
++	}
++	mailQuotaTemplates, err := json.Marshal(quotaMails)
++	if err != nil {
++		panic(err)
++	}
++	DefaultSettings["mail_exceed_quota_template"] = string(mailQuotaTemplates)
++
+ 	key := make([]byte, 32)
+ 	if _, err := io.ReadFull(rand.Reader, key); err != nil {
+ 		panic(err)
+diff --git a/inventory/types/types.go b/inventory/types/types.go
+index e58426a..83c149c 100644
+--- a/inventory/types/types.go
++++ b/inventory/types/types.go
+@@ -114,6 +114,16 @@ type (
+ 		ChunkConcurrency int `json:"chunk_concurrency,omitempty"`
+ 		// Whether to enable file encryption.
+ 		Encryption bool `json:"encryption,omitempty"`
++		// LoadBalanceChildren the child policies and their weights of a load balance policy.
++		LoadBalanceChildren []PolicyChildSetting `json:"load_balance_children,omitempty"`
++	}
++
++	// PolicyChildSetting describes a child policy of a load balance policy.
++	PolicyChildSetting struct {
++		// ID the ID of the child policy.
++		ID int64 `json:"id"`
++		// Weight the relative weight of the child policy.
++		Weight int64 `json:"weight"`
+ 	}
+ 
+ 	FileType         int
+@@ -356,17 +366,18 @@ const (
+ )
+ 
+ const (
+-	PolicyTypeLocal  = "local"
+-	PolicyTypeQiniu  = "qiniu"
+-	PolicyTypeUpyun  = "upyun"
+-	PolicyTypeOss    = "oss"
+-	PolicyTypeCos    = "cos"
+-	PolicyTypeS3     = "s3"
+-	PolicyTypeKs3    = "ks3"
+-	PolicyTypeOd     = "onedrive"
+-	PolicyTypeRemote = "remote"
+-	PolicyTypeObs    = "obs"
+-	PolicyTypeBaidu  = "baidu"
++	PolicyTypeLocal       = "local"
++	PolicyTypeQiniu       = "qiniu"
++	PolicyTypeUpyun       = "upyun"
++	PolicyTypeOss         = "oss"
++	PolicyTypeCos         = "cos"
++	PolicyTypeS3          = "s3"
++	PolicyTypeKs3         = "ks3"
++	PolicyTypeOd          = "onedrive"
++	PolicyTypeRemote      = "remote"
++	PolicyTypeObs         = "obs"
++	PolicyTypeBaidu       = "baidu"
++	PolicyTypeLoadBalance = "load_balance"
+ )
+ 
+ const (
+diff --git a/pkg/email/template.go b/pkg/email/template.go
+index 5813e89..329b6b3 100644
+--- a/pkg/email/template.go
++++ b/pkg/email/template.go
+@@ -109,6 +109,123 @@ func NewActivationEmail(ctx context.Context, settings setting.Provider, user *en
+ 	return resTitle.String(), resBody.String(), nil
+ }
+ 
++// PaymentInfo carries the order details rendered by payment receipt emails.
++type PaymentInfo struct {
++	ID           int64
++	Name         string
++	PriceID      string // Currency code, e.g. "USD".
++	PriceMark    string // Currency symbol, e.g. "$".
++	PriceOneUnit string // Price of a single unit.
++	PriceUnit    string // Total price of the order.
++	Qyt          int64  // Quantity of units.
++	TradeNo      string
++}
++
++// ReceiptContext used for variables in payment receipt email
++type ReceiptContext struct {
++	*CommonContext
++	Payment PaymentInfo
++}
++
++// NewReceiptEmail generates payment receipt email from template
++func NewReceiptEmail(ctx context.Context, settings setting.Provider, user *ent.User, payment PaymentInfo) (string, string, error) {
++	templates := settings.ReceiptEmailTemplate(ctx)
++	if len(templates) == 0 {
++		return "", "", fmt.Errorf("receipt email template not configured")
++	}
++
++	selected := selectTemplate(templates, user)
++	receiptCtx := ReceiptContext{
++		CommonContext: commonContext(ctx, settings),
++		Payment:       payment,
++	}
++
++	tmplTitle, err := template.New("receiptTitle").Parse(selected.Title)
++	if err != nil {
++		return "", "", fmt.Errorf("failed to parse email title: %w", err)
++	}
++
++	var resTitle strings.Builder
++	err = tmplTitle.Execute(&resTitle, receiptCtx.templateData())
++	if err != nil {
++		return "", "", fmt.Errorf("failed to execute email title: %w", err)
++	}
++
++	tmplBody, err := template.New("receiptBody").Parse(selected.Body)
++	if err != nil {
++		return "", "", fmt.Errorf("failed to parse email template: %w", err)
++	}
++
++	var resBody strings.Builder
++	err = tmplBody.Execute(&resBody, receiptCtx.templateData())
++	if err != nil {
++		return "", "", fmt.Errorf("failed to execute email template: %w", err)
++	}
++
++	return resTitle.String(), resBody.String(), nil
++}
++
++func (c ReceiptContext) templateData() map[string]any {
++	return map[string]any{
++		"CommonContext": c.CommonContext.templateData(),
++		"Payment":       c.Payment,
++	}
++}
++
++// QuotaContext used for variables in storage quota exceeded email
++type QuotaContext struct {
++	*CommonContext
++	User *ent.User
++	Days int
++}
++
++// NewQuotaEmail generates storage quota exceeded email from template
++func NewQuotaEmail(ctx context.Context, settings setting.Provider, user *ent.User, days int) (string, string, error) {
++	templates := settings.QuotaEmailTemplate(ctx)
++	if len(templates) == 0 {
++		return "", "", fmt.Errorf("quota email template not configured")
++	}
++
++	selected := selectTemplate(templates, user)
++	quotaCtx := QuotaContext{
++		CommonContext: commonContext(ctx, settings),
++		User:          user,
++		Days:          days,
++	}
++
++	tmplTitle, err := template.New("quotaTitle").Parse(selected.Title)
++	if err != nil {
++		return "", "", fmt.Errorf("failed to parse email title: %w", err)
++	}
++
++	var resTitle strings.Builder
++	err = tmplTitle.Execute(&resTitle, quotaCtx.templateData())
++	if err != nil {
++		return "", "", fmt.Errorf("failed to execute email title: %w", err)
++	}
++
++	tmplBody, err := template.New("quotaBody").Parse(selected.Body)
++	if err != nil {
++		return "", "", fmt.Errorf("failed to parse email template: %w", err)
++	}
++
++	var resBody strings.Builder
++	err = tmplBody.Execute(&resBody, quotaCtx.templateData())
++	if err != nil {
++		return "", "", fmt.Errorf("failed to execute email template: %w", err)
++	}
++
++	return resTitle.String(), resBody.String(), nil
++}
++
++func (c QuotaContext) templateData() map[string]any {
++	return map[string]any{
++		"CommonContext": c.CommonContext.templateData(),
++		"User":          c.User,
++		"Days":          c.Days,
++	}
++}
++
+ func commonContext(ctx context.Context, settings setting.Provider) *CommonContext {
+ 	logo := settings.Logo(ctx)
+ 	siteUrl := settings.SiteURL(ctx)
+diff --git a/pkg/filemanager/fs/dbfs/dbfs.go b/pkg/filemanager/fs/dbfs/dbfs.go
+index 1b37929..ebd1434 100644
+--- a/pkg/filemanager/fs/dbfs/dbfs.go
++++ b/pkg/filemanager/fs/dbfs/dbfs.go
+@@ -14,6 +14,7 @@ import (
+ 	"github.com/cloudreve/Cloudreve/v4/inventory"
+ 	"github.com/cloudreve/Cloudreve/v4/inventory/types"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/cache"
++	"github.com/cloudreve/Cloudreve/v4/pkg/email"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/encrypt"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/eventhub"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/fs"
+@@ -45,7 +46,8 @@ type (
+ func NewDatabaseFS(u *ent.User, fileClient inventory.FileClient, shareClient inventory.ShareClient,
+ 	l logging.Logger, ls lock.LockSystem, settingClient setting.Provider,
+ 	storagePolicyClient inventory.StoragePolicyClient, hasher hashid.Encoder, userClient inventory.UserClient,
+-	cache, stateKv cache.Driver, directLinkClient inventory.DirectLinkClient, encryptorFactory encrypt.CryptorFactory, eventHub eventhub.EventHub) fs.FileSystem {
++	cache, stateKv cache.Driver, directLinkClient inventory.DirectLinkClient, encryptorFactory encrypt.CryptorFactory,
++	eventHub eventhub.EventHub, emailDriver email.Driver) fs.FileSystem {
+ 	return &DBFS{
+ 		user:                u,
+ 		navigators:          make(map[string]Navigator),
+@@ -62,6 +64,7 @@ func NewDatabaseFS(u *ent.User, fileClient inventory.FileClient, shareClient inv
+ 		directLinkClient:    directLinkClient,
+ 		encryptorFactory:    encryptorFactory,
+ 		eventHub:            eventHub,
++		email:               emailDriver,
+ 	}
+ }
+ 
+@@ -83,6 +86,7 @@ type DBFS struct {
+ 	shareWriteAuth      bool
+ 	encryptorFactory    encrypt.CryptorFactory
+ 	eventHub            eventhub.EventHub
++	email               email.Driver
+ }
+ 
+ func (f *DBFS) Recycle() {
+@@ -303,9 +307,53 @@ func (f *DBFS) CreateEntity(ctx context.Context, file fs.File, policy *ent.Stora
+ 		return nil, serializer.NewError(serializer.CodeDBError, "Failed to commit create change", err)
+ 	}
+ 
++	f.notifyQuotaExceeded(ctx)
++
+ 	return fs.NewEntity(entity), nil
+ }
+ 
++// notifyQuotaExceeded sends a best-effort quota exceeded email once per day
++// when the current user's storage usage reaches or exceeds their group quota.
++func (f *DBFS) notifyQuotaExceeded(ctx context.Context) {
++	if f.email == nil || f.user == nil {
++		return
++	}
++
++	// Refresh the user so the storage usage committed by this request is
++	// reflected in the check below.
++	if refreshed, err := f.userClient.GetLoginUserByID(ctx, f.user.ID); err == nil && refreshed != nil {
++		f.user = refreshed
++	}
++
++	group := f.user.Edges.Group
++	if group == nil {
++		return
++	}
++	if group.MaxStorage <= 0 || f.user.Storage < group.MaxStorage {
++		return
++	}
++
++	cacheKey := fmt.Sprintf("quota_exceed_notified_%d", f.user.ID)
++	if _, notified := f.cache.Get(cacheKey); notified {
++		return
++	}
++
++	title, body, err := email.NewQuotaEmail(ctx, f.settingClient, f.user, f.settingClient.ExceedToleranceDays(ctx))
++	if err != nil {
++		f.l.Warning("Failed to build quota exceeded email: %v", err)
++		return
++	}
++
++	if err := f.email.Send(ctx, f.user.Email, title, body); err != nil {
++		f.l.Warning("Failed to send quota exceeded email: %v", err)
++		return
++	}
++
++	if err := f.cache.Set(cacheKey, true, 24*3600); err != nil {
++		f.l.Warning("Failed to cache quota exceeded notification: %v", err)
++	}
++}
++
+ func (f *DBFS) SharedAddressTranslation(ctx context.Context, path *fs.URI, opts ...fs.Option) (fs.File, *fs.URI, error) {
+ 	o := newDbfsOption()
+ 	for _, opt := range opts {
+diff --git a/pkg/filemanager/fs/dbfs/upload.go b/pkg/filemanager/fs/dbfs/upload.go
+index b5c0b5d..cb17e20 100644
+--- a/pkg/filemanager/fs/dbfs/upload.go
++++ b/pkg/filemanager/fs/dbfs/upload.go
+@@ -5,6 +5,7 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"math"
++	"math/rand"
+ 	"path"
+ 	"time"
+ 
+@@ -18,6 +19,50 @@ import (
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/util"
+ )
+ 
++// resolveLoadBalancePolicy picks a concrete child policy from a load balance
++// policy using weighted random selection, mirroring the dispatch the web
++// client performs before handing a task to the uploader.
++func (f *DBFS) resolveLoadBalancePolicy(ctx context.Context, lbPolicy *ent.StoragePolicy) (*ent.StoragePolicy, error) {
++	var children []types.PolicyChildSetting
++	if lbPolicy.Settings != nil {
++		children = lbPolicy.Settings.LoadBalanceChildren
++	}
++
++	var total int64
++	for _, child := range children {
++		if child.Weight > 0 {
++			total += child.Weight
++		}
++	}
++	if total <= 0 {
++		return nil, serializer.NewError(serializer.CodeInternalSetting, fmt.Sprintf("Load balance policy %q has no usable children", lbPolicy.Name), nil)
++	}
++
++	roll := rand.Int63n(total)
++	chosen := int64(0)
++	for _, child := range children {
++		if child.Weight <= 0 {
++			continue
++		}
++		roll -= child.Weight
++		if roll < 0 {
++			chosen = child.ID
++			break
++		}
++	}
++	if chosen == 0 {
++		// Fallback to the last weighted child, mirroring the web client.
++		for i := len(children) - 1; i >= 0; i-- {
++			if children[i].Weight > 0 {
++				chosen = children[i].ID
++				break
++			}
++		}
++	}
++
++	return f.storagePolicyClient.GetPolicyByID(ctx, int(chosen))
++}
++
+ func (f *DBFS) PreValidateUpload(ctx context.Context, dst *fs.URI, files ...fs.PreValidateFile) error {
+ 	// Get navigator
+ 	navigator, err := f.getNavigator(ctx, dst, NavigatorCapabilityUploadFile, NavigatorCapabilityLockFile)
+@@ -135,6 +180,15 @@ func (f *DBFS) PrepareUpload(ctx context.Context, req *fs.UploadRequest, opts ..
+ 		return nil, err
+ 	}
+ 
++	// Resolve a load balance policy to a concrete child policy so the upload
++	// proceeds with a real storage driver, mirroring the web client dispatch.
++	if policy != nil && policy.Type == types.PolicyTypeLoadBalance {
++		policy, err = f.resolveLoadBalancePolicy(ctx, policy)
++		if err != nil {
++			return nil, err
++		}
++	}
++
+ 	// Encryption setting
+ 	var (
+ 		encryptMetadata *types.EncryptMetadata
+@@ -247,6 +301,11 @@ func (f *DBFS) PrepareUpload(ctx context.Context, req *fs.UploadRequest, opts ..
+ 		return nil, serializer.NewError(serializer.CodeDBError, "Failed to commit file upload preparation", err)
+ 	}
+ 
++	// Best-effort: notify the user once per day when this upload reached or
++	// exceeded the group quota. Overwrite uploads also trigger the hook inside
++	// CreateEntity; the deduplication cache makes the double call safe.
++	f.notifyQuotaExceeded(ctx)
++
+ 	session := &fs.UploadSession{
+ 		Props: &fs.UploadProps{
+ 			Uri:                 req.Props.Uri,
+diff --git a/pkg/filemanager/manager/manager.go b/pkg/filemanager/manager/manager.go
+index 20f0d4f..a39ca61 100644
+--- a/pkg/filemanager/manager/manager.go
++++ b/pkg/filemanager/manager/manager.go
+@@ -168,7 +168,7 @@ func NewFileManager(dep dependency.Dep, u *ent.User) FileManager {
+ 		settings: dep.SettingProvider(),
+ 		fs: dbfs.NewDatabaseFS(u, dep.FileClient(), dep.ShareClient(), dep.Logger(), dep.LockSystem(),
+ 			dep.SettingProvider(), dep.StoragePolicyClient(), dep.HashIDEncoder(), dep.UserClient(), dep.KV(), dep.NavigatorStateKV(),
+-			dep.DirectLinkClient(), dep.EncryptorFactory(context.TODO()), dep.EventHub()),
++			dep.DirectLinkClient(), dep.EncryptorFactory(context.TODO()), dep.EventHub(), dep.EmailClient(context.TODO())),
+ 		kv:           dep.KV(),
+ 		config:       config,
+ 		auth:         dep.GeneralAuth(),
+diff --git a/pkg/setting/provider.go b/pkg/setting/provider.go
+index 0e26d5e..62bfb45 100644
+--- a/pkg/setting/provider.go
++++ b/pkg/setting/provider.go
+@@ -56,6 +56,13 @@ type (
+ 		ActivationEmailTemplate(ctx context.Context) []EmailTemplate
+ 		// ResetEmailTemplate returns the email template for reset password.
+ 		ResetEmailTemplate(ctx context.Context) []EmailTemplate
++		// ReceiptEmailTemplate returns the email template for payment receipt.
++		ReceiptEmailTemplate(ctx context.Context) []EmailTemplate
++		// QuotaEmailTemplate returns the email template for storage quota exceeded.
++		QuotaEmailTemplate(ctx context.Context) []EmailTemplate
++		// ExceedToleranceDays returns how many days storage usage may exceed the
++		// group quota before the quota exceeded email is sent.
++		ExceedToleranceDays(ctx context.Context) int
+ 		// TokenAuth returns token based auth related settings.
+ 		TokenAuth(ctx context.Context) *TokenAuth
+ 		// HashIDSalt returns the salt used for hash ID generation.
+@@ -744,6 +751,30 @@ func (s *settingProvider) ActivationEmailTemplate(ctx context.Context) []EmailTe
+ 	return templates
+ }
+ 
++func (s *settingProvider) ReceiptEmailTemplate(ctx context.Context) []EmailTemplate {
++	src := s.getString(ctx, "mail_receipt_template", "[]")
++	var templates []EmailTemplate
++	if err := json.Unmarshal([]byte(src), &templates); err != nil {
++		return []EmailTemplate{}
++	}
++
++	return templates
++}
++
++func (s *settingProvider) QuotaEmailTemplate(ctx context.Context) []EmailTemplate {
++	src := s.getString(ctx, "mail_exceed_quota_template", "[]")
++	var templates []EmailTemplate
++	if err := json.Unmarshal([]byte(src), &templates); err != nil {
++		return []EmailTemplate{}
++	}
++
++	return templates
++}
++
++func (s *settingProvider) ExceedToleranceDays(ctx context.Context) int {
++	return s.getInt(ctx, "exceed_tolerance_days", 30)
++}
++
+ func (s *settingProvider) SecretKey(ctx context.Context) string {
+ 	return s.getString(ctx, "secret_key", "")
+ }
+diff --git a/routers/controllers/vas.go b/routers/controllers/vas.go
+index 9e7da34..c35230c 100644
+--- a/routers/controllers/vas.go
++++ b/routers/controllers/vas.go
+@@ -10,6 +10,7 @@ import (
+ 	"github.com/cloudreve/Cloudreve/v4/ent"
+ 	entshare "github.com/cloudreve/Cloudreve/v4/ent/share"
+ 	"github.com/cloudreve/Cloudreve/v4/inventory"
++	"github.com/cloudreve/Cloudreve/v4/pkg/email"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/hashid"
+ 	"github.com/cloudreve/Cloudreve/v4/pkg/serializer"
+ 	"github.com/gin-gonic/gin"
+@@ -358,6 +359,9 @@ func VasPayOrder(c *gin.Context) {
+ 		vasFail(c, serializer.CodeDBError, "Failed to commit payment")
+ 		return
+ 	}
++
++	sendVasReceiptEmail(c, dep, cfg, orders[idx], updated)
++
+ 	credit := 0
+ 	if updated.Settings != nil {
+ 		credit = updated.Settings.Credit
+@@ -365,6 +369,49 @@ func VasPayOrder(c *gin.Context) {
+ 	c.JSON(200, serializer.Response{Data: gin.H{"order": orders[idx], "credit": credit}})
+ }
+ 
++// sendVasReceiptEmail sends a payment receipt email for a paid order. It is
++// best-effort: failures are logged and never fail the payment request.
++func sendVasReceiptEmail(c *gin.Context, dep dependency.Dep, cfg inventory.VasConfig, order inventory.VasOrder, user *ent.User) {
++	recipient := order.UserEmail
++	if recipient == "" && user != nil {
++		recipient = user.Email
++	}
++	if recipient == "" {
++		return
++	}
++
++	currencyUnit := cfg.CurrencyUnit
++	if currencyUnit <= 0 {
++		currencyUnit = 100
++	}
++
++	payment := email.PaymentInfo{
++		ID:        int64(order.ID),
++		Name:      order.ProductName,
++		PriceMark: cfg.CurrencySymbol,
++		Qyt:       int64(order.Credits),
++		TradeNo:   order.TradeNo,
++	}
++	payment.PriceID = order.Currency
++	if payment.PriceID == "" {
++		payment.PriceID = cfg.CurrencyCode
++	}
++	if order.Credits > 0 {
++		payment.PriceOneUnit = strconv.FormatFloat(float64(order.Amount)/float64(order.Credits)/float64(currencyUnit), 'f', 2, 64)
++	}
++	payment.PriceUnit = strconv.FormatFloat(float64(order.Amount)/float64(currencyUnit), 'f', 2, 64)
++
++	title, body, err := email.NewReceiptEmail(c, dep.SettingProvider(), user, payment)
++	if err != nil {
++		dep.Logger().Warning("Failed to build receipt email for order %d: %v", order.ID, err)
++		return
++	}
++
++	if err := dep.EmailClient(c).Send(c, recipient, title, body); err != nil {
++		dep.Logger().Warning("Failed to send receipt email for order %d: %v", order.ID, err)
++	}
++}
++
+ // Admin gift code management
+ 
+ type vasGenerateGiftCodesRequest struct {
+diff --git a/service/admin/policy.go b/service/admin/policy.go
+index d568cd9..297c72e 100644
+--- a/service/admin/policy.go
++++ b/service/admin/policy.go
+@@ -37,6 +37,31 @@ type PathTestService struct {
+ 	Path string `json:"path" binding:"required"`
+ }
+ 
++// validateLoadBalanceChildren verifies that a load balance policy only
++// references existing child policies and does not nest load balance policies.
++func validateLoadBalanceChildren(c *gin.Context, storagePolicyClient inventory.StoragePolicyClient, policy *ent.StoragePolicy) error {
++	if policy == nil || policy.Type != types.PolicyTypeLoadBalance || policy.Settings == nil {
++		return nil
++	}
++
++	for _, child := range policy.Settings.LoadBalanceChildren {
++		if child.ID <= 0 {
++			return serializer.NewError(serializer.CodeParamErr, fmt.Sprintf("Load balance child ID %d is invalid", child.ID), nil)
++		}
++
++		childPolicy, err := storagePolicyClient.GetPolicyByID(c, int(child.ID))
++		if err != nil || childPolicy == nil {
++			return serializer.NewError(serializer.CodeParamErr, fmt.Sprintf("Load balance child policy %d does not exist", child.ID), err)
++		}
++
++		if childPolicy.Type == types.PolicyTypeLoadBalance {
++			return serializer.NewError(serializer.CodeParamErr, fmt.Sprintf("Load balance child policy %d must not be a load balance policy", child.ID), nil)
++		}
++	}
++
++	return nil
++}
++
+ // SlaveTestService 从机测试服务
+ type SlaveTestService struct {
+ 	Secret string `json:"secret" binding:"required"`
+@@ -298,6 +323,10 @@ func (service *CreateStoragePolicyService) Create(c *gin.Context) (*GetStoragePo
+ 		}
+ 	}
+ 
++	if err := validateLoadBalanceChildren(c, storagePolicyClient, service.Policy); err != nil {
++		return nil, err
++	}
++
+ 	service.Policy.ID = 0
+ 	policy, err := storagePolicyClient.Upsert(c, service.Policy)
+ 	if err != nil {
+@@ -328,6 +357,9 @@ func (service *UpdateStoragePolicyService) Update(c *gin.Context) (*GetStoragePo
+ 	}
+ 
+ 	service.Policy.ID = idInt
++	if err := validateLoadBalanceChildren(c, storagePolicyClient, service.Policy); err != nil {
++		return nil, err
++	}
+ 	if service.Policy.Type == types.PolicyTypeBaidu {
+ 		if service.Policy.Settings == nil {
+ 			service.Policy.Settings = &types.PolicySetting{}
+diff --git a/service/explorer/response.go b/service/explorer/response.go
+index 51c2023..5c0f5da 100644
+--- a/service/explorer/response.go
++++ b/service/explorer/response.go
+@@ -294,17 +294,24 @@ type DirectLink struct {
+ }
+ 
+ type StoragePolicy struct {
+-	ID                string           `json:"id"`
+-	Name              string           `json:"name"`
+-	AllowedSuffix     []string         `json:"allowed_suffix,omitempty"`
+-	DeniedSuffix      []string         `json:"denied_suffix,omitempty"`
+-	AllowedNameRegexp string           `json:"allowed_name_regexp,omitempty"`
+-	DeniedNameRegexp  string           `json:"denied_name_regexp,omitempty"`
+-	Type              types.PolicyType `json:"type"`
+-	MaxSize           int64            `json:"max_size"`
+-	Relay             bool             `json:"relay,omitempty"`
+-	ChunkConcurrency  int              `json:"chunk_concurrency,omitempty"`
+-	Encryption        bool             `json:"encryption,omitempty"`
++	ID                string               `json:"id"`
++	Name              string               `json:"name"`
++	AllowedSuffix     []string             `json:"allowed_suffix,omitempty"`
++	DeniedSuffix      []string             `json:"denied_suffix,omitempty"`
++	AllowedNameRegexp string               `json:"allowed_name_regexp,omitempty"`
++	DeniedNameRegexp  string               `json:"denied_name_regexp,omitempty"`
++	Type              types.PolicyType     `json:"type"`
++	MaxSize           int64                `json:"max_size"`
++	Relay             bool                 `json:"relay,omitempty"`
++	ChunkConcurrency  int                  `json:"chunk_concurrency,omitempty"`
++	Encryption        bool                 `json:"encryption,omitempty"`
++	Children          []StoragePolicyChild `json:"children,omitempty"`
++}
++
++// StoragePolicyChild is a child policy of a load balance policy with its weight.
++type StoragePolicyChild struct {
++	Weight int64 `json:"weight"`
++	*StoragePolicy
+ }
+ 
+ type Entity struct {
+@@ -401,7 +408,7 @@ func BuildListResponse(ctx context.Context, u *ent.User, parent fs.File, res *fs
+ 		RecursionLimitReached: res.RecursionLimitReached,
+ 		MixedType:             res.MixedType,
+ 		SingleFileView:        res.SingleFileView,
+-		StoragePolicy:         BuildStoragePolicy(res.StoragePolicy, hasher),
++		StoragePolicy:         BuildStoragePolicyWithChildren(ctx, res.StoragePolicy, hasher),
+ 		View:                  res.View,
+ 	}
+ 
+@@ -545,6 +552,41 @@ func BuildStoragePolicy(sp *ent.StoragePolicy, hasher hashid.Encoder) *StoragePo
+ 	return res
+ }
+ 
++// BuildStoragePolicyWithChildren builds the storage policy DTO and resolves the
++// children of a load balance policy from its settings. Children resolution is
++// a no-op when the policy is not a load balance policy or no dependency is
++// available in the context.
++func BuildStoragePolicyWithChildren(ctx context.Context, sp *ent.StoragePolicy, hasher hashid.Encoder) *StoragePolicy {
++	res := BuildStoragePolicy(sp, hasher)
++	if res == nil || res.Type != types.PolicyTypeLoadBalance || sp.Settings == nil {
++		return res
++	}
++
++	dep, ok := ctx.Value(dependency.DepCtx{}).(dependency.Dep)
++	if !ok {
++		return res
++	}
++
++	policyClient := dep.StoragePolicyClient()
++	for _, child := range sp.Settings.LoadBalanceChildren {
++		if child.ID <= 0 {
++			continue
++		}
++
++		childPolicy, err := policyClient.GetPolicyByID(ctx, int(child.ID))
++		if err != nil || childPolicy == nil {
++			continue
++		}
++
++		res.Children = append(res.Children, StoragePolicyChild{
++			Weight:        child.Weight,
++			StoragePolicy: BuildStoragePolicy(childPolicy, hasher),
++		})
++	}
++
++	return res
++}
++
+ func WriteEventSourceHeader(c *gin.Context) {
+ 	c.Header("Content-Type", "text/event-stream")
+ 	c.Header("Cache-Control", "no-cache")

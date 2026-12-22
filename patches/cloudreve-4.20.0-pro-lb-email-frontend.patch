@@ -1,0 +1,854 @@
+diff --git a/src/api/dashboard.ts b/src/api/dashboard.ts
+index 54ecdf9..ecd94b6 100644
+--- a/src/api/dashboard.ts
++++ b/src/api/dashboard.ts
+@@ -247,6 +247,13 @@ export interface PolicySetting {
+   chunk_concurrency?: number;
+   encryption?: boolean;
+   baidu_root?: string;
++  load_balance_children?: LoadBalanceChild[];
++}
++
++/** 负载均衡存储策略的子策略及权重 */
++export interface LoadBalanceChild {
++  id: number;
++  weight: number;
+ }
+ 
+ export interface User extends CommonMixin {
+diff --git a/src/api/explorer.ts b/src/api/explorer.ts
+index 02ac0a2..65559ec 100644
+--- a/src/api/explorer.ts
++++ b/src/api/explorer.ts
+@@ -1,5 +1,6 @@
+ import { ListViewColumnSetting } from "../component/FileManager/Explorer/ListView/Column.tsx";
+ import { User } from "./user.ts";
++import type { LoadBalanceChild } from "./dashboard.ts";
+ 
+ export interface PaginationArgs {
+   page?: number;
+@@ -122,6 +123,18 @@ export interface StoragePolicy {
+   chunk_concurrency?: number;
+   encryption?: boolean;
+   streaming_encryption?: boolean;
++  settings?: PolicySetting;
++  children?: StoragePolicyChild[];
++}
++
++/** 策略设置（与后端序列化的 settings 对应，字段见 api/dashboard.ts PolicySetting） */
++export interface PolicySetting {
++  load_balance_children?: LoadBalanceChild[];
++}
++
++/** 负载均衡策略内嵌的子策略（携带权重） */
++export interface StoragePolicyChild extends StoragePolicy {
++  weight: number;
+ }
+ 
+ export interface PaginationResults {
+diff --git a/src/component/Admin/FileSystem/CustomProps/CustomPropsSetting.tsx b/src/component/Admin/FileSystem/CustomProps/CustomPropsSetting.tsx
+index 4320e09..736b9b5 100644
+--- a/src/component/Admin/FileSystem/CustomProps/CustomPropsSetting.tsx
++++ b/src/component/Admin/FileSystem/CustomProps/CustomPropsSetting.tsx
+@@ -19,8 +19,6 @@ import { CustomProps, CustomPropsType } from "../../../../api/explorer";
+ import { NoWrapCell, SecondaryButton, StyledTableContainerPaper } from "../../../Common/StyledComponents";
+ import { SquareMenuItem } from "../../../FileManager/ContextMenu/ContextMenu";
+ import Add from "../../../Icons/Add";
+-import { ProChip } from "../../../Pages/Setting/SettingForm";
+-import ProDialog from "../../Common/ProDialog";
+ import { SettingContext } from "../../Settings/SettingWrapper";
+ import DraggableCustomPropsRow, { FieldTypes } from "./DraggableCustomPropsRow";
+ import EditPropsDialog from "./EditPropsDialog";
+@@ -32,7 +30,6 @@ const CustomPropsSetting = () => {
+   const [open, setOpen] = useState(false);
+   const [isNew, setIsNew] = useState(false);
+   const [editProps, setEditProps] = useState<CustomProps | undefined>(undefined);
+-  const [proOpen, setProOpen] = useState(false);
+   const newPropsPopupState = usePopupState({
+     variant: "popover",
+     popupId: "newProp",
+@@ -117,7 +114,6 @@ const CustomPropsSetting = () => {
+   return (
+     <Box component={"form"} ref={formRef} onSubmit={(e) => e.preventDefault()}>
+       <Stack spacing={1}>
+-        <ProDialog open={proOpen} onClose={() => setProOpen(false)} />
+         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+           <SecondaryButton variant="contained" startIcon={<Add />} {...bindTrigger(newPropsPopupState)}>
+             {t("customProps.add")}
+@@ -138,12 +134,11 @@ const CustomPropsSetting = () => {
+               const fieldType = FieldTypes[type];
+               const Icon = fieldType.icon;
+               return (
+-                <SquareMenuItem dense key={index} onClick={() => (fieldType.pro ? setProOpen(true) : onNewProp(type))}>
++                <SquareMenuItem dense key={index} onClick={() => onNewProp(type)}>
+                   <ListItemIcon>
+                     <Icon />
+                   </ListItemIcon>
+                   {t(fieldType.title)}
+-                  {fieldType.pro && <ProChip label="Pro" color="primary" size="small" />}
+                 </SquareMenuItem>
+               );
+             })}
+diff --git a/src/component/Admin/FileSystem/CustomProps/DraggableCustomPropsRow.tsx b/src/component/Admin/FileSystem/CustomProps/DraggableCustomPropsRow.tsx
+index ec67324..badfa6f 100644
+--- a/src/component/Admin/FileSystem/CustomProps/DraggableCustomPropsRow.tsx
++++ b/src/component/Admin/FileSystem/CustomProps/DraggableCustomPropsRow.tsx
+@@ -45,7 +45,6 @@ export interface FieldTypeProps {
+   maxDes?: string;
+   maxRequired?: boolean;
+   showOptions?: boolean;
+-  pro?: boolean;
+ }
+ 
+ export const FieldTypes: Record<CustomPropsType, FieldTypeProps> = {
+@@ -82,7 +81,6 @@ export const FieldTypes: Record<CustomPropsType, FieldTypeProps> = {
+   [CustomPropsType.user]: {
+     title: "customProps.user",
+     icon: PersonOutlined,
+-    pro: true,
+   },
+   [CustomPropsType.link]: {
+     title: "customProps.link",
+diff --git a/src/component/Admin/Settings/Email/EmailTemplates.tsx b/src/component/Admin/Settings/Email/EmailTemplates.tsx
+index b05f75e..e2f36ae 100644
+--- a/src/component/Admin/Settings/Email/EmailTemplates.tsx
++++ b/src/component/Admin/Settings/Email/EmailTemplates.tsx
+@@ -1,11 +1,10 @@
+ import { ExpandMoreRounded } from "@mui/icons-material";
+ import { Box, Typography } from "@mui/material";
+ import AccordionDetails from "@mui/material/AccordionDetails";
+-import React, { useContext, useState } from "react";
++import React, { useContext } from "react";
+ import { useTranslation } from "react-i18next";
+-import SettingForm, { ProChip } from "../../../Pages/Setting/SettingForm.tsx";
++import SettingForm from "../../../Pages/Setting/SettingForm.tsx";
+ import { MagicVar } from "../../Common/MagicVarDialog.tsx";
+-import ProDialog from "../../Common/ProDialog.tsx";
+ import { SettingContext } from "../SettingWrapper.tsx";
+ import { SettingSection, SettingSectionContent } from "../Settings.tsx";
+ import { AccordionSummary, StyledAccordion } from "../UserSession/SSOSettings.tsx";
+@@ -15,7 +14,6 @@ interface EmailTemplate {
+   title: string;
+   description: string;
+   magicVars: MagicVar[];
+-  pro: boolean;
+ }
+ 
+ const commonMagicVars: MagicVar[] = [
+@@ -74,18 +72,72 @@ const userMagicVars: MagicVar[] = [
+   },
+ ];
+ 
++const receiptMagicVars: MagicVar[] = [
++  ...commonMagicVars,
++  ...userMagicVars,
++  {
++    value: "vas.paymentId",
++    name: "{{ .Payment.ID }}",
++    example: "387",
++  },
++  {
++    value: "vas.orderNumber",
++    name: "{{ .Payment.TradeNo }}",
++    example: "20180320000010000001",
++  },
++  {
++    value: "settings.orderTitle",
++    name: "{{ .Payment.Name }}",
++    example: "Points",
++  },
++  {
++    value: "settings.currencyUnit",
++    name: "{{ .Payment.PriceOneUnit }}",
++    example: "100",
++  },
++  {
++    value: "settings.currencySymbol",
++    name: "{{ .Payment.PriceMark }}",
++    example: "$",
++  },
++  {
++    value: "settings.currencyCode",
++    name: "{{ .Payment.PriceID }}",
++    example: "USD",
++  },
++  {
++    value: "vas.price",
++    name: "{{ .Payment.PriceUnit }}",
++    example: "4500",
++  },
++  {
++    value: "giftCodes.giftCodeQuantity",
++    name: "{{ .Payment.Qyt }}",
++    example: "5",
++  },
++];
++
++const exceedQuotaMagicVars: MagicVar[] = [
++  ...commonMagicVars,
++  ...userMagicVars,
++  {
++    value: "settings.exceedToleranceDays",
++    name: "{{ .Days }}",
++    example: "30",
++  },
++];
++
+ const EmailTemplates: React.FC = () => {
+   const { t } = useTranslation("dashboard");
+   const { setSettings, values } = useContext(SettingContext);
+-  const [proOpen, setProOpen] = useState(false);
+ 
+   // Template setting keys
+-  const templateSettings = [
++  const templateSettings: EmailTemplate[] = [
+     {
+       key: "mail_receipt_template",
+       title: "receiptEmailTemplate",
+       description: "receiptEmailTemplateDes",
+-      pro: true,
++      magicVars: receiptMagicVars,
+     },
+     {
+       key: "mail_activation_template",
+@@ -105,7 +157,7 @@ const EmailTemplates: React.FC = () => {
+       key: "mail_exceed_quota_template",
+       title: "quotaExceededEmailTemplate",
+       description: "quotaExceededEmailTemplateDes",
+-      pro: true,
++      magicVars: exceedQuotaMagicVars,
+     },
+     {
+       key: "mail_reset_template",
+@@ -123,32 +175,17 @@ const EmailTemplates: React.FC = () => {
+     },
+   ];
+ 
+-  const handleProClick = (e: React.MouseEvent<HTMLDivElement>) => {
+-    e.preventDefault();
+-    setProOpen(true);
+-  };
+-
+   return (
+     <SettingSection>
+-      <ProDialog open={proOpen} onClose={() => setProOpen(false)} />
+       <Typography variant="h6" gutterBottom>
+         {t("settings.emailTemplates")}
+       </Typography>
+       <SettingSectionContent>
+         <Box>
+           {templateSettings.map((template) => (
+-            <StyledAccordion
+-              disableGutters
+-              onClick={template.pro ? handleProClick : undefined}
+-              key={template.key}
+-              expanded={template.pro ? false : undefined}
+-              TransitionProps={{ unmountOnExit: true }}
+-            >
++            <StyledAccordion disableGutters key={template.key} TransitionProps={{ unmountOnExit: true }}>
+               <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+-                <Typography>
+-                  {t("settings." + template.title)}
+-                  {template.pro && <ProChip label="Pro" color="primary" size="small" />}
+-                </Typography>
++                <Typography>{t("settings." + template.title)}</Typography>
+               </AccordionSummary>
+               <AccordionDetails sx={{ display: "block" }}>
+                 <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx
+new file mode 100644
+index 0000000..8a795fa
+--- /dev/null
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx
+@@ -0,0 +1,140 @@
++import { Box, IconButton, MenuItem, Stack, Typography } from "@mui/material";
++import { useCallback, useContext, useEffect, useState } from "react";
++import { useTranslation } from "react-i18next";
++import { getStoragePolicyList } from "../../../../../api/api";
++import { LoadBalanceChild, StoragePolicy } from "../../../../../api/dashboard";
++import { PolicyType } from "../../../../../api/explorer";
++import { useAppDispatch } from "../../../../../redux/hooks";
++import { DenseFilledTextField, DenseSelect } from "../../../../Common/StyledComponents";
++import { SquareMenuItem } from "../../../../FileManager/ContextMenu/ContextMenu";
++import DeleteOutlined from "../../../../Icons/DeleteOutlined";
++import SettingForm from "../../../../Pages/Setting/SettingForm";
++import { NoMarginHelperText, SettingSection, SettingSectionContent } from "../../../Settings/Settings";
++import { StoragePolicySettingContext } from "../StoragePolicySettingWrapper";
++
++const LoadBalanceSection = () => {
++  const { t } = useTranslation("dashboard");
++  const { values, setPolicy } = useContext(StoragePolicySettingContext);
++  const dispatch = useAppDispatch();
++  const [policies, setPolicies] = useState<StoragePolicy[]>([]);
++
++  const isLoadBalance = values.type === PolicyType.load_balance;
++
++  useEffect(() => {
++    if (!isLoadBalance) {
++      return;
++    }
++    dispatch(
++      getStoragePolicyList({
++        page: 1,
++        page_size: 1000,
++        order_by: "id",
++        order_direction: "asc",
++      }),
++    ).then((res) => {
++      setPolicies(res.policies.filter((p) => p.type !== PolicyType.load_balance));
++    });
++  }, [dispatch, isLoadBalance]);
++
++  const children: LoadBalanceChild[] = values.settings?.load_balance_children ?? [];
++
++  const setChildren = useCallback(
++    (next: LoadBalanceChild[]) => {
++      setPolicy((p: StoragePolicy) => ({
++        ...p,
++        settings: {
++          ...p.settings,
++          load_balance_children: next,
++        },
++      }));
++    },
++    [setPolicy],
++  );
++
++  const policyName = (id: number) => {
++    const found = policies.find((p) => p.id === id);
++    return found ? found.name : `#${id}`;
++  };
++
++  const onAddChild = (policyId: number) => {
++    if (!policyId || children.some((c) => c.id === policyId)) {
++      return;
++    }
++    setChildren([...children, { id: policyId, weight: 1 }]);
++  };
++
++  const onWeightChange = (id: number, raw: string) => {
++    const weight = Math.max(0, Math.floor(Number(raw) || 0));
++    setChildren(children.map((c) => (c.id === id ? { ...c, weight } : c)));
++  };
++
++  if (!isLoadBalance) {
++    return null;
++  }
++
++  return (
++    <SettingSection>
++      <Typography variant="h6" gutterBottom>
++        {t("policy.load_balance")}
++      </Typography>
++      <SettingSectionContent>
++        <SettingForm title={t("policy.childPolicy")} lgWidth={12}>
++          <NoMarginHelperText>{t("policy.childPolicyDes")}</NoMarginHelperText>
++          <Stack spacing={1} sx={{ width: "100%", mt: 1 }}>
++            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
++              <Typography variant="caption" color="textSecondary" sx={{ flex: 1, minWidth: 0 }} noWrap>
++                {t("policy.childPolicy")}
++              </Typography>
++              <Typography variant="caption" color="textSecondary" sx={{ width: 96, textAlign: "center" }}>
++                {t("policy.weight")}
++              </Typography>
++              <Box sx={{ width: 34 }} />
++            </Box>
++            {children.map((child) => (
++              <Box key={child.id} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
++                <Typography variant="body2" noWrap title={policyName(child.id)} sx={{ flex: 1, minWidth: 0 }}>
++                  {policyName(child.id)}
++                </Typography>
++                <DenseFilledTextField
++                  size="small"
++                  type="number"
++                  value={child.weight}
++                  onChange={(e) => onWeightChange(child.id, e.target.value)}
++                  inputProps={{ min: 0, step: 1 }}
++                  sx={{ width: 96 }}
++                />
++                <IconButton
++                  size="small"
++                  title={t("policy.delete")}
++                  onClick={() => setChildren(children.filter((c) => c.id !== child.id))}
++                >
++                  <DeleteOutlined />
++                </IconButton>
++              </Box>
++            ))}
++            <DenseSelect
++              size="small"
++              displayEmpty
++              value=""
++              onChange={(e) => onAddChild(Number(e.target.value))}
++              fullWidth
++            >
++              <MenuItem value="" disabled>
++                {t("policy.addTargetPolicy")}
++              </MenuItem>
++              {policies
++                .filter((p) => !children.some((c) => c.id === p.id))
++                .map((p) => (
++                  <SquareMenuItem key={p.id} value={p.id}>
++                    {p.name}
++                  </SquareMenuItem>
++                ))}
++            </DenseSelect>
++          </Stack>
++        </SettingForm>
++      </SettingSectionContent>
++    </SettingSection>
++  );
++};
++
++export default LoadBalanceSection;
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts
+index 993283e..f581aec 100644
+--- a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts
+@@ -1,6 +1,7 @@
+ export { default as BasicInfoSection } from "./BasicInfoSection";
+ export { default as DownloadSection } from "./DownloadSection";
+ export { default as EncryptionSection } from "./EncryptionSection";
++export { default as LoadBalanceSection } from "./LoadBalanceSection";
+ export * from "./magicVars";
+ export { default as MediaMetadataSection } from "./MediaMetadataSection";
+ export { default as StorageAndUploadSection } from "./StorageAndUploadSection";
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/StoragePolicyForm.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/StoragePolicyForm.tsx
+index b703b9a..9f3986a 100644
+--- a/src/component/Admin/StoragePolicy/EditStoragePolicy/StoragePolicyForm.tsx
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/StoragePolicyForm.tsx
+@@ -6,6 +6,7 @@ import {
+   BasicInfoSection,
+   DownloadSection,
+   EncryptionSection,
++  LoadBalanceSection,
+   MediaMetadataSection,
+   StorageAndUploadSection,
+   ThumbnailsSection,
+@@ -34,6 +35,7 @@ const StoragePolicyForm = () => {
+         <ThumbnailsSection />
+         <MediaMetadataSection />
+         <EncryptionSection />
++        <LoadBalanceSection />
+       </Stack>
+     </Box>
+   );
+diff --git a/src/component/Admin/StoragePolicy/SelectProvider.tsx b/src/component/Admin/StoragePolicy/SelectProvider.tsx
+index d339985..fe3bc5c 100644
+--- a/src/component/Admin/StoragePolicy/SelectProvider.tsx
++++ b/src/component/Admin/StoragePolicy/SelectProvider.tsx
+@@ -15,9 +15,6 @@ import { SecondaryButton } from "../../Common/StyledComponents";
+ import DraggableDialog from "../../Dialogs/DraggableDialog";
+ import Open from "../../Icons/Open";
+ import { PolicyPropsMap } from "./StoragePolicySetting";
+-import { useState } from "react";
+-import ProDialog from "../Common/ProDialog.tsx";
+-import { ProChip } from "../../Pages/Setting/SettingForm.tsx";
+ 
+ export interface SelectProviderProps {
+   open: boolean;
+@@ -33,7 +30,6 @@ const StyledCard = styled(Card)(({ theme }) => ({
+ 
+ const SelectProvider = ({ open, onClose, onSelect }: SelectProviderProps) => {
+   const { t } = useTranslation("dashboard");
+-  const [proOpen, setProOpen] = useState(false);
+   return (
+     <DraggableDialog
+       title={t("policy.selectAStorageProvider")}
+@@ -44,21 +40,16 @@ const SelectProvider = ({ open, onClose, onSelect }: SelectProviderProps) => {
+         maxWidth: "sm",
+       }}
+     >
+-      <ProDialog open={proOpen} onClose={() => setProOpen(false)} />
+       <DialogContent dividers>
+         <Grid2 container spacing={2} sx={{ mt: 2 }}>
+           {Object.values(PolicyType).map((type) => (
+             <Grid2 key={type.toString()} size={{ sm: 12, md: 6 }}>
+               <StyledCard sx={{ display: "flex" }}>
+-                <CardActionArea
+-                  sx={{ display: "flex", justifyContent: "flex-start" }}
+-                  onClick={() => (PolicyPropsMap[type].pro ? setProOpen(true) : onSelect(type))}
+-                >
++                <CardActionArea sx={{ display: "flex", justifyContent: "flex-start" }} onClick={() => onSelect(type)}>
+                   <CardMedia component="img" image={PolicyPropsMap[type].img} sx={{ width: 100, height: 60 }} />
+                   <CardContent>
+                     <Typography variant="subtitle1" color="textSecondary">
+                       {t(PolicyPropsMap[type].name)}
+-                      {PolicyPropsMap[type].pro && <ProChip size="small" label="Pro" />}
+                     </Typography>
+                   </CardContent>
+                 </CardActionArea>
+diff --git a/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx b/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx
+index 7fecb2c..d830d1b 100644
+--- a/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx
++++ b/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx
+@@ -31,6 +31,7 @@ import S3Wizard from "./Wizards/S3/S3Wizard";
+ import KS3Wizard from "./Wizards/KS3/KS3Wizard";
+ import UpyunWizard from "./Wizards/Upyun/UpyunWizard";
+ import BaiduWizard from "./Wizards/Baidu/BaiduWizard";
++import LoadBalanceWizard from "./Wizards/LoadBalance/LoadBalanceWizard";
+ 
+ export const PageQuery = "page";
+ export const PageSizeQuery = "page_size";
+@@ -62,7 +63,6 @@ export interface PolicyProps {
+   credentialDes?: React.ReactNode;
+   corsExposedHeaders?: string[];
+   endpointNotEnforcePrefix?: boolean;
+-  pro?: boolean;
+   regionCode?: string;
+   regionCodeDes?: React.ReactNode;
+ }
+@@ -79,7 +79,7 @@ export const PolicyPropsMap: Record<PolicyType, PolicyProps> = {
+     name: "policy.load_balance",
+     img: "/static/img/lb.svg",
+     wizardSize: "sm",
+-    pro: true,
++    wizard: LoadBalanceWizard,
+   },
+   [PolicyType.remote]: {
+     name: "policy.remote",
+diff --git a/src/component/Admin/StoragePolicy/Wizards/LoadBalance/LoadBalanceWizard.tsx b/src/component/Admin/StoragePolicy/Wizards/LoadBalance/LoadBalanceWizard.tsx
+new file mode 100644
+index 0000000..29b4fb9
+--- /dev/null
++++ b/src/component/Admin/StoragePolicy/Wizards/LoadBalance/LoadBalanceWizard.tsx
+@@ -0,0 +1,165 @@
++import { Box, Button, IconButton, MenuItem, Stack, Typography } from "@mui/material";
++import { useEffect, useRef, useState } from "react";
++import { useTranslation } from "react-i18next";
++import { getStoragePolicyList } from "../../../../../api/api";
++import { LoadBalanceChild, StoragePolicy } from "../../../../../api/dashboard";
++import { PolicyType } from "../../../../../api/explorer";
++import { useAppDispatch } from "../../../../../redux/hooks";
++import { DenseFilledTextField, DenseSelect } from "../../../../Common/StyledComponents";
++import { SquareMenuItem } from "../../../../FileManager/ContextMenu/ContextMenu";
++import DeleteOutlined from "../../../../Icons/DeleteOutlined";
++import SettingForm from "../../../../Pages/Setting/SettingForm";
++import { NoMarginHelperText } from "../../../Settings/Settings";
++import { AddWizardProps } from "../../AddWizardDialog";
++
++interface ChildEntry {
++  policyId: number;
++  weight: number;
++}
++
++const LoadBalanceWizard = ({ onSubmit }: AddWizardProps) => {
++  const { t } = useTranslation("dashboard");
++  const dispatch = useAppDispatch();
++  const formRef = useRef<HTMLFormElement>(null);
++  const [policy, setPolicy] = useState<StoragePolicy>({
++    id: 0,
++    node_id: 0,
++    name: "",
++    type: PolicyType.load_balance,
++    settings: {
++      load_balance_children: [],
++    },
++    edges: {},
++  });
++  const [children, setChildren] = useState<ChildEntry[]>([]);
++  const [availablePolicies, setAvailablePolicies] = useState<StoragePolicy[]>([]);
++
++  useEffect(() => {
++    dispatch(
++      getStoragePolicyList({
++        page: 1,
++        page_size: 1000,
++        order_by: "id",
++        order_direction: "asc",
++      }),
++    ).then((res) => {
++      setAvailablePolicies(res.policies.filter((p) => p.type !== PolicyType.load_balance));
++    });
++  }, [dispatch]);
++
++  const policyName = (id: number) => {
++    const found = availablePolicies.find((p) => p.id === id);
++    return found ? found.name : `#${id}`;
++  };
++
++  const handleAddChild = (policyId: number) => {
++    if (!policyId || children.some((c) => c.policyId === policyId)) {
++      return;
++    }
++    setChildren([...children, { policyId, weight: 1 }]);
++  };
++
++  const handleWeightChange = (policyId: number, raw: string) => {
++    const weight = Math.max(0, Math.floor(Number(raw) || 0));
++    setChildren(children.map((c) => (c.policyId === policyId ? { ...c, weight } : c)));
++  };
++
++  const handleRemoveChild = (policyId: number) => {
++    setChildren(children.filter((c) => c.policyId !== policyId));
++  };
++
++  const handleSubmit = () => {
++    if (!formRef.current?.checkValidity()) {
++      formRef.current?.reportValidity();
++      return;
++    }
++    const loadBalanceChildren: LoadBalanceChild[] = children.map(({ policyId, weight }) => ({
++      id: policyId,
++      weight,
++    }));
++    onSubmit({
++      ...policy,
++      settings: {
++        ...policy.settings,
++        load_balance_children: loadBalanceChildren,
++      },
++    });
++  };
++
++  return (
++    <form ref={formRef} onSubmit={handleSubmit}>
++      <Stack spacing={2}>
++        <SettingForm title={t("policy.name")} lgWidth={12}>
++          <DenseFilledTextField
++            fullWidth
++            required
++            value={policy.name}
++            onChange={(e) => setPolicy({ ...policy, name: e.target.value })}
++          />
++          <NoMarginHelperText>{t("policy.policyName")}</NoMarginHelperText>
++        </SettingForm>
++        <SettingForm title={t("policy.childPolicy")} lgWidth={12}>
++          <NoMarginHelperText>{t("policy.childPolicyDes")}</NoMarginHelperText>
++          <Stack spacing={1} sx={{ width: "100%", mt: 1 }}>
++            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
++              <Typography variant="caption" color="textSecondary" sx={{ flex: 1, minWidth: 0 }} noWrap>
++                {t("policy.childPolicy")}
++              </Typography>
++              <Typography variant="caption" color="textSecondary" sx={{ width: 96, textAlign: "center" }}>
++                {t("policy.weight")}
++              </Typography>
++              <Box sx={{ width: 34 }} />
++            </Box>
++            {children.map((child) => (
++              <Box key={child.policyId} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
++                <Typography variant="body2" noWrap title={policyName(child.policyId)} sx={{ flex: 1, minWidth: 0 }}>
++                  {policyName(child.policyId)}
++                </Typography>
++                <DenseFilledTextField
++                  size="small"
++                  type="number"
++                  value={child.weight}
++                  onChange={(e) => handleWeightChange(child.policyId, e.target.value)}
++                  inputProps={{ min: 0, step: 1 }}
++                  sx={{ width: 96 }}
++                />
++                <IconButton size="small" title={t("policy.delete")} onClick={() => handleRemoveChild(child.policyId)}>
++                  <DeleteOutlined />
++                </IconButton>
++              </Box>
++            ))}
++            <DenseSelect
++              size="small"
++              displayEmpty
++              value=""
++              onChange={(e) => handleAddChild(Number(e.target.value))}
++              fullWidth
++            >
++              <MenuItem value="" disabled>
++                {t("policy.addTargetPolicy")}
++              </MenuItem>
++              {availablePolicies
++                .filter((p) => !children.some((c) => c.policyId === p.id))
++                .map((p) => (
++                  <SquareMenuItem key={p.id} value={p.id}>
++                    {p.name}
++                  </SquareMenuItem>
++                ))}
++            </DenseSelect>
++          </Stack>
++        </SettingForm>
++      </Stack>
++      <Button
++        disabled={!policy.name || children.length === 0}
++        variant="contained"
++        color="primary"
++        sx={{ mt: 2 }}
++        onClick={handleSubmit}
++      >
++        {t("policy.create")}
++      </Button>
++    </form>
++  );
++};
++
++export default LoadBalanceWizard;
+diff --git a/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx b/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx
+index 210250e..72f7294 100644
+--- a/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx
++++ b/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx
+@@ -99,6 +99,10 @@ export const getPropsContent = (
+       return (
+         <LinkPropsContent prop={prop} onChange={onChange} loading={loading} readOnly={readOnly} fullSize={fullSize} />
+       );
++    case CustomPropsType.user:
++      return (
++        <UserPropsContent prop={prop} onChange={onChange} loading={loading} readOnly={readOnly} fullSize={fullSize} />
++      );
+     default:
+       return null;
+   }
+diff --git a/src/component/FileManager/Sidebar/CustomProps/UserPropsContent.tsx b/src/component/FileManager/Sidebar/CustomProps/UserPropsContent.tsx
+new file mode 100644
+index 0000000..8d20074
+--- /dev/null
++++ b/src/component/FileManager/Sidebar/CustomProps/UserPropsContent.tsx
+@@ -0,0 +1,126 @@
++import { Box, createFilterOptions, debounce, Typography } from "@mui/material";
++import { useEffect, useMemo, useState } from "react";
++import { useTranslation } from "react-i18next";
++import { getSearchUser } from "../../../../api/api.ts";
++import { User } from "../../../../api/user.ts";
++import { useAppDispatch } from "../../../../redux/hooks.ts";
++import { DenseAutocomplete, NoLabelFilledTextField } from "../../../Common/StyledComponents.tsx";
++import { PropsContentProps } from "./CustomPropsItem.tsx";
++
++const UserPropsContent = ({ prop, onChange, loading, readOnly, fullSize }: PropsContentProps) => {
++  const { t } = useTranslation();
++  const dispatch = useAppDispatch();
++  const [selected, setSelected] = useState<User | null>(null);
++  const [inputValue, setInputValue] = useState("");
++  const [options, setOptions] = useState<readonly User[]>([]);
++  const [searching, setSearching] = useState(false);
++
++  // Sync the currently stored value (an email address) into the control.
++  useEffect(() => {
++    if (!prop.value) {
++      setSelected(null);
++      return;
++    }
++    setSelected((prev) =>
++      prev && prev.email === prop.value ? prev : { id: prop.value, email: prop.value, nickname: "", created_at: "" },
++    );
++  }, [prop.value]);
++
++  const search = useMemo(
++    () =>
++      debounce((request: { input: string }, callback: (results?: readonly User[]) => void) => {
++        setSearching(true);
++        dispatch(getSearchUser(request.input))
++          .then((results: readonly User[]) => {
++            callback(results);
++          })
++          .finally(() => {
++            setSearching(false);
++          });
++      }, 400),
++    [dispatch],
++  );
++
++  useEffect(() => {
++    let active = true;
++
++    if (inputValue === "" || inputValue.length < 2) {
++      setOptions([]);
++      return undefined;
++    }
++
++    search({ input: inputValue }, (results?: readonly User[]) => {
++      if (active) {
++        setOptions(results ?? []);
++      }
++    });
++
++    return () => {
++      active = false;
++    };
++  }, [inputValue, search]);
++
++  const filterOptions = useMemo(
++    () =>
++      createFilterOptions<any>({
++        stringify: (option: any) => `${option.nickname} ${option.email}`,
++      }),
++    [],
++  );
++
++  const getOptionLabel = (option: any) => (typeof option === "string" ? option : option.nickname || option.email || "");
++
++  if (readOnly) {
++    return <Typography variant="body2">{getOptionLabel(selected ?? "") || prop.value}</Typography>;
++  }
++
++  return (
++    <DenseAutocomplete
++      options={options}
++      value={selected}
++      filterOptions={filterOptions}
++      loading={searching}
++      disabled={loading}
++      blurOnSelect
++      getOptionLabel={getOptionLabel}
++      isOptionEqualToValue={(option: any, value: any) => option.email === value.email}
++      noOptionsText={t("application:modals.noResults")}
++      onChange={(_event: any, newValue: any) => {
++        setSelected(newValue);
++        const email = newValue?.email ?? "";
++        if (email !== prop.value) {
++          onChange(email);
++        }
++      }}
++      onInputChange={(_event, newInputValue) => {
++        setInputValue(newInputValue);
++      }}
++      renderOption={(props, option: any) => (
++        <li {...props}>
++          <Box sx={{ minWidth: 0 }}>
++            <Typography variant="body2" noWrap>
++              {option.nickname || option.email}
++            </Typography>
++            {option.nickname && option.email && (
++              <Typography variant="caption" color="text.secondary" noWrap>
++                {option.email}
++              </Typography>
++            )}
++          </Box>
++        </li>
++      )}
++      renderInput={(params) => (
++        <NoLabelFilledTextField
++          {...params}
++          variant="filled"
++          fullSize={fullSize}
++          onClick={(e) => e.stopPropagation()}
++          placeholder={t("application:fileManager.clickToEditSelect")}
++          fullWidth={!!fullSize}
++        />
++      )}
++    />
++  );
++};
++
++export default UserPropsContent;
+diff --git a/src/component/Uploader/core/index.ts b/src/component/Uploader/core/index.ts
+index 3d3021e..7a1c59c 100644
+--- a/src/component/Uploader/core/index.ts
++++ b/src/component/Uploader/core/index.ts
+@@ -130,6 +130,22 @@ export default class UploadManager {
+         return new KS3(task, this);
+       case PolicyType.obs:
+         return new OBS(task, this);
++      case PolicyType.load_balance: {
++        // 在子策略中按权重随机选择，然后以选中的子策略重新分发
++        const children = (task.policy.children ?? []).filter((child) => child.weight > 0);
++        if (children.length === 0) {
++          throw new UnknownPolicyError("Load balance policy has no child policies with weight.", task.policy);
++        }
++        const totalWeight = children.reduce((sum, child) => sum + child.weight, 0);
++        let remaining = Math.random() * totalWeight;
++        for (const child of children) {
++          remaining -= child.weight;
++          if (remaining <= 0) {
++            return this.dispatchUploader({ ...task, policy: child });
++          }
++        }
++        return this.dispatchUploader({ ...task, policy: children[children.length - 1] });
++      }
+       default:
+         throw new UnknownPolicyError("Unknown policy type.", task.policy);
+     }

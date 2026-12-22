@@ -4,7 +4,7 @@
 [![GHCR](https://img.shields.io/badge/GHCR-ghcr.io%2Fmikus--loli%2Fcloudreve--pro-2496ED?logo=docker&logoColor=white)](https://github.com/mikus-loli/cloudreve-pro/pkgs/container/cloudreve-pro)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
-基于 [Cloudreve 4.20.0](https://github.com/cloudreve/Cloudreve) 的 **Pro 破解版** 自建网盘。官方演示站 <https://demo.cloudreve.org> 报告的版本号是 `4.20.0-pro`，本仓库用同一套开源前后端源码复现该状态（`IsPro=true` + 前端打包名 `cloudreve-frontend-pro`）；并在官方能力之上移植了 [Pan](https://github.com/mikus-loli/pan) 的全部自研 Pro 等效扩展：**百度网盘存储策略**、**多存储策略**、**活动日志**、**第三方 SSO**、**分享协同**、**积分/VAS** 与 **可用性审计修复**。项目同时提供 **GHCR 镜像** 与 **GitHub Actions 自动构建**，可以直接用 Docker Compose 部署。
+基于 [Cloudreve 4.20.0](https://github.com/cloudreve/Cloudreve) 的 **Pro 破解版** 自建网盘。官方演示站 <https://demo.cloudreve.org> 报告的版本号是 `4.20.0-pro`，本仓库用同一套开源前后端源码复现该状态（`IsPro=true` + 前端打包名 `cloudreve-frontend-pro`）；并在官方能力之上移植了 [Pan](https://github.com/mikus-loli/pan) 的全部自研 Pro 等效扩展：**百度网盘存储策略**、**多存储策略**、**活动日志**、**第三方 SSO**、**分享协同**、**积分/VAS** 与 **可用性审计修复**，另解锁了前端 4 处装饰性 Pro 门禁（负载均衡策略、「用户」自定义属性、回执/超配额邮件模板）。项目同时提供 **GHCR 镜像** 与 **GitHub Actions 自动构建**，可以直接用 Docker Compose 部署。
 
 > Cloudreve 官方 Pro 没有单独的闭源源码仓库：演示站与官方发行版使用同一套源码，差异只在 `IsPro=true` 构建标志与前端打包名。本仓库在破解之上叠加 Pan 补丁，全部差异以补丁形式公开在 [`patches/`](patches/)。详见 [上游与许可](#上游与许可)。
 
@@ -21,6 +21,7 @@
 | 分享链接协同 | 文件夹分享支持匿名访客 `create` / `upload` / `modify` / `delete`，由用户组 `Escalate anonymity` 控制 | [分享协同](docs/pro-share.md) |
 | 积分与 VAS | 积分、礼品码、模拟支付订单、分享举报和管理后台 | [积分与 VAS](docs/pro-vas.md) |
 | 可用性审计 | 全功能 API/UI 回归修复：SSO 错误脱敏、VAS OAuth scope 与事务、金额/状态展示、可复现构建 | [可用性审计](docs/pro-audit.md) |
+| Pro 功能解锁 | 负载均衡存储策略（加权子策略 + 上传分派）、「用户」类型自定义属性、回执/超配额邮件模板——原装饰性 Pro 门禁变为完整功能 | [Pro 功能解锁](docs/pro-lb-email.md) |
 | Docker 与 CI | 多阶段镜像、Compose、健康检查、GHCR 推送、Actions 自动构建 | [部署与运维](docs/deployment.md) |
 
 ## 截图
@@ -68,7 +69,7 @@ docker run -d --name cloudreve-pro --restart unless-stopped \
 
 - [部署与运维](docs/deployment.md)：Compose/`docker run`、本机进程部署、首次初始化、端口与反向代理、配置覆盖、数据卷、备份恢复、升级回滚、GHCR 与 Actions。
 - [构建与开发](docs/development.md)：仓库结构、Pro 破解说明、上游基线、补丁顺序、本地构建、确定性与版本信息。
-- 功能实现与验证记录：[百度网盘](docs/baidu-netdisk.md)、[多存储策略](docs/pro-multipolicy.md)、[活动日志](docs/pro-events.md)、[SSO](docs/pro-sso.md)、[分享协同](docs/pro-share.md)、[积分与 VAS](docs/pro-vas.md)、[可用性审计](docs/pro-audit.md)。
+- 功能实现与验证记录：[百度网盘](docs/baidu-netdisk.md)、[多存储策略](docs/pro-multipolicy.md)、[活动日志](docs/pro-events.md)、[SSO](docs/pro-sso.md)、[分享协同](docs/pro-share.md)、[积分与 VAS](docs/pro-vas.md)、[可用性审计](docs/pro-audit.md)、[Pro 功能解锁](docs/pro-lb-email.md)。
 
 ## 技术概览
 
@@ -81,7 +82,7 @@ docker run -d --name cloudreve-pro --restart unless-stopped \
 ## 已知限制
 
 - 破解以 `IsPro=true` 与 `cloudreve-frontend-pro` 打包名复现官方演示站的行为；官方未发布 Pro 的独立源码仓库，若官方后续版本出现 Pro 独有实现，以 demo.cloudreve.org 对照为准。
-- 前端仍有 4 处静态 Pro 门禁：负载均衡策略、「用户」类型自定义属性、回执/超配额邮件模板，点击时仍弹 Pro 提示——与官方演示站一致，属于装饰性内容。
+- 前端原有 4 处静态 Pro 门禁（负载均衡策略、「用户」类型自定义属性、回执/超配额邮件模板）已在本仓库解锁为完整功能，见 [Pro 功能解锁](docs/pro-lb-email.md)；官方演示站仍将其作为装饰性 Pro 提示。
 - 分享协同权限依附于分享链接；**没有实现**独立于分享链接的文件 ACL、指定登录用户协作者，也未改变 `shareFree`、`allowDownloadShare` 与文件夹直链等其余 Pro 语义。
 - 支付仅实现了 `mock` 渠道闭环；支付宝/微信真实网关、付费分享、商店下单和自动发放积分/组产品尚未实现。
 - 举报提供登录用户举报与后台管理，尚无公开分享页的访客举报按钮和自动封禁/下架联动。
@@ -95,7 +96,7 @@ docker run -d --name cloudreve-pro --restart unless-stopped \
 
 - 上游后端：<https://github.com/cloudreve/Cloudreve>，tag `4.20.0`，commit `4ed77c12b03fc4bba6b42cc06b941e35166aa2ad`。
 - 上游前端：<https://github.com/cloudreve/frontend>，commit `092c1f54dfbead46213fc7d389283d8528779fc9`。
-- 补丁位于 [`patches/`](patches/)，按「百度网盘 → 多存储策略 → 活动日志 → SSO → 分享协同 → 积分/VAS → 审计修复」顺序安装；前端另有最后的 `cloudreve-4.20.0-frontend-lockfile.patch` 同步依赖锁文件。完整顺序与命令见 [构建与开发](docs/development.md)。
+- 补丁位于 [`patches/`](patches/)，按「百度网盘 → 多存储策略 → 活动日志 → SSO → 分享协同 → 积分/VAS → 审计修复 → Pro 功能解锁」顺序安装；前端另有 `cloudreve-4.20.0-frontend-lockfile.patch` 同步依赖锁文件（位于 pro-lb-email 前端补丁之前）。完整顺序与命令见 [构建与开发](docs/development.md)。
 - 许可证：[GNU General Public License v3.0](LICENSE)。
 
 欢迎提交 Issue / Pull Request。若使用本项目，请同时遵守上游 Cloudreve 的许可与商标使用规范。
