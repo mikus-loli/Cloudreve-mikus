@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 VERSION="4.20.0"
-BIN_SHA256="15b0c45a4a7d02ae8c70577177f550ab27cb2186284c628e6dd1c827677d4ea1"
+BIN_SHA256="9ea687755845a43b42ecec2b720057b2681f039ed3ee303e8e2b1eb837bb4ee3"
 
 mkdir -p bin data
 if [ ! -e bin/data ]; then

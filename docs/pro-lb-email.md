@@ -25,9 +25,9 @@
 
 - `inventory/setting.go`（exceed_tolerance_days 默认、回执/配额模板默认 + magicVars）、`inventory/types/types.go`（PolicyChildSetting）、`inventory/client.go`（启动播种三个新设置键）、`pkg/setting/provider.go`（getters）、`pkg/email/template.go`（NewReceiptEmail/NewQuotaEmail）、`pkg/filemanager/fs/dbfs/dbfs.go`（notifyQuotaExceeded）、`pkg/filemanager/fs/dbfs/upload.go`（CompleteUpload 钩子 + resolveLoadBalancePolicy）、`pkg/filemanager/manager/manager.go`（导出 NewQuotaEmail）、`routers/controllers/vas.go`（sendVasReceiptEmail）、`service/admin/policy.go`（validateLoadBalanceChildren）、`service/explorer/response.go`（BuildStoragePolicyWithChildren）。
 
-前端补丁 `cloudreve-4.20.0-pro-lb-email-frontend.patch`（14 文件）：
+前端补丁 `cloudreve-4.20.0-pro-lb-email-frontend.patch`（15 文件）：
 
-- 新增 `FormSections/LoadBalanceSection.tsx`、`Wizards/LoadBalance/LoadBalanceWizard.tsx`、`Sidebar/CustomProps/UserPropsContent.tsx`。
+- 新增 `FormSections/LoadBalanceSection.tsx`、`Wizards/LoadBalance/LoadBalanceWizard.tsx`、`Sidebar/CustomProps/UserPropsContent.tsx`、`Admin/StoragePolicy/ChildPolicyEditor.tsx`（共享子策略编辑器，规范化清理时从两处内联实现抽出）。
 - 修改：`api/dashboard.ts`、`api/explorer.ts`（+LoadBalanceChild/children）、`StoragePolicySetting.tsx`（LB 门禁移除 + wizard）、`SelectProvider.tsx`（ProDialog 移除）、`StoragePolicyForm.tsx`、`CustomPropsItem.tsx`（case user）、`EmailTemplates.tsx`（回执/配额门禁移除 + magicVars）、`Uploader/core/index.ts`（LB 加权随机分派）。
 
 ## 构建与安装

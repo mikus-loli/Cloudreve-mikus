@@ -1,8 +1,8 @@
 diff --git a/inventory/client.go b/inventory/client.go
-index 43cc218..6e598c2 100644
+index 43cc218..d10f47d 100644
 --- a/inventory/client.go
 +++ b/inventory/client.go
-@@ -88,6 +88,23 @@ func InitializeDBClient(l logging.Logger,
+@@ -88,6 +88,20 @@ func InitializeDBClient(l logging.Logger,
  		}
  	}
  
@@ -10,10 +10,7 @@ index 43cc218..6e598c2 100644
 +	// tolerance days. Older databases do not run the versioned migration
 +	// again, so seed any missing key here.
 +	for _, name := range []string{"exceed_tolerance_days", "mail_receipt_template", "mail_exceed_quota_template"} {
-+		value, exists := DefaultSettings[name]
-+		if !exists {
-+			continue
-+		}
++		value := DefaultSettings[name]
 +		if _, err := client.Setting.Query().Where(entsetting.NameEQ(name)).First(ctx); ent.IsNotFound(err) {
 +			if _, err := client.Setting.Create().SetName(name).SetValue(value).Save(ctx); err != nil {
 +				return nil, fmt.Errorf("failed to create default email setting %q: %w", name, err)
@@ -409,7 +406,7 @@ index 5813e89..329b6b3 100644
  	logo := settings.Logo(ctx)
  	siteUrl := settings.SiteURL(ctx)
 diff --git a/pkg/filemanager/fs/dbfs/dbfs.go b/pkg/filemanager/fs/dbfs/dbfs.go
-index 1b37929..ebd1434 100644
+index 1b37929..f42eae4 100644
 --- a/pkg/filemanager/fs/dbfs/dbfs.go
 +++ b/pkg/filemanager/fs/dbfs/dbfs.go
 @@ -14,6 +14,7 @@ import (
@@ -446,17 +443,14 @@ index 1b37929..ebd1434 100644
  }
  
  func (f *DBFS) Recycle() {
-@@ -303,9 +307,53 @@ func (f *DBFS) CreateEntity(ctx context.Context, file fs.File, policy *ent.Stora
- 		return nil, serializer.NewError(serializer.CodeDBError, "Failed to commit create change", err)
- 	}
- 
-+	f.notifyQuotaExceeded(ctx)
-+
+@@ -306,6 +310,50 @@ func (f *DBFS) CreateEntity(ctx context.Context, file fs.File, policy *ent.Stora
  	return fs.NewEntity(entity), nil
  }
  
 +// notifyQuotaExceeded sends a best-effort quota exceeded email once per day
 +// when the current user's storage usage reaches or exceeds their group quota.
++// It is called from PrepareUpload after the upload transaction commits, which
++// is the single hook point covering new-file and overwrite uploads alike.
 +func (f *DBFS) notifyQuotaExceeded(ctx context.Context) {
 +	if f.email == nil || f.user == nil {
 +		return
@@ -501,7 +495,7 @@ index 1b37929..ebd1434 100644
  	o := newDbfsOption()
  	for _, opt := range opts {
 diff --git a/pkg/filemanager/fs/dbfs/upload.go b/pkg/filemanager/fs/dbfs/upload.go
-index b5c0b5d..cb17e20 100644
+index b5c0b5d..4c51533 100644
 --- a/pkg/filemanager/fs/dbfs/upload.go
 +++ b/pkg/filemanager/fs/dbfs/upload.go
 @@ -5,6 +5,7 @@ import (
@@ -579,13 +573,14 @@ index b5c0b5d..cb17e20 100644
  	// Encryption setting
  	var (
  		encryptMetadata *types.EncryptMetadata
-@@ -247,6 +301,11 @@ func (f *DBFS) PrepareUpload(ctx context.Context, req *fs.UploadRequest, opts ..
+@@ -247,6 +301,12 @@ func (f *DBFS) PrepareUpload(ctx context.Context, req *fs.UploadRequest, opts ..
  		return nil, serializer.NewError(serializer.CodeDBError, "Failed to commit file upload preparation", err)
  	}
  
 +	// Best-effort: notify the user once per day when this upload reached or
-+	// exceeded the group quota. Overwrite uploads also trigger the hook inside
-+	// CreateEntity; the deduplication cache makes the double call safe.
++	// exceeded the group quota. This is the single hook point for the whole
++	// upload flow (new files and overwrite uploads alike); the deduplication
++	// cache in notifyQuotaExceeded limits it to one email per user per 24h.
 +	f.notifyQuotaExceeded(ctx)
 +
  	session := &fs.UploadSession{

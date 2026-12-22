@@ -17,27 +17,22 @@ index 54ecdf9..ecd94b6 100644
  
  export interface User extends CommonMixin {
 diff --git a/src/api/explorer.ts b/src/api/explorer.ts
-index 02ac0a2..65559ec 100644
+index 02ac0a2..cf2bcad 100644
 --- a/src/api/explorer.ts
 +++ b/src/api/explorer.ts
 @@ -1,5 +1,6 @@
  import { ListViewColumnSetting } from "../component/FileManager/Explorer/ListView/Column.tsx";
  import { User } from "./user.ts";
-+import type { LoadBalanceChild } from "./dashboard.ts";
++import type { PolicySetting } from "./dashboard.ts";
  
  export interface PaginationArgs {
    page?: number;
-@@ -122,6 +123,18 @@ export interface StoragePolicy {
+@@ -122,6 +123,13 @@ export interface StoragePolicy {
    chunk_concurrency?: number;
    encryption?: boolean;
    streaming_encryption?: boolean;
 +  settings?: PolicySetting;
 +  children?: StoragePolicyChild[];
-+}
-+
-+/** 策略设置（与后端序列化的 settings 对应，字段见 api/dashboard.ts PolicySetting） */
-+export interface PolicySetting {
-+  load_balance_children?: LoadBalanceChild[];
 +}
 +
 +/** 负载均衡策略内嵌的子策略（携带权重） */
@@ -255,38 +250,43 @@ index b05f75e..e2f36ae 100644
                </AccordionSummary>
                <AccordionDetails sx={{ display: "block" }}>
                  <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
-diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx
+diff --git a/src/component/Admin/StoragePolicy/ChildPolicyEditor.tsx b/src/component/Admin/StoragePolicy/ChildPolicyEditor.tsx
 new file mode 100644
-index 0000000..8a795fa
+index 0000000..56ea147
 --- /dev/null
-+++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx
-@@ -0,0 +1,140 @@
++++ b/src/component/Admin/StoragePolicy/ChildPolicyEditor.tsx
+@@ -0,0 +1,113 @@
 +import { Box, IconButton, MenuItem, Stack, Typography } from "@mui/material";
-+import { useCallback, useContext, useEffect, useState } from "react";
++import { useEffect, useState } from "react";
 +import { useTranslation } from "react-i18next";
-+import { getStoragePolicyList } from "../../../../../api/api";
-+import { LoadBalanceChild, StoragePolicy } from "../../../../../api/dashboard";
-+import { PolicyType } from "../../../../../api/explorer";
-+import { useAppDispatch } from "../../../../../redux/hooks";
-+import { DenseFilledTextField, DenseSelect } from "../../../../Common/StyledComponents";
-+import { SquareMenuItem } from "../../../../FileManager/ContextMenu/ContextMenu";
-+import DeleteOutlined from "../../../../Icons/DeleteOutlined";
-+import SettingForm from "../../../../Pages/Setting/SettingForm";
-+import { NoMarginHelperText, SettingSection, SettingSectionContent } from "../../../Settings/Settings";
-+import { StoragePolicySettingContext } from "../StoragePolicySettingWrapper";
++import { getStoragePolicyList } from "../../../api/api";
++import { LoadBalanceChild, StoragePolicy } from "../../../api/dashboard";
++import { PolicyType } from "../../../api/explorer";
++import { useAppDispatch } from "../../../redux/hooks";
++import { DenseFilledTextField, DenseSelect } from "../../Common/StyledComponents";
++import { SquareMenuItem } from "../../FileManager/ContextMenu/ContextMenu";
++import DeleteOutlined from "../../Icons/DeleteOutlined";
++import SettingForm from "../../Pages/Setting/SettingForm";
++import { NoMarginHelperText } from "../Settings/Settings";
 +
-+const LoadBalanceSection = () => {
++interface ChildPolicyEditorProps {
++  /** Weighted children currently configured on the load balance policy. */
++  value: LoadBalanceChild[];
++  /** Called with the full next list after add / weight / remove edits. */
++  onChange: (next: LoadBalanceChild[]) => void;
++}
++
++/**
++ * Editable weighted child policy list for load balance policies, shared by
++ * the add wizard and the edit form section. Fetches the candidate policies
++ * (all non-load-balance policies) for the picker on mount.
++ */
++const ChildPolicyEditor = ({ value, onChange }: ChildPolicyEditorProps) => {
 +  const { t } = useTranslation("dashboard");
-+  const { values, setPolicy } = useContext(StoragePolicySettingContext);
 +  const dispatch = useAppDispatch();
 +  const [policies, setPolicies] = useState<StoragePolicy[]>([]);
 +
-+  const isLoadBalance = values.type === PolicyType.load_balance;
-+
 +  useEffect(() => {
-+    if (!isLoadBalance) {
-+      return;
-+    }
 +    dispatch(
 +      getStoragePolicyList({
 +        page: 1,
@@ -297,22 +297,7 @@ index 0000000..8a795fa
 +    ).then((res) => {
 +      setPolicies(res.policies.filter((p) => p.type !== PolicyType.load_balance));
 +    });
-+  }, [dispatch, isLoadBalance]);
-+
-+  const children: LoadBalanceChild[] = values.settings?.load_balance_children ?? [];
-+
-+  const setChildren = useCallback(
-+    (next: LoadBalanceChild[]) => {
-+      setPolicy((p: StoragePolicy) => ({
-+        ...p,
-+        settings: {
-+          ...p.settings,
-+          load_balance_children: next,
-+        },
-+      }));
-+    },
-+    [setPolicy],
-+  );
++  }, [dispatch]);
 +
 +  const policyName = (id: number) => {
 +    const found = policies.find((p) => p.id === id);
@@ -320,20 +305,105 @@ index 0000000..8a795fa
 +  };
 +
 +  const onAddChild = (policyId: number) => {
-+    if (!policyId || children.some((c) => c.id === policyId)) {
++    if (!policyId || value.some((c) => c.id === policyId)) {
 +      return;
 +    }
-+    setChildren([...children, { id: policyId, weight: 1 }]);
++    onChange([...value, { id: policyId, weight: 1 }]);
 +  };
 +
 +  const onWeightChange = (id: number, raw: string) => {
 +    const weight = Math.max(0, Math.floor(Number(raw) || 0));
-+    setChildren(children.map((c) => (c.id === id ? { ...c, weight } : c)));
++    onChange(value.map((c) => (c.id === id ? { ...c, weight } : c)));
 +  };
 +
-+  if (!isLoadBalance) {
++  return (
++    <SettingForm title={t("policy.childPolicy")} lgWidth={12}>
++      <NoMarginHelperText>{t("policy.childPolicyDes")}</NoMarginHelperText>
++      <Stack spacing={1} sx={{ width: "100%", mt: 1 }}>
++        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
++          <Typography variant="caption" color="textSecondary" sx={{ flex: 1, minWidth: 0 }} noWrap>
++            {t("policy.childPolicy")}
++          </Typography>
++          <Typography variant="caption" color="textSecondary" sx={{ width: 96, textAlign: "center" }}>
++            {t("policy.weight")}
++          </Typography>
++          <Box sx={{ width: 34 }} />
++        </Box>
++        {value.map((child) => (
++          <Box key={child.id} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
++            <Typography variant="body2" noWrap title={policyName(child.id)} sx={{ flex: 1, minWidth: 0 }}>
++              {policyName(child.id)}
++            </Typography>
++            <DenseFilledTextField
++              size="small"
++              type="number"
++              value={child.weight}
++              onChange={(e) => onWeightChange(child.id, e.target.value)}
++              inputProps={{ min: 0, step: 1 }}
++              sx={{ width: 96 }}
++            />
++            <IconButton
++              size="small"
++              title={t("policy.delete")}
++              onClick={() => onChange(value.filter((c) => c.id !== child.id))}
++            >
++              <DeleteOutlined />
++            </IconButton>
++          </Box>
++        ))}
++        <DenseSelect size="small" displayEmpty value="" onChange={(e) => onAddChild(Number(e.target.value))} fullWidth>
++          <MenuItem value="" disabled>
++            {t("policy.addTargetPolicy")}
++          </MenuItem>
++          {policies
++            .filter((p) => !value.some((c) => c.id === p.id))
++            .map((p) => (
++              <SquareMenuItem key={p.id} value={p.id}>
++                {p.name}
++              </SquareMenuItem>
++            ))}
++        </DenseSelect>
++      </Stack>
++    </SettingForm>
++  );
++};
++
++export default ChildPolicyEditor;
+\ No newline at end of file
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx
+new file mode 100644
+index 0000000..7946b68
+--- /dev/null
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx
+@@ -0,0 +1,42 @@
++import { Typography } from "@mui/material";
++import { useContext } from "react";
++import { useTranslation } from "react-i18next";
++import { LoadBalanceChild, StoragePolicy } from "../../../../../api/dashboard";
++import { PolicyType } from "../../../../../api/explorer";
++import { SettingSection, SettingSectionContent } from "../../../Settings/Settings";
++import { StoragePolicySettingContext } from "../StoragePolicySettingWrapper";
++import ChildPolicyEditor from "../../ChildPolicyEditor";
++
++const LoadBalanceSection = () => {
++  const { t } = useTranslation("dashboard");
++  const { values, setPolicy } = useContext(StoragePolicySettingContext);
++
++  if (values.type !== PolicyType.load_balance) {
 +    return null;
 +  }
++
++  const children: LoadBalanceChild[] = values.settings?.load_balance_children ?? [];
++
++  const setChildren = (next: LoadBalanceChild[]) => {
++    setPolicy((p: StoragePolicy) => ({
++      ...p,
++      settings: {
++        ...p.settings,
++        load_balance_children: next,
++      },
++    }));
++  };
 +
 +  return (
 +    <SettingSection>
@@ -341,66 +411,14 @@ index 0000000..8a795fa
 +        {t("policy.load_balance")}
 +      </Typography>
 +      <SettingSectionContent>
-+        <SettingForm title={t("policy.childPolicy")} lgWidth={12}>
-+          <NoMarginHelperText>{t("policy.childPolicyDes")}</NoMarginHelperText>
-+          <Stack spacing={1} sx={{ width: "100%", mt: 1 }}>
-+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-+              <Typography variant="caption" color="textSecondary" sx={{ flex: 1, minWidth: 0 }} noWrap>
-+                {t("policy.childPolicy")}
-+              </Typography>
-+              <Typography variant="caption" color="textSecondary" sx={{ width: 96, textAlign: "center" }}>
-+                {t("policy.weight")}
-+              </Typography>
-+              <Box sx={{ width: 34 }} />
-+            </Box>
-+            {children.map((child) => (
-+              <Box key={child.id} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-+                <Typography variant="body2" noWrap title={policyName(child.id)} sx={{ flex: 1, minWidth: 0 }}>
-+                  {policyName(child.id)}
-+                </Typography>
-+                <DenseFilledTextField
-+                  size="small"
-+                  type="number"
-+                  value={child.weight}
-+                  onChange={(e) => onWeightChange(child.id, e.target.value)}
-+                  inputProps={{ min: 0, step: 1 }}
-+                  sx={{ width: 96 }}
-+                />
-+                <IconButton
-+                  size="small"
-+                  title={t("policy.delete")}
-+                  onClick={() => setChildren(children.filter((c) => c.id !== child.id))}
-+                >
-+                  <DeleteOutlined />
-+                </IconButton>
-+              </Box>
-+            ))}
-+            <DenseSelect
-+              size="small"
-+              displayEmpty
-+              value=""
-+              onChange={(e) => onAddChild(Number(e.target.value))}
-+              fullWidth
-+            >
-+              <MenuItem value="" disabled>
-+                {t("policy.addTargetPolicy")}
-+              </MenuItem>
-+              {policies
-+                .filter((p) => !children.some((c) => c.id === p.id))
-+                .map((p) => (
-+                  <SquareMenuItem key={p.id} value={p.id}>
-+                    {p.name}
-+                  </SquareMenuItem>
-+                ))}
-+            </DenseSelect>
-+          </Stack>
-+        </SettingForm>
++        <ChildPolicyEditor value={children} onChange={setChildren} />
 +      </SettingSectionContent>
 +    </SettingSection>
 +  );
 +};
 +
 +export default LoadBalanceSection;
+\ No newline at end of file
 diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts
 index 993283e..f581aec 100644
 --- a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts
@@ -509,32 +527,23 @@ index 7fecb2c..d830d1b 100644
      name: "policy.remote",
 diff --git a/src/component/Admin/StoragePolicy/Wizards/LoadBalance/LoadBalanceWizard.tsx b/src/component/Admin/StoragePolicy/Wizards/LoadBalance/LoadBalanceWizard.tsx
 new file mode 100644
-index 0000000..29b4fb9
+index 0000000..11d168e
 --- /dev/null
 +++ b/src/component/Admin/StoragePolicy/Wizards/LoadBalance/LoadBalanceWizard.tsx
-@@ -0,0 +1,165 @@
-+import { Box, Button, IconButton, MenuItem, Stack, Typography } from "@mui/material";
-+import { useEffect, useRef, useState } from "react";
+@@ -0,0 +1,68 @@
++import { Button, Stack } from "@mui/material";
++import { useRef, useState } from "react";
 +import { useTranslation } from "react-i18next";
-+import { getStoragePolicyList } from "../../../../../api/api";
 +import { LoadBalanceChild, StoragePolicy } from "../../../../../api/dashboard";
 +import { PolicyType } from "../../../../../api/explorer";
-+import { useAppDispatch } from "../../../../../redux/hooks";
-+import { DenseFilledTextField, DenseSelect } from "../../../../Common/StyledComponents";
-+import { SquareMenuItem } from "../../../../FileManager/ContextMenu/ContextMenu";
-+import DeleteOutlined from "../../../../Icons/DeleteOutlined";
++import { DenseFilledTextField } from "../../../../Common/StyledComponents";
 +import SettingForm from "../../../../Pages/Setting/SettingForm";
 +import { NoMarginHelperText } from "../../../Settings/Settings";
 +import { AddWizardProps } from "../../AddWizardDialog";
-+
-+interface ChildEntry {
-+  policyId: number;
-+  weight: number;
-+}
++import ChildPolicyEditor from "../../ChildPolicyEditor";
 +
 +const LoadBalanceWizard = ({ onSubmit }: AddWizardProps) => {
 +  const { t } = useTranslation("dashboard");
-+  const dispatch = useAppDispatch();
 +  const formRef = useRef<HTMLFormElement>(null);
 +  const [policy, setPolicy] = useState<StoragePolicy>({
 +    id: 0,
@@ -546,57 +555,18 @@ index 0000000..29b4fb9
 +    },
 +    edges: {},
 +  });
-+  const [children, setChildren] = useState<ChildEntry[]>([]);
-+  const [availablePolicies, setAvailablePolicies] = useState<StoragePolicy[]>([]);
-+
-+  useEffect(() => {
-+    dispatch(
-+      getStoragePolicyList({
-+        page: 1,
-+        page_size: 1000,
-+        order_by: "id",
-+        order_direction: "asc",
-+      }),
-+    ).then((res) => {
-+      setAvailablePolicies(res.policies.filter((p) => p.type !== PolicyType.load_balance));
-+    });
-+  }, [dispatch]);
-+
-+  const policyName = (id: number) => {
-+    const found = availablePolicies.find((p) => p.id === id);
-+    return found ? found.name : `#${id}`;
-+  };
-+
-+  const handleAddChild = (policyId: number) => {
-+    if (!policyId || children.some((c) => c.policyId === policyId)) {
-+      return;
-+    }
-+    setChildren([...children, { policyId, weight: 1 }]);
-+  };
-+
-+  const handleWeightChange = (policyId: number, raw: string) => {
-+    const weight = Math.max(0, Math.floor(Number(raw) || 0));
-+    setChildren(children.map((c) => (c.policyId === policyId ? { ...c, weight } : c)));
-+  };
-+
-+  const handleRemoveChild = (policyId: number) => {
-+    setChildren(children.filter((c) => c.policyId !== policyId));
-+  };
++  const [children, setChildren] = useState<LoadBalanceChild[]>([]);
 +
 +  const handleSubmit = () => {
 +    if (!formRef.current?.checkValidity()) {
 +      formRef.current?.reportValidity();
 +      return;
 +    }
-+    const loadBalanceChildren: LoadBalanceChild[] = children.map(({ policyId, weight }) => ({
-+      id: policyId,
-+      weight,
-+    }));
 +    onSubmit({
 +      ...policy,
 +      settings: {
 +        ...policy.settings,
-+        load_balance_children: loadBalanceChildren,
++        load_balance_children: children,
 +      },
 +    });
 +  };
@@ -613,56 +583,7 @@ index 0000000..29b4fb9
 +          />
 +          <NoMarginHelperText>{t("policy.policyName")}</NoMarginHelperText>
 +        </SettingForm>
-+        <SettingForm title={t("policy.childPolicy")} lgWidth={12}>
-+          <NoMarginHelperText>{t("policy.childPolicyDes")}</NoMarginHelperText>
-+          <Stack spacing={1} sx={{ width: "100%", mt: 1 }}>
-+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-+              <Typography variant="caption" color="textSecondary" sx={{ flex: 1, minWidth: 0 }} noWrap>
-+                {t("policy.childPolicy")}
-+              </Typography>
-+              <Typography variant="caption" color="textSecondary" sx={{ width: 96, textAlign: "center" }}>
-+                {t("policy.weight")}
-+              </Typography>
-+              <Box sx={{ width: 34 }} />
-+            </Box>
-+            {children.map((child) => (
-+              <Box key={child.policyId} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-+                <Typography variant="body2" noWrap title={policyName(child.policyId)} sx={{ flex: 1, minWidth: 0 }}>
-+                  {policyName(child.policyId)}
-+                </Typography>
-+                <DenseFilledTextField
-+                  size="small"
-+                  type="number"
-+                  value={child.weight}
-+                  onChange={(e) => handleWeightChange(child.policyId, e.target.value)}
-+                  inputProps={{ min: 0, step: 1 }}
-+                  sx={{ width: 96 }}
-+                />
-+                <IconButton size="small" title={t("policy.delete")} onClick={() => handleRemoveChild(child.policyId)}>
-+                  <DeleteOutlined />
-+                </IconButton>
-+              </Box>
-+            ))}
-+            <DenseSelect
-+              size="small"
-+              displayEmpty
-+              value=""
-+              onChange={(e) => handleAddChild(Number(e.target.value))}
-+              fullWidth
-+            >
-+              <MenuItem value="" disabled>
-+                {t("policy.addTargetPolicy")}
-+              </MenuItem>
-+              {availablePolicies
-+                .filter((p) => !children.some((c) => c.policyId === p.id))
-+                .map((p) => (
-+                  <SquareMenuItem key={p.id} value={p.id}>
-+                    {p.name}
-+                  </SquareMenuItem>
-+                ))}
-+            </DenseSelect>
-+          </Stack>
-+        </SettingForm>
++        <ChildPolicyEditor value={children} onChange={setChildren} />
 +      </Stack>
 +      <Button
 +        disabled={!policy.name || children.length === 0}
@@ -678,6 +599,7 @@ index 0000000..29b4fb9
 +};
 +
 +export default LoadBalanceWizard;
+\ No newline at end of file
 diff --git a/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx b/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx
 index 210250e..72f7294 100644
 --- a/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx
@@ -695,10 +617,10 @@ index 210250e..72f7294 100644
    }
 diff --git a/src/component/FileManager/Sidebar/CustomProps/UserPropsContent.tsx b/src/component/FileManager/Sidebar/CustomProps/UserPropsContent.tsx
 new file mode 100644
-index 0000000..8d20074
+index 0000000..e97798b
 --- /dev/null
 +++ b/src/component/FileManager/Sidebar/CustomProps/UserPropsContent.tsx
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,127 @@
 +import { Box, createFilterOptions, debounce, Typography } from "@mui/material";
 +import { useEffect, useMemo, useState } from "react";
 +import { useTranslation } from "react-i18next";
@@ -763,13 +685,14 @@ index 0000000..8d20074
 +
 +  const filterOptions = useMemo(
 +    () =>
-+      createFilterOptions<any>({
-+        stringify: (option: any) => `${option.nickname} ${option.email}`,
++      createFilterOptions<User>({
++        stringify: (option) => `${option.nickname} ${option.email}`,
 +      }),
 +    [],
 +  );
 +
-+  const getOptionLabel = (option: any) => (typeof option === "string" ? option : option.nickname || option.email || "");
++  const getOptionLabel = (option: User | string) =>
++    typeof option === "string" ? option : option.nickname || option.email || "";
 +
 +  if (readOnly) {
 +    return <Typography variant="body2">{getOptionLabel(selected ?? "") || prop.value}</Typography>;
@@ -784,9 +707,9 @@ index 0000000..8d20074
 +      disabled={loading}
 +      blurOnSelect
 +      getOptionLabel={getOptionLabel}
-+      isOptionEqualToValue={(option: any, value: any) => option.email === value.email}
++      isOptionEqualToValue={(option, value) => option.email === value.email}
 +      noOptionsText={t("application:modals.noResults")}
-+      onChange={(_event: any, newValue: any) => {
++      onChange={(_event: any, newValue: User | null) => {
 +        setSelected(newValue);
 +        const email = newValue?.email ?? "";
 +        if (email !== prop.value) {
@@ -796,7 +719,7 @@ index 0000000..8d20074
 +      onInputChange={(_event, newInputValue) => {
 +        setInputValue(newInputValue);
 +      }}
-+      renderOption={(props, option: any) => (
++      renderOption={(props, option) => (
 +        <li {...props}>
 +          <Box sx={{ minWidth: 0 }}>
 +            <Typography variant="body2" noWrap>

@@ -158,7 +158,7 @@ sha256sum "$BUILD/cloudreve" "$BUILD/assets.zip"
 ## 版本信息与发行
 
 - 二进制版本号仍为 `4.20.0`，`LastCommit` 固定为 `pro`（自定义构建），`IsPro=true`。
-- 功能批次文档 `docs/pro-*.md` 中记录的 SHA-256 属于 Pan  edition 构建；本仓库破解版构建（2026-12-23，Go 1.26.5 离线构建，含 pro-lb-email 批次）：二进制 `15b0c45a4a7d02ae8c70577177f550ab27cb2186284c628e6dd1c827677d4ea1`（84,213,922 字节），内嵌 `assets.zip` `ac5f55bfc1a744149de309b8825a7f1411fc7adff660a08d23b92f1ccf8457dd`（17,623,128 字节，788 个文件）。
+- 功能批次文档 `docs/pro-*.md` 中记录的 SHA-256 属于 Pan  edition 构建；本仓库破解版构建（2026-12-23，Go 1.26.5 离线构建，含 pro-lb-email 批次与规范化清理）：二进制 `9ea687755845a43b42ecec2b720057b2681f039ed3ee303e8e2b1eb837bb4ee3`（84,213,922 字节），内嵌 `assets.zip` `a3d6bdcff1948fdebf94bb835ad62240182990c99638d2227873df86372114b6`（17,622,725 字节，788 个文件）。
 - 本仓库不随附预编译二进制；公开的部署产物是 GHCR 镜像，见 [部署与运维](deployment.md)。
 
 ## 许可证
