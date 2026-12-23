@@ -1,10 +1,10 @@
 # 部署与运维
 
-本文介绍如何使用预构建的 GHCR 镜像、Docker Compose、`docker run` 或本机进程来部署 Cloudreve Pro（破解版），以及数据持久化、反向代理、配置覆盖、备份与升级。
+本文介绍如何使用预构建的 GHCR 镜像、Docker Compose、`docker run` 或本机进程来部署 Cloudreve-mikus（Cloudreve Pro 破解版），以及数据持久化、反向代理、配置覆盖、备份与升级。
 
 ## 镜像与运行环境
 
-- 镜像：`ghcr.io/mikus-loli/cloudreve-pro:latest`（以及 `main`、`v*`、`sha-<短提交>` 标签）。
+- 镜像：`ghcr.io/mikus-loli/cloudreve-mikus:latest`（以及 `main`、`v*`、`sha-<短提交>` 标签）。
 - 架构：`linux/amd64`。
 - 运行用户：UID/GID `1000`（容器内用户 `cloudreve`）。
 - 数据目录：`/cloudreve/data`，镜像声明为 `VOLUME`。
@@ -19,8 +19,8 @@
 要求 Docker 20.10+ 与 Compose v2。
 
 ```bash
-git clone https://github.com/mikus-loli/cloudreve-pro.git
-cd cloudreve-pro
+git clone https://github.com/mikus-loli/Cloudreve-mikus.git
+cd Cloudreve-mikus
 
 # 拉取 GitHub Actions 发布的最新镜像并启动
 docker compose pull
@@ -41,8 +41,8 @@ docker compose up -d --build
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `CPRO_IMAGE` | `ghcr.io/mikus-loli/cloudreve-pro:latest` | 使用的镜像，可固定为 `sha-*` 或版本标签 |
-| `CPRO_CONTAINER_NAME` | `cloudreve-pro` | 容器名 |
+| `CPRO_IMAGE` | `ghcr.io/mikus-loli/cloudreve-mikus:latest` | 使用的镜像，可固定为 `sha-*` 或版本标签 |
+| `CPRO_CONTAINER_NAME` | `cloudreve-mikus` | 容器名 |
 | `CPRO_PORT` | `5215` | 映射到宿主机的端口 |
 | `CPRO_DATA_VOLUME` | `cpro_data` | 数据卷名称 |
 | `NPM_REGISTRY` | `https://registry.npmjs.org/` | 仅本地构建时使用的 npm 源 |
@@ -59,11 +59,11 @@ CPRO_PORT=5216 CPRO_DATA_VOLUME=cpro_data_prod docker compose up -d
 ```bash
 docker volume create cpro_data
 
-docker run -d --name cloudreve-pro --restart unless-stopped \
+docker run -d --name cloudreve-mikus --restart unless-stopped \
   -p 5215:5215 \
   -v cpro_data:/cloudreve/data \
   -e TZ=Asia/Shanghai \
-  ghcr.io/mikus-loli/cloudreve-pro:latest
+  ghcr.io/mikus-loli/cloudreve-mikus:latest
 ```
 
 ### 关于绑定挂载
@@ -73,10 +73,10 @@ docker run -d --name cloudreve-pro --restart unless-stopped \
 ```bash
 mkdir -p ./cpro-data
 sudo chown -R 1000:1000 ./cpro-data
-docker run -d --name cloudreve-pro --restart unless-stopped \
+docker run -d --name cloudreve-mikus --restart unless-stopped \
   -p 5215:5215 \
   -v "$PWD/cpro-data:/cloudreve/data" \
-  ghcr.io/mikus-loli/cloudreve-pro:latest
+  ghcr.io/mikus-loli/cloudreve-mikus:latest
 ```
 
 ## 本机进程部署（非 Docker）
@@ -232,7 +232,7 @@ docker compose up -d
 
 ```bash
 docker compose ps
-docker compose logs --tail=100 cloudreve-pro
+docker compose logs --tail=100 cloudreve-mikus
 ```
 
 数据库会在启动时自动执行增量迁移（例如新增 `audit_logs` 表），旧库中的扩展设置键会在启动时补齐默认值。仍建议固定镜像标签并保留上一版镜像以方便回滚。
@@ -240,7 +240,7 @@ docker compose logs --tail=100 cloudreve-pro
 固定某个版本或提交：
 
 ```bash
-CPRO_IMAGE=ghcr.io/mikus-loli/cloudreve-pro:sha-<短提交> docker compose up -d
+CPRO_IMAGE=ghcr.io/mikus-loli/cloudreve-mikus:sha-<短提交> docker compose up -d
 ```
 
 ### 回滚
@@ -265,7 +265,7 @@ CPRO_IMAGE=ghcr.io/mikus-loli/cloudreve-pro:sha-<短提交> docker compose up -d
 - `v*` 标签
 - `sha-<短提交>`
 
-权限为 `contents: read`、`packages: write`。首次推送后，如果 GHCR 包不是公开的，需要在 GitHub 仓库的 Packages 页面把 `cloudreve-pro` 包的可见性设置为 Public，或者在使用 `docker pull` 前执行：
+权限为 `contents: read`、`packages: write`。首次推送后，如果 GHCR 包不是公开的，需要在 GitHub 仓库的 Packages 页面把 `cloudreve-mikus` 包的可见性设置为 Public，或者在使用 `docker pull` 前执行：
 
 ```bash
 echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-username> --password-stdin
@@ -278,7 +278,7 @@ echo "$GHCR_TOKEN" | docker login ghcr.io -u <github-username> --password-stdin
 本地需要 Docker（BuildKit 可用）、可以访问 GitHub、npm 源与 Go 模块代理，以及几 GB 磁盘空间：
 
 ```bash
-docker build -t cloudreve-pro:local .
+docker build -t cloudreve-mikus:local .
 
 # Compose 本地构建
 docker compose up -d --build
@@ -304,7 +304,7 @@ Dockerfile 使用以下构建参数，可按需覆盖：
 示例：使用不同的镜像源或已有基础镜像：
 
 ```bash
-docker build -t cloudreve-pro:local \
+docker build -t cloudreve-mikus:local \
   --build-arg NODE_IMAGE=node:24-bookworm-slim \
   --build-arg GO_IMAGE=golang:1.26.5-alpine \
   --build-arg NPM_REGISTRY=https://registry.npmmirror.com/ .
@@ -328,9 +328,9 @@ RUN apk add --no-cache ffmpeg vips-tools libreoffice aria2
 
 ```bash
 docker compose ps
-docker inspect --format '{{.State.Health.Status}}' cloudreve-pro
+docker inspect --format '{{.State.Health.Status}}' cloudreve-mikus
 curl -fsS http://127.0.0.1:5215/api/v4/site/ping
-docker compose logs -f --tail=200 cloudreve-pro
+docker compose logs -f --tail=200 cloudreve-mikus
 ```
 
 健康检查会请求 `/api/v4/site/ping`，正常时返回版本信息（破解版为 `4.20.0-pro`）。生产环境建议限制该服务端口只对本机或内网开放，通过反向代理提供公网访问。

@@ -1,6 +1,6 @@
 services:
-  cloudreve-pro:
-    image: ${CPRO_IMAGE:-ghcr.io/mikus-loli/cloudreve-pro:latest}
+  cloudreve-mikus:
+    image: ${CPRO_IMAGE:-ghcr.io/mikus-loli/cloudreve-mikus:latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -8,7 +8,7 @@ services:
         APP_VERSION: "4.20.0"
         LAST_COMMIT: "pro"
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
-    container_name: ${CPRO_CONTAINER_NAME:-cloudreve-pro}
+    container_name: ${CPRO_CONTAINER_NAME:-cloudreve-mikus}
     restart: unless-stopped
     ports:
       - "${CPRO_PORT:-5215}:5215"

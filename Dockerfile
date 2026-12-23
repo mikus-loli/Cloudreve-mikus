@@ -123,9 +123,9 @@ FROM ${RUNTIME_IMAGE} AS runtime
 ARG APP_VERSION=4.20.0
 ARG LAST_COMMIT=pro
 
-LABEL org.opencontainers.image.title="Cloudreve Pro (cracked)" \
+LABEL org.opencontainers.image.title="Cloudreve-mikus" \
       org.opencontainers.image.description="Cloudreve 4.20.0 Pro (cracked, IsPro=true) with Pan-equivalent extensions (Baidu Netdisk, multi-policy, events, SSO, share permissions, VAS)" \
-      org.opencontainers.image.source="https://github.com/mikus-loli/cloudreve-pro" \
+      org.opencontainers.image.source="https://github.com/mikus-loli/Cloudreve-mikus" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${LAST_COMMIT}" \
       org.opencontainers.image.licenses="GPL-3.0-only"
