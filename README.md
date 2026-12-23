@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | Pro 破解 | `IsPro=true`：首页隐藏「购买 Pro」、显示 Pro 徽标，版本号报告 `4.20.0-pro`，与官方演示站一致 | [构建与开发](docs/development.md) |
 | Cloudreve 4.20.0 基线 | 官方前后端、SQLite 默认数据库、文件管理、离线任务、WebDAV 等原有能力 | [构建与开发](docs/development.md) |
-| 百度网盘存储策略 | 后台新增 Baidu Netdisk 策略，设备码 OAuth 授权，上传直写百度网盘，下载与 Range 代理 | [百度网盘](docs/baidu-netdisk.md) |
+| 百度网盘存储策略 | 后台新增 Baidu Netdisk 策略，设备码 OAuth 授权，上传直写百度网盘，下载与 Range 代理；可选 `baidu_direct` 直链模式（默认关闭，见文档限制） | [百度网盘](docs/baidu-netdisk.md) |
 | 多存储策略 | 用户组可授权多个存储策略，目录可覆盖或继承默认策略 | [多存储策略](docs/pro-multipolicy.md) |
 | 活动日志 Events | `audit_logs`、后台事件列表/筛选/详情/清理、事件开关，敏感字段脱敏 | [活动日志](docs/pro-events.md) |
 | 第三方 SSO | QQ Connect、Logto、OpenID Connect；PKCE、state、nonce、JWKS 验签、一次性换票码；账号绑定/解绑、OIDC/Logto `auto_create` | [SSO](docs/pro-sso.md) |

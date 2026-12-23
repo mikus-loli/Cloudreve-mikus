@@ -162,7 +162,7 @@ sha256sum "$BUILD/cloudreve" "$BUILD/assets.zip"
 ## 版本信息与发行
 
 - 二进制版本号仍为 `4.20.0`，`LastCommit` 固定为 `pro`（自定义构建），`IsPro=true`。
-- 功能批次文档 `docs/pro-*.md` 中记录的 SHA-256 属于 Pan edition 构建；本仓库破解版构建（2026-12-23，Go 1.26.5 离线构建，含 pro-lb-email、pro-remaining 批次）：二进制 `abcdf8ec4bb8250b89316f080135aa39716788b33864c82c87eda6ca7efdb180`（84,951,202 字节），内嵌 `assets.zip` `29b2df7242b94683b466c98e938481c4e1a22c22ae900e966f3b2f46c7c8151c`（17,639,256 字节，788 个文件）。
+- 功能批次文档 `docs/pro-*.md` 中记录的 SHA-256 属于 Pan edition 构建；本仓库破解版构建（2026-12-23，Go 1.26.5 离线构建，含 pro-lb-email、pro-remaining 批次与百度直链模式）：二进制 `03949d2625d50b6ff9dbe10d7d0aca5d8302765d811bb5565cf5f9275fd1a052`（84,951,202 字节），内嵌 `assets.zip` `596004da5ce39f6f175bb10fad065de6f7f7d6eb651e916bdebbc740641aae92`（17,639,748 字节，788 个文件）。百度直链模式增量位于 `pro-lb-email` 之后生成的 `pro-remaining` 补丁，且 `pro-lb-email-frontend.patch` 含第二批之前的格式化归一化改动，需在 `frontend-lockfile` 之后应用。
 - 本仓库不随附预编译二进制；公开的部署产物是 GHCR 镜像，见 [部署与运维](deployment.md)。
 
 ## 许可证

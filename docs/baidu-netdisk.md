@@ -3,10 +3,12 @@
 本文记录 Pan 网盘在 Cloudreve 4.20.0 基础上新增的百度网盘存储策略：配置方式、实现与安全处理、构建方法、验证证据和已知限制。
 
 > 2026-12-22 追加：当前构建在百度补丁之后还叠加了首批自研 Pro 等效功能（用户组多策略与目录策略切换）。相关语义、补丁、构建步骤与验证见 [pro-multipolicy.md](pro-multipolicy.md)；本文的百度扩展构建步骤需要继续应用该文的 Pro 补丁。
+>
+> 2026-12-23 追加：百度策略支持可选的 **百度直链模式**（`baidu_direct`，默认 `false`），关闭时行为与下文默认代理模式完全一致。该功能的 `pro-remaining` 补丁增量、开关位置与限制见「下载」小节及「存储行为与限制」。
 
 ## 功能概览
 
-- 后台「Storage Policy」新增 **Baidu Netdisk** 类型；提供专用创建向导（名称、AppKey、SecretKey、根目录），创建后自动设置：
+- 后台「Storage Policy」新增 **Baidu Netdisk** 类型；提供专用创建向导（名称、AppKey、SecretKey、根目录、可选「Baidu direct link」），创建后自动设置：
   - `relay = true`（上传必须经 Cloudreve 中继，浏览器不持有百度凭证）
   - `dir_name_rule = uploads/{uid}/{path}`
   - `file_name_rule = {uuid}_{originname}`
@@ -15,7 +17,8 @@
 - 设备码授权（OAuth 2.0 device code）：在策略编辑页点击 **Authorize / Re-authorize**，前端显示百度验证链接/二维码并轮询；
 - 授权成功后保存 refresh token，并由 Cloudreve 凭证管理器负责 access token 获取与自动刷新；
 - 上传：Cloudreve 接收上传流、写入临时文件并计算完整文件 MD5 与首个 256 KiB 分片 MD5，通过百度 `precreate` 创建分片上传，4 MiB 分片并发上传（4 并发、单片重试 3 次），最后 `create` 落盘；
-- 下载：百度策略标记 `ProxyRequired`；文件通过 Cloudreve 内部签名 URL 由服务端代理下载，转发浏览器 `Range` 请求，取得 206 分段响应；302 跳转到百度 CDN 的解析也在服务端完成；
+- 下载（默认）：百度策略标记 `ProxyRequired`；文件通过 Cloudreve 内部签名 URL 由服务端代理下载，转发浏览器 `Range` 请求，取得 206 分段响应；302 跳转到百度 CDN 的解析也在服务端完成；
+- 下载（`baidu_direct` 可选直链模式）：不标记 `ProxyRequired`，`POST /api/v4/file/url` 返回的 `url` 是百度 `method=download` 接口 302 指向的 CDN 地址，客户端直接向百度下载，Cloudreve 不中转正文；加密实体仍使用内部代理；若百度未返回 302 重定向，直链请求会报错，关闭 `baidu_direct` 即可恢复默认代理（不会静默回退）；
 - 缩略图：`ThumbProxy = true`，由 Cloudreve 本地生成缩略图后作为 `._thumb` 实体上传回百度网盘；媒体元数据代理关闭（避免对远端文件执行 ffprobe）；
 - 凭证管理、OAuth 状态与刷新均复用 Cloudreve 的 `credmanager` / 存储策略更新链路。
 
@@ -38,12 +41,13 @@
    - **Name**：策略名称；
    - **AppKey**：开放平台应用的 AppKey；
    - **SecretKey**：开放平台应用的 SecretKey；
-   - **Baidu root directory**：百度网盘中用于保存 Cloudreve 文件的根目录。
+   - **Baidu root directory**：百度网盘中用于保存 Cloudreve 文件的根目录；
+   - **Baidu direct link**：可选，默认关闭；开启后该策略的下载返回百度直链。创建后也可在策略编辑页的「Download」区打开 `Baidu direct link`（开启时隐藏内部代理开关）。
 4. 点击 **Create**，页面跳到该策略的编辑页；点击 **Authorize Baidu Netdisk / Re-authorize**。
 5. 按弹窗中的验证链接/二维码在百度侧完成授权；Cloudreve 轮询成功后状态会变为
    `Account authorized, credential refreshed at <时间>`。
 6. 保存策略。提交空 SecretKey 表示保持已保存的 SecretKey 不变；修改 AppKey 或 SecretKey 会清除旧授权并要求重新授权。
-7. 在「用户组」中把该存储策略加入「Available storage policies」并设为默认策略（或配置多选，详见 [pro-multipolicy.md](pro-multipolicy.md)）；之后该组用户上传至该策略路径的文件会写入百度网盘，下载走 Cloudreve 内部代理；也可以在「我的文件」中右键目录设置目录级覆盖策略。
+7. 在「用户组」中把该存储策略加入「Available storage policies」并设为默认策略（或配置多选，详见 [pro-multipolicy.md](pro-multipolicy.md)）；之后该组用户上传至该策略路径的文件会写入百度网盘；默认下载走 Cloudreve 内部代理，开启 `baidu_direct` 后返回百度 CDN 直链；也可以在「我的文件」中右键目录设置目录级覆盖策略。
 
 > 根目录下的子目录（`uploads/{uid}/...`）由驱动在创建上传前自动创建；若百度侧返回目录已存在也按正常情况继续。
 
@@ -56,7 +60,8 @@
   - access token 仅保存在凭证管理器的 KV 缓存中，按过期时间刷新并回写新的 refresh token。
 - **管理 API 脱敏**：对百度策略，`GET /api/v4/admin/policy/:id`、策略列表与创建/更新响应都会返回去掉 `access_key` 与 `secret_key` 的副本；前端密码框只显示「已保存，留空保持不变」提示。更新时后端若收到空 `secret_key`，会保留原有值；重名/其他更新不会清空。
 - **日志脱敏**：`pkg/request` 会从 URL 查询串中脱敏 `access_token`、`refresh_token`、`client_secret` 等参数；百度驱动的传输错误同样经过文本脱敏，避免错误信息带出 token。Cloudreve 内部代理请求百度源地址时的日志只记录脱敏后的 URL。
-- **禁止 token 出现在浏览器 URL/请求头**：百度源地址仅由服务端解析；对浏览器只暴露带签名的 Cloudreve 内部内容 URL。代理访问百度时注入 `User-Agent: pan.baidu.com` 和 `Accept-Encoding: identity`（百度 CDN/下载接口需要），不会把百度 token 透传给浏览器。
+- **默认代理模式禁止 token 出现在浏览器 URL/请求头**：百度源地址仅由服务端解析；对浏览器只暴露带签名的 Cloudreve 内部内容 URL。代理访问百度时注入 `User-Agent: pan.baidu.com` 和 `Accept-Encoding: identity`（百度 CDN/下载接口需要），不会把百度 token 透传给浏览器。
+- **直链模式的边界**：开启 `baidu_direct` 后，浏览器只收到服务端解析出的百度 302 `Location`（CDN 下载地址）；带 `access_token` 的百度 API 请求 URL 仍只由服务端使用。若重定向 `Location` 的查询参数含有 `access_token`，Cloudreve 会拒绝直链并提示改用内部代理，避免把 token 暴露给客户端。直链由客户端直连百度，Cloudreve 无法在下载过程中截断或限速；URL 的有效期/权限由百度决定。
 - **前端凭证输入防护**：AppKey / SecretKey 使用显式输入控件，仅接受明确的插入/粘贴/撤销/重做/删除输入事件；浏览器自动填充产生的事件会被拦截并把输入值恢复为受控值（`autocomplete="new-password"` / `off`）。SecretKey 输入框为密码类型；关闭并重新打开新建/编辑向导时不会残留未保存的密钥。已验证：自动脚本注入被拦截，先 `Input.insertText` 临时输入后离开再返回，SecretKey 恢复为空而 AppKey 保留。
 - 注意：凭证仍按 Cloudreve 存储策略模型落盘在 SQLite (`data/cloudreve.db`) 中，需要像保护其他存储策略密钥一样保护数据库文件权限和备份。
 
@@ -66,7 +71,8 @@
 - 上传临时文件位于系统临时目录（`os.TempDir()`，前缀 `cloudreve-baidu-upload-*`），上传完成后删除；需要为本机临时盘预留至少单个文件的空闲空间。
 - 百度第三方应用非会员分片上传：固定 4 MiB 分片，最多 2048 个分片，即单个文件上限约 8 GiB；空文件会被拒绝（「百度网盘不允许上传空文件」）。
 - 每次上传会计算完整文件 MD5 与分片 MD5 用于秒传检测（`return_type == 2` 时直接完成）；分片上传 errgroup 限制 4 并发，单片最多重试 3 次，uploadid 过期会重新 precreate 重试。
-- 下载：服务端解析 `method=download` 的 302 地址，转发 `Range`；缓存解析结果最多 30 分钟（`MaxSourceExpire`），token 失效会自动刷新并重试。
+- 下载（默认代理 / `baidu_direct=false`）：服务端解析 `method=download` 的 302 地址，转发 `Range`；缓存解析结果最多 30 分钟（`MaxSourceExpire`），token 失效会自动刷新并重试。
+- 直链模式（`baidu_direct=true`）：`POST /file/url` 返回百度 302 的目标 CDN URL；客户端需直接访问百度 CDN。大于约 20 MB 的文件，浏览器/下载工具通常需把 `User-Agent` 设为 `pan.baidu.com`（浏览器可装 UA 插件）；加密文件仍走内部代理，无法取得 302 重定向时直链请求会报错。直链 URL 由百度签发并可能过期，重新调用 `/api/v4/file/url` 可获取新的直链；拉取 302 的过程在服务端完成。
 - 文件名冲突/重名由 `file_name_rule` 中的 `{uuid}` 前缀避免；删除走百度 `filemanager` 批量接口（每批最多 100 项）。
 - 缩略图需要本机可用的缩略图生成工具（例如 `ffmpeg`，本机 `/usr/bin/ffmpeg`）；缩略图生成后会上传回同一百度策略的 `._thumb` 实体。
 - 设备授权依赖 `https://openapi.baidu.com/oauth/2.0` 与 `https://pan.baidu.com` 可达；若在无法访问外网的环境（例如无网络的测试容器）点击授权，会看到授权请求 TLS/网络失败提示。可在策略中覆写 `server` 为自建兼容网关，测试时使用了本地 mock。
@@ -74,7 +80,7 @@
 
 ## 源码改动清单
 
-> 以下列表仅列百度扩展补丁的内容；首批 Pro 多存储策略/目录策略的增量改动见 [pro-multipolicy.md](pro-multipolicy.md)。
+> 以下列表仅列百度扩展补丁的内容；首批 Pro 多存储策略/目录策略的增量改动见 [pro-multipolicy.md](pro-multipolicy.md)。2026-12-23 的 `baidu_direct` 直链模式位于第二批 `pro-remaining` 补丁：后端 `inventory/types/types.go`（`BaiduDirect`）、`pkg/filemanager/driver/handler.go`（`DirectSourceProvider`）、`pkg/filemanager/driver/baidu/{baidu,client}.go`、`pkg/filemanager/manager/entitysource/entitysource.go` 及对应测试；前端 `src/api/dashboard.ts`、`DownloadSection.tsx`、`Wizards/Baidu/BaiduWizard.tsx` 与 `public/locales/{zh-CN,en-US}/dashboard.json`。
 
 ### 后端（基于 tag `4.20.0`，commit `4ed77c12b03fc4bba6b42cc06b941e35166aa2ad`）
 
@@ -136,12 +142,14 @@ cd <cloudreve-frontend>
 git checkout 092c1f54dfbead46213fc7d389283d8528779fc9
 cd <cloudreve-src>
 
-# 2. 应用本仓库补丁（在各自的源码根目录执行）
+# 2. 应用本仓库补丁（在各自的源码根目录执行；完整补丁顺序见 docs/development.md）
 git apply <repo>/patches/cloudreve-4.20.0-baidu-backend.patch
 git apply <repo>/patches/cloudreve-4.20.0-pro-multipolicy-backend.patch
 cd <cloudreve-frontend>
 git apply <repo>/patches/cloudreve-4.20.0-baidu-frontend.patch
 git apply <repo>/patches/cloudreve-4.20.0-pro-multipolicy-frontend.patch
+# 后续 events/sso/share/vas/audit/lb-email/remaining 补丁继续按 docs/development.md 顺序应用；
+# baidu_direct 开关位于 pro-remaining-backend/frontend.patch。
 
 # 3. 构建前端（npm ci 在该 lockfile 与 peer 依赖下会失败，使用 npm install --legacy-peer-deps）
 npm install --legacy-peer-deps --ignore-scripts --no-audit --no-fund
@@ -169,7 +177,7 @@ go build -trimpath -ldflags "-s -w -X github.com/cloudreve/Cloudreve/v4/applicat
 
 > 不要把前端发版生成的 `version.json`（本机为 package.json 的 `4.0.0-next`）或未注入 ldflags 的后端二进制直接使用：Cloudreve 启动时会校验静态资源版本与 `constants.BackendVersion` 是否一致；源码默认值为 `4.14.0`，因此两者都必须为 `4.20.0`。
 
-## 验证记录（2026-12-22）
+## 验证记录（2026-12-22，2026-12-23 追加直链模式）
 
 本机测试环境：百度扩展阶段使用 `<test-instance>`（端口 5212）；首批 Pro 多策略测试使用 `<test-instance>`（端口 5214），两者共用本地 mock 百度开放平台（`127.0.0.1:5299`、`<cre-tools>/baidu_mock.py`）。mock 用于替代真实百度接口，支持设备码、xpan 列表/创建/删除、precreate、分片上传、create、download 302、Range 与 token 过期。
 
@@ -189,8 +197,9 @@ go build -trimpath -ldflags "-s -w -X github.com/cloudreve/Cloudreve/v4/applicat
 | UI 自动化（`u8_baidu.mjs`） | policy 列表显示百度策略；新建向导显示正确字段；自动填充被拦截；关闭重开重置 SecretKey；新策略改名保存保留 SecretKey；mock 授权成功；保存重命名后仍保持授权；截图 `shots-baidu-v2/baidu-v2-01..11` |
 | 后端包检查 | `go test ./pkg/filemanager/manager/entitysource ./pkg/credmanager ./pkg/filemanager/driver/baidu ./service/admin` 通过；`go test ./pkg/request` 为上游既有测试编译问题（`request_test.go` 中 `WithSlaveMeta` / `cache.Set` 与当前 API 不一致，本次未改） |
 | 自研 Pro 首批复验 | 在叠加多存储策略补丁后的新二进制上复验：用户组多选/默认策略、目录策略继承与显式覆盖、上传落点、允许列表限制与 UI 自动化全部通过；详见 [pro-multipolicy.md](pro-multipolicy.md) |
+| 直链模式（2026-12-23，5215） | 默认 `baidu_direct=false` 时 `/file/url` 返回内部签名 URL；启用后返回 mock CDN 的 `Location`（不含 `access_token`），客户端直连 Range 得 `206`；关闭后恢复内部签名 URL；21 项端到端断言全部通过，临时百度策略、组默认策略与上传文件已恢复/清理；详见 [pro-remaining.md](pro-remaining.md)。 |
 
-测试策略（`百度网盘测试`、`百度UI测试`、`Pro测试百度盘` 等）只存在于测试实例的 `<test-instance>/data` 或 `<test-instance>/data`，**没有写入**部署仓库 `<repo>/data`。生产数据中仍只有原 `Default storage policy`（本地存储），并为 Admin、User 组初始化了 `allowed_storage_policies=[1]`；接入真实百度账号时请按上述步骤填写自己的 AppKey/SecretKey。
+测试策略（`百度网盘测试`、`百度UI测试`、`Pro测试百度盘` 等）只存在于测试实例的 `<test-instance>/data` 或 `<test-instance>/data`，**没有写入**部署仓库 `<repo>/data`。生产数据中仍只有原 `Default storage policy`（本地存储），并为 Admin、User 组初始化了 `allowed_storage_policies=[1]`（2026-12-23 直链测试在 5215 上临时创建的百度策略已通过 API 软删除，不会在管理列表显示）；接入真实百度账号时请按上述步骤填写自己的 AppKey/SecretKey。
 
 ## 回退
 

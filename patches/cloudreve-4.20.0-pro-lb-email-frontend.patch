@@ -41,6 +41,164 @@ index 02ac0a2..cf2bcad 100644
  }
  
  export interface PaginationResults {
+diff --git a/src/api/vas.ts b/src/api/vas.ts
+index f1ab1bc..1e57c28 100644
+--- a/src/api/vas.ts
++++ b/src/api/vas.ts
+@@ -113,57 +113,51 @@ export interface VasPayOrderResponse {
+ 
+ export function getVasConfig(): ThunkResponse<VasShopConfig> {
+   return async (dispatch, _getState) => {
+-    return await dispatch(
+-      send("/vas/config", { method: "GET" }, { ...defaultOpts }),
+-    );
++    return await dispatch(send("/vas/config", { method: "GET" }, { ...defaultOpts }));
+   };
+ }
+ 
+ export function getVasCredit(): ThunkResponse<VasCreditResponse> {
+   return async (dispatch, _getState) => {
+-    return await dispatch(
+-      send("/vas/credit", { method: "GET" }, { ...defaultOpts }),
+-    );
++    return await dispatch(send("/vas/credit", { method: "GET" }, { ...defaultOpts }));
+   };
+ }
+ 
+ export function sendRedeemGiftCode(code: string): ThunkResponse<VasRedeemGiftCodeResponse> {
+   return async (dispatch, _getState) => {
+-    return await dispatch(
+-      send("/vas/gift-code", { method: "POST", data: { code } }, { ...defaultOpts }),
+-    );
++    return await dispatch(send("/vas/gift-code", { method: "POST", data: { code } }, { ...defaultOpts }));
+   };
+ }
+ 
+ export function sendCreateVasOrder(provider_id: string, credits: number): ThunkResponse<VasOrder> {
+   return async (dispatch, _getState) => {
+-    return await dispatch(
+-      send("/vas/order", { method: "POST", data: { provider_id, credits } }, { ...defaultOpts }),
+-    );
++    return await dispatch(send("/vas/order", { method: "POST", data: { provider_id, credits } }, { ...defaultOpts }));
+   };
+ }
+ 
+ export function sendPayVasOrder(id: number): ThunkResponse<VasPayOrderResponse> {
+   return async (dispatch, _getState) => {
+-    return await dispatch(
+-      send(`/vas/order/${id}/pay`, { method: "POST" }, { ...defaultOpts }),
+-    );
++    return await dispatch(send(`/vas/order/${id}/pay`, { method: "POST" }, { ...defaultOpts }));
+   };
+ }
+ 
+-export function getVasGiftCodes(params: { page: number; page_size: number; keyword?: string }): ThunkResponse<VasGiftCodeListResponse> {
++export function getVasGiftCodes(params: {
++  page: number;
++  page_size: number;
++  keyword?: string;
++}): ThunkResponse<VasGiftCodeListResponse> {
+   return async (dispatch, _getState) => {
+-    return await dispatch(
+-      send("/admin/vas/gift-codes", { method: "GET", params }, { ...defaultOpts }),
+-    );
++    return await dispatch(send("/admin/vas/gift-codes", { method: "GET", params }, { ...defaultOpts }));
+   };
+ }
+ 
+-export function sendGenerateVasGiftCodes(args: { count: number; amount: number; prefix?: string }): ThunkResponse<VasGiftCodeListResponse> {
++export function sendGenerateVasGiftCodes(args: {
++  count: number;
++  amount: number;
++  prefix?: string;
++}): ThunkResponse<VasGiftCodeListResponse> {
+   return async (dispatch, _getState) => {
+-    return await dispatch(
+-      send("/admin/vas/gift-codes", { method: "POST", data: args }, { ...defaultOpts }),
+-    );
++    return await dispatch(send("/admin/vas/gift-codes", { method: "POST", data: args }, { ...defaultOpts }));
+   };
+ }
+ 
+@@ -175,11 +169,13 @@ export function sendDeleteVasGiftCodes(ids: number[]): ThunkResponse<{ deleted:
+   };
+ }
+ 
+-export function getVasOrders(params: { page: number; page_size: number; status?: string }): ThunkResponse<VasOrderListResponse> {
++export function getVasOrders(params: {
++  page: number;
++  page_size: number;
++  status?: string;
++}): ThunkResponse<VasOrderListResponse> {
+   return async (dispatch, _getState) => {
+-    return await dispatch(
+-      send("/admin/vas/orders", { method: "GET", params }, { ...defaultOpts }),
+-    );
++    return await dispatch(send("/admin/vas/orders", { method: "GET", params }, { ...defaultOpts }));
+   };
+ }
+ 
+@@ -193,9 +189,7 @@ export function sendDeleteVasOrders(ids: number[]): ThunkResponse<{ deleted: num
+ 
+ export function getVasAbuseReports(params: { page: number; page_size: number }): ThunkResponse<VasReportListResponse> {
+   return async (dispatch, _getState) => {
+-    return await dispatch(
+-      send("/admin/vas/reports", { method: "GET", params }, { ...defaultOpts }),
+-    );
++    return await dispatch(send("/admin/vas/reports", { method: "GET", params }, { ...defaultOpts }));
+   };
+ }
+ 
+diff --git a/src/component/Admin/Event/EventList.tsx b/src/component/Admin/Event/EventList.tsx
+index 4eef1c4..0ab779e 100644
+--- a/src/component/Admin/Event/EventList.tsx
++++ b/src/component/Admin/Event/EventList.tsx
+@@ -67,7 +67,10 @@ const EventList = () => {
+   const orderByCreatedAt = orderBy === "created_at" || orderBy === "";
+ 
+   const eventOptions = useMemo(
+-    () => Array.from(new Set(Object.values(eventCategories).flatMap((category) => category.events as number[]))).sort((a, b) => a - b),
++    () =>
++      Array.from(new Set(Object.values(eventCategories).flatMap((category) => category.events as number[]))).sort(
++        (a, b) => a - b,
++      ),
+     [],
+   );
+ 
+@@ -269,7 +272,13 @@ const EventList = () => {
+                     </Stack>
+                   </TableCell>
+                   <TableCell align="right">
+-                    <Button size="small" onClick={(event) => { event.stopPropagation(); openDetails(log); }}>
++                    <Button
++                      size="small"
++                      onClick={(event) => {
++                        event.stopPropagation();
++                        openDetails(log);
++                      }}
++                    >
+                       {t("event.details")}
+                     </Button>
+                   </TableCell>
+@@ -360,7 +369,17 @@ const EventList = () => {
+                     <Typography variant="caption" color="text.secondary">
+                       {t("event.rawContent")}
+                     </Typography>
+-                    <Box component="pre" sx={{ mt: 0.5, p: 1, bgcolor: "action.hover", borderRadius: 1, overflow: "auto", fontSize: "body2.fontSize" }}>
++                    <Box
++                      component="pre"
++                      sx={{
++                        mt: 0.5,
++                        p: 1,
++                        bgcolor: "action.hover",
++                        borderRadius: 1,
++                        overflow: "auto",
++                        fontSize: "body2.fontSize",
++                      }}
++                    >
+                       {metadataText}
+                     </Box>
+                   </Box>
 diff --git a/src/component/Admin/FileSystem/CustomProps/CustomPropsSetting.tsx b/src/component/Admin/FileSystem/CustomProps/CustomPropsSetting.tsx
 index 4320e09..736b9b5 100644
 --- a/src/component/Admin/FileSystem/CustomProps/CustomPropsSetting.tsx
@@ -104,6 +262,24 @@ index ec67324..badfa6f 100644
    },
    [CustomPropsType.link]: {
      title: "customProps.link",
+diff --git a/src/component/Admin/Group/EditGroup/ShareSection.tsx b/src/component/Admin/Group/EditGroup/ShareSection.tsx
+index 7acb761..4099bf2 100644
+--- a/src/component/Admin/Group/EditGroup/ShareSection.tsx
++++ b/src/component/Admin/Group/EditGroup/ShareSection.tsx
+@@ -103,12 +103,7 @@ const ShareSection = () => {
+           <SettingForm lgWidth={5}>
+             <FormControl fullWidth>
+               <FormControlLabel
+-                control={
+-                  <Switch
+-                    checked={!!values.settings?.esclate_anonymity}
+-                    onChange={onEscalateAnonymityChange}
+-                  />
+-                }
++                control={<Switch checked={!!values.settings?.esclate_anonymity} onChange={onEscalateAnonymityChange} />}
+                 label={t("group.esclateAnonymity")}
+               />
+               <NoMarginHelperText>{t("group.esclateAnonymityDes")}</NoMarginHelperText>
 diff --git a/src/component/Admin/Settings/Email/EmailTemplates.tsx b/src/component/Admin/Settings/Email/EmailTemplates.tsx
 index b05f75e..e2f36ae 100644
 --- a/src/component/Admin/Settings/Email/EmailTemplates.tsx
@@ -250,9 +426,198 @@ index b05f75e..e2f36ae 100644
                </AccordionSummary>
                <AccordionDetails sx={{ display: "block" }}>
                  <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+diff --git a/src/component/Admin/Settings/Event/Events.tsx b/src/component/Admin/Settings/Event/Events.tsx
+index 31634f4..d66d9ad 100644
+--- a/src/component/Admin/Settings/Event/Events.tsx
++++ b/src/component/Admin/Settings/Event/Events.tsx
+@@ -126,7 +126,9 @@ export const getEventName = (eventType: number): string => {
+   return Object.entries(AuditLogType).find(([_, value]) => value === eventType)?.[0] || `event_${eventType}`;
+ };
+ 
+-const allEvents = Array.from(new Set(Object.values(eventCategories).flatMap((category) => category.events as number[])));
++const allEvents = Array.from(
++  new Set(Object.values(eventCategories).flatMap((category) => category.events as number[])),
++);
+ 
+ const parseEventSetting = (raw?: string): Set<number> => {
+   const value = (raw ?? "all").trim();
+@@ -160,7 +162,10 @@ const serializeEventSetting = (enabled: Set<number>): string => {
+ const Events = () => {
+   const { t } = useTranslation("dashboard");
+   const { formRef, setSettings, values } = useContext(SettingContext);
+-  const enabledEvents = useMemo(() => parseEventSetting(values.audit_log_enabled_events), [values.audit_log_enabled_events]);
++  const enabledEvents = useMemo(
++    () => parseEventSetting(values.audit_log_enabled_events),
++    [values.audit_log_enabled_events],
++  );
+ 
+   const persist = (next: Set<number>) => {
+     setSettings({ audit_log_enabled_events: serializeEventSetting(next) });
+diff --git a/src/component/Admin/Settings/UserSession/SSOSettings.tsx b/src/component/Admin/Settings/UserSession/SSOSettings.tsx
+index 2751c9c..8a1a66c 100644
+--- a/src/component/Admin/Settings/UserSession/SSOSettings.tsx
++++ b/src/component/Admin/Settings/UserSession/SSOSettings.tsx
+@@ -217,13 +217,7 @@ const SSOSettings = () => {
+                 ns={"dashboard"}
+                 values={{ url: callbackURL("logto") }}
+                 components={[
+-                  <Link
+-                    key="logto-home"
+-                    href="https://logto.io/"
+-                    target="_blank"
+-                    rel="noreferrer"
+-                    underline="hover"
+-                  />,
++                  <Link key="logto-home" href="https://logto.io/" target="_blank" rel="noreferrer" underline="hover" />,
+                   <Link
+                     key="logto-callback"
+                     href={callbackURL("logto")}
+@@ -357,7 +351,9 @@ const SSOSettings = () => {
+                   i18nKey="settings.oidcWellknownUrlDes"
+                   ns={"dashboard"}
+                   components={[
+-                    <Code key="oidc-wellknown-example">https://accounts.google.com/.well-known/openid-configuration</Code>,
++                    <Code key="oidc-wellknown-example">
++                      https://accounts.google.com/.well-known/openid-configuration
++                    </Code>,
+                   ]}
+                 />
+               }
+@@ -385,7 +381,9 @@ const SSOSettings = () => {
+               placeholder="openid email profile"
+               value={oidc.scope ?? ""}
+               onChange={(e) => updateOIDC({ scope: e.target.value })}
+-              helperText={<Trans i18nKey="settings.scopeDes" ns={"dashboard"} components={[<Code key="scope-comma" />]} />}
++              helperText={
++                <Trans i18nKey="settings.scopeDes" ns={"dashboard"} components={[<Code key="scope-comma" />]} />
++              }
+             />
+             <DenseFilledTextField
+               fullWidth
+diff --git a/src/component/Admin/Settings/VAS/GiftCodes.tsx b/src/component/Admin/Settings/VAS/GiftCodes.tsx
+index 81c84e3..6b454ab 100644
+--- a/src/component/Admin/Settings/VAS/GiftCodes.tsx
++++ b/src/component/Admin/Settings/VAS/GiftCodes.tsx
+@@ -18,15 +18,15 @@ import {
+ import { useSnackbar } from "notistack";
+ import { useEffect, useState } from "react";
+ import { useTranslation } from "react-i18next";
+-import { DenseFilledTextField, NoWrapCell, SecondaryButton, StyledTableContainerPaper } from "../../../Common/StyledComponents.tsx";
++import {
++  DenseFilledTextField,
++  NoWrapCell,
++  SecondaryButton,
++  StyledTableContainerPaper,
++} from "../../../Common/StyledComponents.tsx";
+ import { useAppDispatch } from "../../../../redux/hooks.ts";
+ import TablePagination from "../../Common/TablePagination.tsx";
+-import {
+-  getVasGiftCodes,
+-  sendDeleteVasGiftCodes,
+-  sendGenerateVasGiftCodes,
+-  VasGiftCode,
+-} from "../../../../api/vas.ts";
++import { getVasGiftCodes, sendDeleteVasGiftCodes, sendGenerateVasGiftCodes, VasGiftCode } from "../../../../api/vas.ts";
+ 
+ const GiftCodes = () => {
+   const { t } = useTranslation("dashboard");
+diff --git a/src/component/Admin/Settings/VAS/VAS.tsx b/src/component/Admin/Settings/VAS/VAS.tsx
+index e0bfef9..129421f 100644
+--- a/src/component/Admin/Settings/VAS/VAS.tsx
++++ b/src/component/Admin/Settings/VAS/VAS.tsx
+@@ -218,7 +218,9 @@ const VAS = () => {
+                   }}
+                 />
+                 <NoMarginHelperText>
+-                  {t("settings.creditPriceRatioDes", { defaultValue: "Percentage of share price paid to the share owner." })}
++                  {t("settings.creditPriceRatioDes", {
++                    defaultValue: "Percentage of share price paid to the share owner.",
++                  })}
+                 </NoMarginHelperText>
+               </FormControl>
+             </SettingForm>
+@@ -270,10 +272,7 @@ const VAS = () => {
+                   startIcon={<Add />}
+                   onClick={() =>
+                     update({
+-                      providers: [
+-                        ...config.providers,
+-                        { id: newId(), name: "Mock", type: "mock", enabled: true },
+-                      ],
++                      providers: [...config.providers, { id: newId(), name: "Mock", type: "mock", enabled: true }],
+                     })
+                   }
+                 >
+@@ -287,7 +286,12 @@ const VAS = () => {
+                   </Typography>
+                 )}
+                 {config.providers.map((provider, index) => (
+-                  <Stack key={provider.id + index} direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems="center">
++                  <Stack
++                    key={provider.id + index}
++                    direction={{ xs: "column", md: "row" }}
++                    spacing={1.5}
++                    alignItems="center"
++                  >
+                     <DenseFilledTextField
+                       size="small"
+                       label={t("settings.displayName")}
+@@ -295,7 +299,10 @@ const VAS = () => {
+                       onChange={(e) => updateProvider(index, { name: e.target.value })}
+                     />
+                     <FormControl size="small" sx={{ minWidth: 150 }}>
+-                      <Select value={provider.type} onChange={(e) => updateProvider(index, { type: String(e.target.value) })}>
++                      <Select
++                        value={provider.type}
++                        onChange={(e) => updateProvider(index, { type: String(e.target.value) })}
++                      >
+                         <MenuItem value="mock">Mock</MenuItem>
+                         <MenuItem value="alipay">Alipay</MenuItem>
+                         <MenuItem value="wechat">WeChat</MenuItem>
+@@ -319,7 +326,8 @@ const VAS = () => {
+               </Stack>
+               <NoMarginHelperText>
+                 {t("settings.paymentProvidersDes", {
+-                  defaultValue: "Only the built-in mock provider can complete credit orders; other provider types are configuration placeholders.",
++                  defaultValue:
++                    "Only the built-in mock provider can complete credit orders; other provider types are configuration placeholders.",
+                 })}
+               </NoMarginHelperText>
+             </Box>
+@@ -351,7 +359,12 @@ const VAS = () => {
+                       </Typography>
+                     )}
+                     {config[kind].map((product, index) => (
+-                      <Stack key={product.id + index} direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems="center">
++                      <Stack
++                        key={product.id + index}
++                        direction={{ xs: "column", md: "row" }}
++                        spacing={1.5}
++                        alignItems="center"
++                      >
+                         <DenseFilledTextField
+                           size="small"
+                           label={t("settings.displayName")}
+diff --git a/src/component/Admin/Share/ShareDialog/ShareForm.tsx b/src/component/Admin/Share/ShareDialog/ShareForm.tsx
+index 01f6eee..6208565 100644
+--- a/src/component/Admin/Share/ShareDialog/ShareForm.tsx
++++ b/src/component/Admin/Share/ShareDialog/ShareForm.tsx
+@@ -130,11 +130,7 @@ const ShareForm = ({ values }: { values: Share }) => {
+                 </Typography>
+               ) : (
+                 permissions.map((permission) => (
+-                  <Chip
+-                    key={permission}
+-                    size="small"
+-                    label={t(sharePermissionLabels[permission] ?? permission)}
+-                  />
++                  <Chip key={permission} size="small" label={t(sharePermissionLabels[permission] ?? permission)} />
+                 ))
+               )}
+             </Box>
 diff --git a/src/component/Admin/StoragePolicy/ChildPolicyEditor.tsx b/src/component/Admin/StoragePolicy/ChildPolicyEditor.tsx
 new file mode 100644
-index 0000000..56ea147
+index 0000000..c9a4e29
 --- /dev/null
 +++ b/src/component/Admin/StoragePolicy/ChildPolicyEditor.tsx
 @@ -0,0 +1,113 @@
@@ -369,10 +734,24 @@ index 0000000..56ea147
 +};
 +
 +export default ChildPolicyEditor;
-\ No newline at end of file
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BasicInfoSection.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BasicInfoSection.tsx
+index 330061f..57da81d 100644
+--- a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BasicInfoSection.tsx
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/BasicInfoSection.tsx
+@@ -329,9 +329,7 @@ const BasicInfoSection = () => {
+                   fullWidth
+                   required={values.id <= 0}
+                   placeholder={
+-                    values.id > 0
+-                      ? t("policy.baiduSecretKeySavedPlaceholder")
+-                      : t("policy.baiduSecretKeyPlaceholder")
++                    values.id > 0 ? t("policy.baiduSecretKeySavedPlaceholder") : t("policy.baiduSecretKeyPlaceholder")
+                   }
+                   value={values.secret_key ?? ""}
+                   onChange={onSecretKeyChange}
 diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx
 new file mode 100644
-index 0000000..7946b68
+index 0000000..35268f7
 --- /dev/null
 +++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/LoadBalanceSection.tsx
 @@ -0,0 +1,42 @@
@@ -418,7 +797,19 @@ index 0000000..7946b68
 +};
 +
 +export default LoadBalanceSection;
-\ No newline at end of file
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/StorageAndUploadSection.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/StorageAndUploadSection.tsx
+index 0e8fd83..c96119b 100644
+--- a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/StorageAndUploadSection.tsx
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/StorageAndUploadSection.tsx
+@@ -411,7 +411,7 @@ const StorageAndUploadSection = () => {
+                 <FormControlLabel
+                   control={
+                     <Switch
+-                      checked={values.type === PolicyType.baidu ? true : (values.settings?.relay ?? false)}
++                      checked={values.type === PolicyType.baidu ? true : values.settings?.relay ?? false}
+                       onChange={onUploadRelayChange}
+                       disabled={values.type === PolicyType.baidu}
+                     />
 diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts
 index 993283e..f581aec 100644
 --- a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/index.ts
@@ -497,7 +888,7 @@ index d339985..fe3bc5c 100644
                    </CardContent>
                  </CardActionArea>
 diff --git a/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx b/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx
-index 7fecb2c..d830d1b 100644
+index 9ac499f..d830d1b 100644
 --- a/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx
 +++ b/src/component/Admin/StoragePolicy/StoragePolicySetting.tsx
 @@ -31,6 +31,7 @@ import S3Wizard from "./Wizards/S3/S3Wizard";
@@ -525,9 +916,20 @@ index 7fecb2c..d830d1b 100644
    },
    [PolicyType.remote]: {
      name: "policy.remote",
+@@ -482,7 +482,9 @@ const StoragePolicySetting = () => {
+             policies.map((p) => <StoragePolicyCard key={`loading-${p.id}`} loading={true} />)}
+           {loading &&
+             policies.length === 0 &&
+-            Array.from(Array(5)).map((_, index) => <StoragePolicyCard key={`loading-placeholder-${index}`} loading={true} />)}
++            Array.from(Array(5)).map((_, index) => (
++              <StoragePolicyCard key={`loading-placeholder-${index}`} loading={true} />
++            ))}
+         </Grid>
+         {count > 0 && (
+           <Box sx={{ mt: 1 }}>
 diff --git a/src/component/Admin/StoragePolicy/Wizards/LoadBalance/LoadBalanceWizard.tsx b/src/component/Admin/StoragePolicy/Wizards/LoadBalance/LoadBalanceWizard.tsx
 new file mode 100644
-index 0000000..11d168e
+index 0000000..1466c57
 --- /dev/null
 +++ b/src/component/Admin/StoragePolicy/Wizards/LoadBalance/LoadBalanceWizard.tsx
 @@ -0,0 +1,68 @@
@@ -599,7 +1001,114 @@ index 0000000..11d168e
 +};
 +
 +export default LoadBalanceWizard;
-\ No newline at end of file
+diff --git a/src/component/Admin/Vas/PaymentList.tsx b/src/component/Admin/Vas/PaymentList.tsx
+index ffaf4fb..71408aa 100644
+--- a/src/component/Admin/Vas/PaymentList.tsx
++++ b/src/component/Admin/Vas/PaymentList.tsx
+@@ -65,7 +65,11 @@ const PaymentList = () => {
+   };
+ 
+   const remove = (id: number) => {
+-    dispatch(confirmOperation(t("vas.confirmDeleteOrder", { defaultValue: "Are you sure you want to delete this payment order?" })))
++    dispatch(
++      confirmOperation(
++        t("vas.confirmDeleteOrder", { defaultValue: "Are you sure you want to delete this payment order?" }),
++      ),
++    )
+       .then(async () => {
+         await dispatch(sendDeleteVasOrders([id]));
+         await load();
+diff --git a/src/component/FileManager/ContextMenu/ContextMenu.tsx b/src/component/FileManager/ContextMenu/ContextMenu.tsx
+index 6f87a74..34b2337 100644
+--- a/src/component/FileManager/ContextMenu/ContextMenu.tsx
++++ b/src/component/FileManager/ContextMenu/ContextMenu.tsx
+@@ -392,33 +392,33 @@ const ContextMenu = ({ fmIndex = 0 }: ContextMenuProps) => {
+   return (
+     <>
+       <SquareMenu
+-      keepMounted
+-      onClose={onClose}
+-      disableAutoFocusItem
+-      open={Boolean(contextMenuOpen)}
+-      anchorReference="anchorPosition"
+-      anchorPosition={{
+-        top: contextMenuPos?.y ?? 0,
+-        left: contextMenuPos?.x ?? 0,
+-      }}
+-      MenuListProps={{
+-        dense: true,
+-      }}
+-      componentsProps={{
+-        root: {
+-          onContextMenu: (e) => {
+-            e.preventDefault();
++        keepMounted
++        onClose={onClose}
++        disableAutoFocusItem
++        open={Boolean(contextMenuOpen)}
++        anchorReference="anchorPosition"
++        anchorPosition={{
++          top: contextMenuPos?.y ?? 0,
++          left: contextMenuPos?.x ?? 0,
++        }}
++        MenuListProps={{
++          dense: true,
++        }}
++        componentsProps={{
++          root: {
++            onContextMenu: (e) => {
++              e.preventDefault();
++            },
+           },
+-        },
+-      }}
++        }}
+       >
+-      {allParts.map((part, index) => (
+-        <>
+-          {part}
+-          {index < allParts.length - 1 && <DenseDivider />}
+-        </>
+-      ))}
+-      {allParts.length == 0 && <EmptyMenu />}
++        {allParts.map((part, index) => (
++          <>
++            {part}
++            {index < allParts.length - 1 && <DenseDivider />}
++          </>
++        ))}
++        {allParts.length == 0 && <EmptyMenu />}
+       </SquareMenu>
+       <DirectoryPolicyDialog
+         open={directoryPolicyDialog.open}
+diff --git a/src/component/FileManager/Dialogs/Share/ShareSetting.tsx b/src/component/FileManager/Dialogs/Share/ShareSetting.tsx
+index 29b3a64..d364710 100644
+--- a/src/component/FileManager/Dialogs/Share/ShareSetting.tsx
++++ b/src/component/FileManager/Dialogs/Share/ShareSetting.tsx
+@@ -139,8 +139,7 @@ const filter = createFilterOptions<valueOption>();
+ 
+ const ShareSettingContent = ({ setting, file, editing, onSettingChange }: ShareSettingProps) => {
+   const { t } = useTranslation();
+-  const sharePermissionAllowed =
+-    SessionManager.currentLoginOrNull()?.user.group?.esclate_anonymity === true;
++  const sharePermissionAllowed = SessionManager.currentLoginOrNull()?.user.group?.esclate_anonymity === true;
+ 
+   const [expanded, setExpanded] = useState<string | undefined>(undefined);
+ 
+diff --git a/src/component/FileManager/NewButton.tsx b/src/component/FileManager/NewButton.tsx
+index 6dfdfa1..4802eed 100644
+--- a/src/component/FileManager/NewButton.tsx
++++ b/src/component/FileManager/NewButton.tsx
+@@ -20,7 +20,8 @@ const NewButton = () => {
+   const isTrash = currentFs === Filesystem.trash;
+   const parent = useAppSelector((s) => s.fileManager[FileManagerIndex.main].list?.parent);
+   const parentCap = new Boolset(parent?.capability);
+-  const canCreate = parentCap.enabled(NavigatorCapability.create_file) || parentCap.enabled(NavigatorCapability.upload_file);
++  const canCreate =
++    parentCap.enabled(NavigatorCapability.create_file) || parentCap.enabled(NavigatorCapability.upload_file);
+ 
+   if (isTrash) {
+     if (isMobile) {
 diff --git a/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx b/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx
 index 210250e..72f7294 100644
 --- a/src/component/FileManager/Sidebar/CustomProps/CustomPropsItem.tsx
@@ -748,6 +1257,50 @@ index 0000000..e97798b
 +};
 +
 +export default UserPropsContent;
+diff --git a/src/component/Pages/Setting/CreditSetting.tsx b/src/component/Pages/Setting/CreditSetting.tsx
+index df0e7db..80dd987 100644
+--- a/src/component/Pages/Setting/CreditSetting.tsx
++++ b/src/component/Pages/Setting/CreditSetting.tsx
+@@ -1,13 +1,5 @@
+ import { Payment } from "@mui/icons-material";
+-import {
+-  Box,
+-  Divider,
+-  FormControl,
+-  MenuItem,
+-  Select,
+-  Stack,
+-  Typography,
+-} from "@mui/material";
++import { Box, Divider, FormControl, MenuItem, Select, Stack, Typography } from "@mui/material";
+ import { useSnackbar } from "notistack";
+ import { useEffect, useState } from "react";
+ import { useTranslation } from "react-i18next";
+@@ -105,9 +97,7 @@ const CreditSetting = () => {
+   return (
+     <Stack spacing={3}>
+       <Box>
+-        <Typography variant="h5">
+-          {t("application:setting.credit", { defaultValue: "Credits" })}
+-        </Typography>
++        <Typography variant="h5">{t("application:setting.credit", { defaultValue: "Credits" })}</Typography>
+         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+           {t("application:setting.creditBalance", { defaultValue: "Current balance: {{credit}}", credit })}
+         </Typography>
+@@ -187,12 +177,7 @@ const CreditSetting = () => {
+               <Stack key={order.id} direction="row" justifyContent="space-between" alignItems="center">
+                 <Typography variant="body2">
+                   {order.product_name} × {order.credits} (
+-                  {formatPrice(
+-                    config?.currency_symbol || order.currency,
+-                    order.amount,
+-                    config?.currency_unit || 100,
+-                  )}
+-                  )
++                  {formatPrice(config?.currency_symbol || order.currency, order.amount, config?.currency_unit || 100)})
+                 </Typography>
+                 <Typography variant="caption" color="text.secondary">
+                   {statusLabel(order.status)}
 diff --git a/src/component/Uploader/core/index.ts b/src/component/Uploader/core/index.ts
 index 3d3021e..7a1c59c 100644
 --- a/src/component/Uploader/core/index.ts

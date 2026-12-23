@@ -248,7 +248,7 @@ index 6e9403f..d230882 100644
    }
  }
 diff --git a/public/locales/en-US/dashboard.json b/public/locales/en-US/dashboard.json
-index 2ef3319..d1fc0df 100644
+index 2ef3319..535f1e0 100644
 --- a/public/locales/en-US/dashboard.json
 +++ b/public/locales/en-US/dashboard.json
 @@ -334,6 +334,12 @@
@@ -294,7 +294,16 @@ index 2ef3319..d1fc0df 100644
    },
    "giftCodes": {
      "giftCodesSettings": "Gift Codes",
-@@ -1648,7 +1659,7 @@
+@@ -1125,6 +1136,8 @@
+     "baiduSecretKeyKeepHint": "Leave empty to keep the saved SecretKey.",
+     "baiduRoot": "Baidu root directory",
+     "baiduRootDes": "Directory under /apps/<product> accessible to third-party apps. Default: /apps/cloudreve.",
++    "baiduDirectLink": "Baidu direct link mode",
++    "baiduDirectLinkDes": "Return the official Baidu download URL so clients download directly from Baidu CDN instead of relaying through Cloudreve. Only applies to unencrypted files; files larger than about 20MB require setting the User-Agent to pan.baidu.com in the downloader or browser (or a UA extension). Otherwise keep the internal proxy enabled. When enabled, the internal proxy is bypassed.",
+     "baiduConsole": "Baidu Netdisk Open Platform",
+     "baiduAuthorize": "Authorize Baidu Netdisk",
+     "baiduAuthDes": "Baidu third-party apps only have access to their own /apps/<product> directory. Sign in with the Baidu account that owns the app data.",
+@@ -1648,7 +1661,7 @@
      "status": "Status",
      "createdAt": "Created at",
      "confirmDeleteOrder": "Are you sure you want to delete this payment order?",
@@ -303,7 +312,7 @@ index 2ef3319..d1fc0df 100644
      "disableSubAddressEmail": "Disable sub-address email",
      "disableSubAddressEmailDes": "After enabled, email addresses containing <0>+</0> cannot be used for sign-up.",
      "confirmDelete": "Are you sure you want to delete these orders?",
-@@ -1669,11 +1680,14 @@
+@@ -1669,11 +1682,14 @@
      "filterEmailProviderRuleDes": "Separate multiple fields with a semi-colon comma.",
      "qqConnect": "QQ Connect",
      "qqConnectHint": "When creating the application, please fill in the callback URL: {{url}}.",
@@ -319,7 +328,7 @@ index 2ef3319..d1fc0df 100644
      "appid": "APP ID",
      "appidDes": "The APP ID obtained from the application management page.",
      "appKey": "APP KEY",
-@@ -1684,7 +1698,6 @@
+@@ -1684,7 +1700,6 @@
      "storagePack": "Storage packs",
      "purchasableGroups": "Memberships",
      "giftCodes": "Gift codes",
@@ -327,7 +336,7 @@ index 2ef3319..d1fc0df 100644
      "appID": "APP ID",
      "appIDDes": "APPID of payment application.",
      "rsaPrivate": "RSA application private key",
-@@ -1729,7 +1742,6 @@
+@@ -1729,7 +1744,6 @@
      "productName": "Product name",
      "qyt": "Qyt.",
      "code": "Code",
@@ -335,7 +344,7 @@ index 2ef3319..d1fc0df 100644
      "invalidProduct": "Invalid product",
      "used": "Used",
      "notUsed": "Not used",
-@@ -1761,7 +1773,6 @@
+@@ -1761,7 +1775,6 @@
      "productQytDes": "For credit products, this is the number of points and other products are multiples of durations.",
      "freeDownload": "Download shared files for free",
      "freeDownloadDes": "After enabled, user can download paid shares for free.",
@@ -343,7 +352,7 @@ index 2ef3319..d1fc0df 100644
      "markSuccessful": "Marked successfully.",
      "markAsResolved": "Mark as resolved",
      "reportedContent": "Reported content",
-@@ -1775,7 +1786,6 @@
+@@ -1775,7 +1788,6 @@
      "product": "Product",
      "paymentId": "Payment ID",
      "orderNumber": "Trade No.",
@@ -351,7 +360,7 @@ index 2ef3319..d1fc0df 100644
      "paidBy": "Paid with",
      "orderOwner": "Created by",
      "unpaid": "Unpaid",
-@@ -1794,7 +1804,45 @@
+@@ -1794,7 +1806,45 @@
      "customPaymentEndpointDes": "URL to be requested when creating a payment order.",
      "appFeedback": "Feedback URL",
      "appForum": "User forum URL",
@@ -1248,7 +1257,7 @@ index cb58537..cd57452 100644
    }
  }
 diff --git a/public/locales/zh-CN/dashboard.json b/public/locales/zh-CN/dashboard.json
-index 6d01e86..0b1e353 100644
+index 6d01e86..7227fa9 100644
 --- a/public/locales/zh-CN/dashboard.json
 +++ b/public/locales/zh-CN/dashboard.json
 @@ -334,6 +334,12 @@
@@ -1294,7 +1303,16 @@ index 6d01e86..0b1e353 100644
    },
    "giftCodes": {
      "giftCodesSettings": "礼品码",
-@@ -1647,7 +1658,7 @@
+@@ -1125,6 +1136,8 @@
+     "baiduSecretKeyKeepHint": "留空将保留已保存的 SecretKey。",
+     "baiduRoot": "百度网盘根目录",
+     "baiduRootDes": "第三方应用仅能访问 /apps/<产品名> 下的目录，默认 /apps/cloudreve。",
++    "baiduDirectLink": "百度直链模式",
++    "baiduDirectLinkDes": "返回百度官方下载地址，让客户端直连百度 CDN，不经过 Cloudreve 中转。仅适用于未加密文件；大于约 20MB 的文件需将下载工具或浏览器的 User-Agent 设为 pan.baidu.com（浏览器需安装 UA 插件），否则请保持内部代理。开启后内部代理不生效。",
+     "baiduConsole": "百度网盘开放平台",
+     "baiduAuthorize": "授权百度网盘",
+     "baiduAuthDes": "百度第三方应用只能访问自己的 /apps/<产品名> 目录，请使用拥有该目录数据的百度账号登录授权。",
+@@ -1647,7 +1660,7 @@
      "status": "状态",
      "createdAt": "创建时间",
      "confirmDeleteOrder": "确认要删除这条订单吗？",
@@ -1303,7 +1321,7 @@ index 6d01e86..0b1e353 100644
      "disableSubAddressEmail": "禁用子地址邮箱",
      "disableSubAddressEmailDes": "开启后，包含加号 <0>+</0> 的邮箱地址无法注册账户。",
      "confirmDelete": "确认要删除这些订单？",
-@@ -1668,11 +1679,14 @@
+@@ -1668,11 +1681,14 @@
      "filterEmailProviderRuleDes": "多个域请使用半角逗号 , 隔开。",
      "qqConnect": "QQ 互联",
      "qqConnectHint": "在 <0>QQ 互联开放平台</0> 创建应用时，回调地址请填写：{{url}}。",
@@ -1319,7 +1337,7 @@ index 6d01e86..0b1e353 100644
      "appid": "APP ID",
      "appidDes": "应用管理页面获取到的 APP ID。",
      "appKey": "APP KEY",
-@@ -1683,7 +1697,6 @@
+@@ -1683,7 +1699,6 @@
      "storagePack": "容量包",
      "purchasableGroups": "可购用户组",
      "giftCodes": "兑换码",
@@ -1327,7 +1345,7 @@ index 6d01e86..0b1e353 100644
      "appID": "APP ID",
      "appIDDes": "当面付应用的 APPID。",
      "rsaPrivate": "RSA 应用私钥",
-@@ -1728,7 +1741,6 @@
+@@ -1728,7 +1743,6 @@
      "productName": "商品名",
      "qyt": "数量",
      "code": "兑换码",
@@ -1335,7 +1353,7 @@ index 6d01e86..0b1e353 100644
      "invalidProduct": "已失效商品",
      "used": "已使用",
      "notUsed": "未使用",
-@@ -1760,7 +1772,6 @@
+@@ -1760,7 +1774,6 @@
      "productQytDes": "对于积分类商品，此处为积分数量，其他商品为时长倍数。",
      "freeDownload": "免积分下载分享",
      "freeDownloadDes": "开启后，用户可以免费下载需付积分的分享。",
@@ -1343,7 +1361,7 @@ index 6d01e86..0b1e353 100644
      "markSuccessful": "标记成功",
      "markAsResolved": "标记为已处理",
      "reportedContent": "举报对象",
-@@ -1776,7 +1787,6 @@
+@@ -1776,7 +1789,6 @@
      "orderNumber": "订单号",
      "paidBy": "支付方式",
      "orderOwner": "创建者",
@@ -1351,7 +1369,7 @@ index 6d01e86..0b1e353 100644
      "unpaid": "未支付",
      "paid": "已支付",
      "shareLink": "分享链接",
-@@ -1793,7 +1803,45 @@
+@@ -1793,7 +1805,45 @@
      "customPaymentEndpointDes": "创建支付订单时请求的接口 URL。",
      "appFeedback": "反馈页面 URL",
      "appForum": "用户论坛 URL",
@@ -1614,7 +1632,7 @@ index d350b69..51e8b9a 100644
    return async (dispatch, _getState) => {
      return await dispatch(
 diff --git a/src/api/dashboard.ts b/src/api/dashboard.ts
-index ecd94b6..34fb0ef 100644
+index ecd94b6..0dcb5b0 100644
 --- a/src/api/dashboard.ts
 +++ b/src/api/dashboard.ts
 @@ -50,6 +50,7 @@ export interface GroupEnt extends CommonMixin {
@@ -1625,7 +1643,15 @@ index ecd94b6..34fb0ef 100644
  }
  
  export interface GroupSetting {
-@@ -614,6 +615,7 @@ export interface Share extends CommonMixin {
+@@ -247,6 +248,7 @@ export interface PolicySetting {
+   chunk_concurrency?: number;
+   encryption?: boolean;
+   baidu_root?: string;
++  baidu_direct?: boolean;
+   load_balance_children?: LoadBalanceChild[];
+ }
+ 
+@@ -614,6 +616,7 @@ export interface Share extends CommonMixin {
    downloads?: number;
    expires?: string;
    remain_downloads?: number;
@@ -2289,6 +2315,92 @@ index 129421f..2f8f9de 100644
                  })}
                </NoMarginHelperText>
              </Box>
+diff --git a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/DownloadSection.tsx b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/DownloadSection.tsx
+index 30c105c..ae0ed00 100644
+--- a/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/DownloadSection.tsx
++++ b/src/component/Admin/StoragePolicy/EditStoragePolicy/FormSections/DownloadSection.tsx
+@@ -43,6 +43,21 @@ const DownloadSection = () => {
+     [setPolicy],
+   );
+ 
++  const onBaiduDirectChange = useCallback(
++    (e: React.ChangeEvent<HTMLInputElement>) => {
++      setPolicy((p: StoragePolicy) => ({
++        ...p,
++        settings: {
++          ...p.settings,
++          baidu_direct: e.target.checked ? true : undefined,
++          // Direct mode bypasses the internal relay, so clear the stale toggle.
++          internal_proxy: e.target.checked ? undefined : p.settings?.internal_proxy,
++        },
++      }));
++    },
++    [setPolicy],
++  );
++
+   const onStreamSaverChange = useCallback(
+     (e: React.ChangeEvent<HTMLInputElement>) => {
+       setPolicy((p: StoragePolicy) => ({
+@@ -122,7 +137,18 @@ const DownloadSection = () => {
+             </Collapse>
+           </FormControl>
+         </SettingForm>
+-        {values.type !== PolicyType.local && (
++        {values.type === PolicyType.baidu && (
++          <SettingForm lgWidth={5}>
++            <FormControl fullWidth>
++              <FormControlLabel
++                control={<Switch checked={values.settings?.baidu_direct ?? false} onChange={onBaiduDirectChange} />}
++                label={t("policy.baiduDirectLink")}
++              />
++              <NoMarginHelperText>{t("policy.baiduDirectLinkDes")}</NoMarginHelperText>
++            </FormControl>
++          </SettingForm>
++        )}
++        {values.type !== PolicyType.local && !(values.type === PolicyType.baidu && values.settings?.baidu_direct) && (
+           <SettingForm lgWidth={5}>
+             <FormControl fullWidth>
+               <FormControlLabel
+diff --git a/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduWizard.tsx b/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduWizard.tsx
+index d04c7c0..ce7484b 100644
+--- a/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduWizard.tsx
++++ b/src/component/Admin/StoragePolicy/Wizards/Baidu/BaiduWizard.tsx
+@@ -1,4 +1,4 @@
+-import { Box, Button, Stack } from "@mui/material";
++import { Box, Button, FormControl, FormControlLabel, Stack, Switch } from "@mui/material";
+ import { useRef, useState } from "react";
+ import { useTranslation } from "react-i18next";
+ import { StoragePolicy } from "../../../../../api/dashboard";
+@@ -85,6 +85,29 @@ const BaiduWizard = ({ onSubmit }: AddWizardProps) => {
+           />
+           <NoMarginHelperText>{t("policy.baiduRootDes")}</NoMarginHelperText>
+         </SettingForm>
++        <SettingForm lgWidth={12}>
++          <FormControl fullWidth>
++            <FormControlLabel
++              control={
++                <Switch
++                  checked={policy.settings?.baidu_direct ?? false}
++                  onChange={(e) =>
++                    setPolicy({
++                      ...policy,
++                      settings: {
++                        ...policy.settings,
++                        baidu_direct: e.target.checked ? true : undefined,
++                        internal_proxy: e.target.checked ? undefined : policy.settings?.internal_proxy,
++                      },
++                    })
++                  }
++                />
++              }
++              label={t("policy.baiduDirectLink")}
++            />
++            <NoMarginHelperText>{t("policy.baiduDirectLinkDes")}</NoMarginHelperText>
++          </FormControl>
++        </SettingForm>
+         <SettingForm title={t("policy.grantAccess")} lgWidth={12}>
+           <NoMarginHelperText sx={{ mt: 0 }}>{t("policy.grantAccessLater")}</NoMarginHelperText>
+         </SettingForm>
 diff --git a/src/component/Common/VasPayDialog.tsx b/src/component/Common/VasPayDialog.tsx
 new file mode 100644
 index 0000000..63ae221

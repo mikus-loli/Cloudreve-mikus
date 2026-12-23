@@ -7737,7 +7737,7 @@ index 0000000..5af6110
 +	FilePermissionManage
 +)
 diff --git a/inventory/types/types.go b/inventory/types/types.go
-index 83c149c..bc70bfd 100644
+index 83c149c..9a2fd16 100644
 --- a/inventory/types/types.go
 +++ b/inventory/types/types.go
 @@ -20,6 +20,15 @@ type (
@@ -7770,6 +7770,16 @@ index 83c149c..bc70bfd 100644
  	// GroupSetting 用户组其他配置
  	GroupSetting struct {
  		CompressSize          int64                  `json:"compress_size,omitempty"` // 可压缩大小
+@@ -69,6 +85,9 @@ type (
+ 		OdDriver string `json:"od_driver,omitempty"`
+ 		// BaiduRoot is the application root directory on Baidu Netdisk.
+ 		BaiduRoot string `json:"baidu_root,omitempty"`
++		// BaiduDirect exposes the official Baidu download link to clients instead
++		// of relaying file content through Cloudreve.
++		BaiduDirect bool `json:"baidu_direct,omitempty"`
+ 		// Region 区域代码
+ 		Region string `json:"region,omitempty"`
+ 		// ServerSideEndpoint 服务端请求使用的 Endpoint，为空时使用 Policy.Server 字段
 diff --git a/inventory/user.go b/inventory/user.go
 index be543da..7a2778e 100644
 --- a/inventory/user.go
@@ -8032,6 +8042,154 @@ index 69c2e79..677c887 100644
  	default:
  		return 0, false
  	}
+diff --git a/pkg/filemanager/driver/baidu/baidu.go b/pkg/filemanager/driver/baidu/baidu.go
+index 582595a..f03e2d7 100644
+--- a/pkg/filemanager/driver/baidu/baidu.go
++++ b/pkg/filemanager/driver/baidu/baidu.go
+@@ -22,21 +22,15 @@ import (
+ 
+ const defaultRoot = "/apps/cloudreve"
+ 
+-var features = &boolset.BooleanSet{}
+-
+-func init() {
+-	boolset.Sets(map[driver.HandlerCapability]bool{
+-		driver.HandlerCapabilityProxyRequired: true,
+-	}, features)
+-}
+-
+ // Driver is the Baidu Netdisk storage policy adapter. Uploads are relayed
+-// through Cloudreve and files are always downloaded via Cloudreve's internal
+-// proxy so the storage credential stays on the server.
++// through Cloudreve. Downloads use Cloudreve's internal proxy by default so the
++// storage credential stays on the server; the policy can opt into exposing a
++// short-lived official Baidu download link instead.
+ type Driver struct {
+ 	policy *ent.StoragePolicy
+ 	client *apiClient
+ 	l      logging.Logger
++	direct bool
+ }
+ 
+ func New(ctx context.Context, policy *ent.StoragePolicy, settings setting.Provider,
+@@ -48,11 +42,16 @@ func New(ctx context.Context, policy *ent.StoragePolicy, settings setting.Provid
+ 		policy: policy,
+ 		client: newAPIClient(policy, cred),
+ 		l:      l,
++		direct: policy.Settings.BaiduDirect,
+ 	}, nil
+ }
+ 
+ // Capabilities implements driver.Handler.
+ func (d *Driver) Capabilities() *driver.Capabilities {
++	features := &boolset.BooleanSet{}
++	if !d.direct {
++		boolset.Set(driver.HandlerCapabilityProxyRequired, true, features)
++	}
+ 	return &driver.Capabilities{
+ 		StaticFeatures:      features,
+ 		MaxSourceExpire:     30 * time.Minute,
+@@ -214,7 +213,12 @@ func (d *Driver) Thumb(ctx context.Context, expire *time.Time, ext string, e fs.
+ }
+ 
+ func (d *Driver) Source(ctx context.Context, e fs.Entity, args *driver.GetSourceArgs) (string, error) {
+-	return d.client.resolveDownloadSource(ctx, d.remotePath(e.Source()))
++	return d.client.resolveDownloadSource(ctx, d.remotePath(e.Source()), d.direct)
++}
++
++// DirectSourceEnabled implements driver.DirectSourceProvider.
++func (d *Driver) DirectSourceEnabled() bool {
++	return d.direct
+ }
+ 
+ func (d *Driver) Token(ctx context.Context, uploadSession *fs.UploadSession, file *fs.UploadRequest) (*fs.UploadCredential, error) {
+diff --git a/pkg/filemanager/driver/baidu/baidu_test.go b/pkg/filemanager/driver/baidu/baidu_test.go
+new file mode 100644
+index 0000000..0c35cc3
+--- /dev/null
++++ b/pkg/filemanager/driver/baidu/baidu_test.go
+@@ -0,0 +1,18 @@
++package baidu
++
++import (
++	"testing"
++
++	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver"
++	"github.com/stretchr/testify/require"
++)
++
++func TestCapabilitiesRespectDirectMode(t *testing.T) {
++	proxied := &Driver{}
++	require.False(t, proxied.DirectSourceEnabled())
++	require.True(t, proxied.Capabilities().StaticFeatures.Enabled(int(driver.HandlerCapabilityProxyRequired)))
++
++	direct := &Driver{direct: true}
++	require.True(t, direct.DirectSourceEnabled())
++	require.False(t, direct.Capabilities().StaticFeatures.Enabled(int(driver.HandlerCapabilityProxyRequired)))
++}
+diff --git a/pkg/filemanager/driver/baidu/client.go b/pkg/filemanager/driver/baidu/client.go
+index 5627892..b2aa8ee 100644
+--- a/pkg/filemanager/driver/baidu/client.go
++++ b/pkg/filemanager/driver/baidu/client.go
+@@ -344,9 +344,11 @@ func (c *apiClient) deletePaths(ctx context.Context, files ...string) ([]string,
+ 	return failed, firstErr
+ }
+ 
+-// resolveDownloadSource asks Baidu for a downloadable source URL and follows
+-// the redirect server-side so Cloudreve's internal proxy receives the final URL.
+-func (c *apiClient) resolveDownloadSource(ctx context.Context, filePath string) (string, error) {
++// resolveDownloadSource asks Baidu for a downloadable source URL without
++// following its redirect. In relay mode Cloudreve's internal proxy receives the
++// final URL; in direct mode clients receive the redirect target and the API URL
++// containing the access token is never returned.
++func (c *apiClient) resolveDownloadSource(ctx context.Context, filePath string, requireRedirect bool) (string, error) {
+ 	token, err := c.token(ctx)
+ 	if err != nil {
+ 		return "", err
+@@ -389,6 +391,16 @@ func (c *apiClient) resolveDownloadSource(ctx context.Context, filePath string)
+ 			if parseErr != nil {
+ 				return "", fmt.Errorf("invalid baidu download redirect: %w", parseErr)
+ 			}
++			if requireRedirect {
++				for key := range locURL.Query() {
++					if strings.EqualFold(key, "access_token") {
++						return "", &APIError{
++							Status:  status,
++							Message: "baidu download redirect exposed an access token; keep the internal proxy enabled",
++						}
++					}
++				}
++			}
+ 			return baseURL.ResolveReference(locURL).String(), nil
+ 		}
+ 		if status == http.StatusOK || status == http.StatusPartialContent {
+@@ -409,6 +421,9 @@ func (c *apiClient) resolveDownloadSource(ctx context.Context, filePath string)
+ 					}
+ 				}
+ 			}
++			if requireRedirect {
++				return "", &APIError{Status: status, Message: "baidu download API did not return a redirect for direct link"}
++			}
+ 			return reqURL, nil
+ 		}
+ 		var env apiEnvelope
+diff --git a/pkg/filemanager/driver/handler.go b/pkg/filemanager/driver/handler.go
+index 310f009..70ac231 100644
+--- a/pkg/filemanager/driver/handler.go
++++ b/pkg/filemanager/driver/handler.go
+@@ -94,6 +94,12 @@ type (
+ 		SourceHeaders() http.Header
+ 	}
+ 
++	// DirectSourceProvider optionally indicates that a handler wants to expose
++	// its upstream source URL to clients when the storage policy allows it.
++	DirectSourceProvider interface {
++		DirectSourceEnabled() bool
++	}
++
+ 	Capabilities struct {
+ 		StaticFeatures *boolset.BooleanSet
+ 		// MaxSourceExpire indicates the maximum allowed expiration duration of a source URL
 diff --git a/pkg/filemanager/fs/dbfs/dbfs.go b/pkg/filemanager/fs/dbfs/dbfs.go
 index f42eae4..7865a39 100644
 --- a/pkg/filemanager/fs/dbfs/dbfs.go
@@ -8381,6 +8539,107 @@ index 6c42a61..7cad49c 100644
  		OrderDirectionOptions: fullOrderDirectionOption,
  		OrderByOptions:        fullOrderByOption,
  		MaxPageSize:           t.config.MaxPageSize,
+diff --git a/pkg/filemanager/manager/entitysource/entitysource.go b/pkg/filemanager/manager/entitysource/entitysource.go
+index 266b023..22d3063 100644
+--- a/pkg/filemanager/manager/entitysource/entitysource.go
++++ b/pkg/filemanager/manager/entitysource/entitysource.go
+@@ -610,6 +610,10 @@ func (f *entitySource) ShouldInternalProxy(opts ...EntitySourceOption) bool {
+ 	if f.o.NoInternalProxy {
+ 		return false
+ 	}
++	if provider, ok := f.handler.(driver.DirectSourceProvider); ok &&
++		provider.DirectSourceEnabled() && f.e.ID() != 0 && !f.e.Encrypted() {
++		return false
++	}
+ 	handlerCapability := f.handler.Capabilities()
+ 	return f.e.ID() == 0 || handlerCapability.StaticFeatures.Enabled(int(driver.HandlerCapabilityProxyRequired)) ||
+ 		f.policy.Settings.InternalProxy || f.e.Encrypted()
+diff --git a/pkg/filemanager/manager/entitysource/entitysource_test.go b/pkg/filemanager/manager/entitysource/entitysource_test.go
+index 967ccd1..28fbf83 100644
+--- a/pkg/filemanager/manager/entitysource/entitysource_test.go
++++ b/pkg/filemanager/manager/entitysource/entitysource_test.go
+@@ -33,19 +33,19 @@ type stubEntity struct {
+ 	encrypted bool
+ }
+ 
+-func (e *stubEntity) ID() int                       { return e.id }
+-func (e *stubEntity) Type() types.EntityType        { return types.EntityTypeVersion }
+-func (e *stubEntity) Size() int64                   { return e.size }
+-func (e *stubEntity) UpdatedAt() time.Time          { return time.Now() }
+-func (e *stubEntity) CreatedAt() time.Time          { return time.Now() }
+-func (e *stubEntity) Source() string                { return e.source }
+-func (e *stubEntity) ReferenceCount() int           { return 1 }
+-func (e *stubEntity) PolicyID() int                 { return 1 }
+-func (e *stubEntity) UploadSessionID() *uuid.UUID   { return nil }
+-func (e *stubEntity) CreatedBy() *ent.User          { return nil }
+-func (e *stubEntity) Model() *ent.Entity            { return nil }
+-func (e *stubEntity) Props() *types.EntityProps     { return e.props }
+-func (e *stubEntity) Encrypted() bool               { return e.encrypted }
++func (e *stubEntity) ID() int                     { return e.id }
++func (e *stubEntity) Type() types.EntityType      { return types.EntityTypeVersion }
++func (e *stubEntity) Size() int64                 { return e.size }
++func (e *stubEntity) UpdatedAt() time.Time        { return time.Now() }
++func (e *stubEntity) CreatedAt() time.Time        { return time.Now() }
++func (e *stubEntity) Source() string              { return e.source }
++func (e *stubEntity) ReferenceCount() int         { return 1 }
++func (e *stubEntity) PolicyID() int               { return 1 }
++func (e *stubEntity) UploadSessionID() *uuid.UUID { return nil }
++func (e *stubEntity) CreatedBy() *ent.User        { return nil }
++func (e *stubEntity) Model() *ent.Entity          { return nil }
++func (e *stubEntity) Props() *types.EntityProps   { return e.props }
++func (e *stubEntity) Encrypted() bool             { return e.encrypted }
+ 
+ type stubRemoteHandler struct {
+ 	driver.Handler
+@@ -74,6 +74,30 @@ func (h *stubRemoteHandler) Source(_ context.Context, e fs.Entity, args *driver.
+ 	return u.String(), nil
+ }
+ 
++type directSourceHandler struct {
++	stubRemoteHandler
++}
++
++type proxyRequiredHandler struct {
++	stubRemoteHandler
++}
++
++func (h *proxyRequiredHandler) Capabilities() *driver.Capabilities {
++	features := &boolset.BooleanSet{}
++	boolset.Set(driver.HandlerCapabilityProxyRequired, true, features)
++	return &driver.Capabilities{StaticFeatures: features}
++}
++
++func (h *directSourceHandler) DirectSourceEnabled() bool {
++	return true
++}
++
++func (h *directSourceHandler) Capabilities() *driver.Capabilities {
++	features := &boolset.BooleanSet{}
++	boolset.Set(driver.HandlerCapabilityProxyRequired, true, features)
++	return &driver.Capabilities{StaticFeatures: features}
++}
++
+ func newMethodValidatingUpstream(t *testing.T, payload string) (*httptest.Server, *[]string) {
+ 	t.Helper()
+ 	var methods []string
+@@ -258,3 +282,17 @@ func TestUrlAndReadMethodHandling(t *testing.T) {
+ 	require.Equal(t, content, string(got))
+ 	require.Equal(t, []string{http.MethodGet}, *methods)
+ }
++
++func TestDirectSourceBypassesRequiredProxy(t *testing.T) {
++	entity := &stubEntity{id: 48, size: 4, source: "direct.bin"}
++	proxied := newTestEntitySource(t, &proxyRequiredHandler{}, entity, nil)
++	require.True(t, proxied.ShouldInternalProxy(), "a handler requiring proxy should be proxied by default")
++
++	direct := &directSourceHandler{}
++	es := newTestEntitySource(t, direct, entity, nil)
++	require.False(t, es.ShouldInternalProxy(), "direct source should bypass required internal proxy")
++
++	encrypted := &stubEntity{id: 49, size: 4, source: "secret.bin", encrypted: true}
++	es = newTestEntitySource(t, direct, encrypted, nil)
++	require.True(t, es.ShouldInternalProxy(), "encrypted entities must always stay proxied")
++}
 diff --git a/pkg/setting/provider.go b/pkg/setting/provider.go
 index 62bfb45..d769fa1 100644
 --- a/pkg/setting/provider.go
