@@ -77,7 +77,7 @@
 
 ```bash
 REPO="$PWD"  # 在仓库根目录执行
-BUILD="/tmp/cloudreve-pro-build"
+BUILD="/tmp/cloudreve-mikus-build"
 mkdir -p "$BUILD"
 
 # ---------- 前端 ----------

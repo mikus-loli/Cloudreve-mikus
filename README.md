@@ -1,7 +1,5 @@
 # Cloudreve-mikus
 
-> 项目原名 `cloudreve-pro`，现已更名为 Cloudreve-mikus；旧 GitHub 链接会自动重定向。
-
 [![构建 Docker 镜像](https://github.com/mikus-loli/Cloudreve-mikus/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/mikus-loli/Cloudreve-mikus/actions/workflows/docker.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-ghcr.io%2Fmikus--loli%2Fcloudreve--mikus-2496ED?logo=docker&logoColor=white)](https://github.com/mikus-loli/Cloudreve-mikus/pkgs/container/cloudreve-mikus)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
