@@ -17,9 +17,11 @@
 | 百度网盘存储策略 | 后台新增 Baidu Netdisk 策略，设备码 OAuth 授权，上传直写百度网盘，下载与 Range 代理 | [百度网盘](docs/baidu-netdisk.md) |
 | 多存储策略 | 用户组可授权多个存储策略，目录可覆盖或继承默认策略 | [多存储策略](docs/pro-multipolicy.md) |
 | 活动日志 Events | `audit_logs`、后台事件列表/筛选/详情/清理、事件开关，敏感字段脱敏 | [活动日志](docs/pro-events.md) |
-| 第三方 SSO | QQ Connect、Logto、OpenID Connect；PKCE、state、nonce、JWKS 验签、一次性换票码 | [SSO](docs/pro-sso.md) |
+| 第三方 SSO | QQ Connect、Logto、OpenID Connect；PKCE、state、nonce、JWKS 验签、一次性换票码；账号绑定/解绑、OIDC/Logto `auto_create` | [SSO](docs/pro-sso.md) |
 | 分享链接协同 | 文件夹分享支持匿名访客 `create` / `upload` / `modify` / `delete`，由用户组 `Escalate anonymity` 控制 | [分享协同](docs/pro-share.md) |
+| 文件 ACL 与协作者 | 独立于分享链接的文件/目录权限（read/write/manage），按用户或用户组授权、最近祖先生效，`shared_with_me` 显示被授权项 | [Pro 剩余限制](docs/pro-remaining.md) |
 | 积分与 VAS | 积分、礼品码、模拟支付订单、分享举报和管理后台 | [积分与 VAS](docs/pro-vas.md) |
+| 支付、商店与付费分享 | 支付宝/微信/Stripe/自定义网关下单验签回调、积分购买存储与用户组产品、付费分享匿名购买、访客举报与自动隐藏/封禁 | [Pro 剩余限制](docs/pro-remaining.md) |
 | 可用性审计 | 全功能 API/UI 回归修复：SSO 错误脱敏、VAS OAuth scope 与事务、金额/状态展示、可复现构建 | [可用性审计](docs/pro-audit.md) |
 | Pro 功能解锁 | 负载均衡存储策略（加权子策略 + 上传分派）、「用户」类型自定义属性、回执/超配额邮件模板——原装饰性 Pro 门禁变为完整功能 | [Pro 功能解锁](docs/pro-lb-email.md) |
 | Docker 与 CI | 多阶段镜像、Compose、健康检查、GHCR 推送、Actions 自动构建 | [部署与运维](docs/deployment.md) |
@@ -69,7 +71,7 @@ docker run -d --name cloudreve-pro --restart unless-stopped \
 
 - [部署与运维](docs/deployment.md)：Compose/`docker run`、本机进程部署、首次初始化、端口与反向代理、配置覆盖、数据卷、备份恢复、升级回滚、GHCR 与 Actions。
 - [构建与开发](docs/development.md)：仓库结构、Pro 破解说明、上游基线、补丁顺序、本地构建、确定性与版本信息。
-- 功能实现与验证记录：[百度网盘](docs/baidu-netdisk.md)、[多存储策略](docs/pro-multipolicy.md)、[活动日志](docs/pro-events.md)、[SSO](docs/pro-sso.md)、[分享协同](docs/pro-share.md)、[积分与 VAS](docs/pro-vas.md)、[可用性审计](docs/pro-audit.md)、[Pro 功能解锁](docs/pro-lb-email.md)。
+- 功能实现与验证记录：[百度网盘](docs/baidu-netdisk.md)、[多存储策略](docs/pro-multipolicy.md)、[活动日志](docs/pro-events.md)、[SSO](docs/pro-sso.md)、[分享协同](docs/pro-share.md)、[积分与 VAS](docs/pro-vas.md)、[可用性审计](docs/pro-audit.md)、[Pro 功能解锁](docs/pro-lb-email.md)、[Pro 剩余限制](docs/pro-remaining.md)。
 
 ## 技术概览
 
@@ -83,11 +85,11 @@ docker run -d --name cloudreve-pro --restart unless-stopped \
 
 - 破解以 `IsPro=true` 与 `cloudreve-frontend-pro` 打包名复现官方演示站的行为；官方未发布 Pro 的独立源码仓库，若官方后续版本出现 Pro 独有实现，以 demo.cloudreve.org 对照为准。
 - 前端原有 4 处静态 Pro 门禁（负载均衡策略、「用户」类型自定义属性、回执/超配额邮件模板）已在本仓库解锁为完整功能，见 [Pro 功能解锁](docs/pro-lb-email.md)；官方演示站仍将其作为装饰性 Pro 提示。
-- 分享协同权限依附于分享链接；**没有实现**独立于分享链接的文件 ACL、指定登录用户协作者，也未改变 `shareFree`、`allowDownloadShare` 与文件夹直链等其余 Pro 语义。
-- 支付仅实现了 `mock` 渠道闭环；支付宝/微信真实网关、付费分享、商店下单和自动发放积分/组产品尚未实现。
-- 举报提供登录用户举报与后台管理，尚无公开分享页的访客举报按钮和自动封禁/下架联动。
-- QQ Connect 仅支持直接登录；`Login without registration` 关闭时，不提供绑定已有账号的入口。
-- OIDC/Logto 自动建档受注册开关约束；QQ 自动建档由「Login without registration」控制。
+- 分享协同权限依附于分享链接；独立于分享链接的文件/目录 ACL 与指定登录用户/用户组协作者已在第二批实现，见 [Pro 剩余限制](docs/pro-remaining.md)；`shareFree`、`allowDownloadShare` 与文件夹直链等其余 Pro 语义仍保持原有锁定状态。
+- 支付已支持支付宝、微信支付、Stripe 与自定义 HMAC 网关的下单/验签回调，商店积分购买存储与用户组产品、付费分享（积分或网关）已打通；未对接官方 Pro 的逐笔对账、退款与订阅计费。
+- 举报已提供公开分享页的访客/登录用户举报入口，并按阈值自动隐藏分享、封禁分享者；管理员仍可查看与手动处理。
+- QQ Connect 支持绑定/解绑已有账号；`Login without registration` 关闭时用户可在「个人设置 → 账号关联」绑定后登录。
+- OIDC/Logto 自动建档在 `register_enabled` 或提供方 `auto_create` 开启时生效；QQ 自动建档仍由「Login without registration」控制。
 - 示例数据与运维脚本不随公开仓库发布，请以 Docker 部署或本机构建为准。
 
 ## 上游与许可
@@ -96,7 +98,7 @@ docker run -d --name cloudreve-pro --restart unless-stopped \
 
 - 上游后端：<https://github.com/cloudreve/Cloudreve>，tag `4.20.0`，commit `4ed77c12b03fc4bba6b42cc06b941e35166aa2ad`。
 - 上游前端：<https://github.com/cloudreve/frontend>，commit `092c1f54dfbead46213fc7d389283d8528779fc9`。
-- 补丁位于 [`patches/`](patches/)，按「百度网盘 → 多存储策略 → 活动日志 → SSO → 分享协同 → 积分/VAS → 审计修复 → Pro 功能解锁」顺序安装；前端另有 `cloudreve-4.20.0-frontend-lockfile.patch` 同步依赖锁文件（位于 pro-lb-email 前端补丁之前）。完整顺序与命令见 [构建与开发](docs/development.md)。
+- 补丁位于 [`patches/`](patches/)，按「百度网盘 → 多存储策略 → 活动日志 → SSO → 分享协同 → 积分/VAS → 审计修复 → Pro 功能解锁 → Pro 剩余限制」顺序安装；前端另有 `cloudreve-4.20.0-frontend-lockfile.patch` 同步依赖锁文件（位于 pro-lb-email 前端补丁之前）。完整顺序与命令见 [构建与开发](docs/development.md)。
 - 许可证：[GNU General Public License v3.0](LICENSE)。
 
 欢迎提交 Issue / Pull Request。若使用本项目，请同时遵守上游 Cloudreve 的许可与商标使用规范。

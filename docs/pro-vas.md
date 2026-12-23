@@ -88,11 +88,11 @@
 
 ## 当前范围与限制
 
-1. **支付渠道仅支持模拟渠道**（`type="mock"`）；支付宝/微信等真实网关的 SDK、回调验签与对账尚未实现，配置中的其他类型会在下单/支付时返回参数错误。测试实例的 `Mock Pay` 仅用于本地验证。
-2. `storage_products`、`group_products` 可配置并随 `/vas/config` 返回，但**尚未实现商店页面、积分购买存储/组产品、容量或用户组时效发放**；当前完整闭环仅覆盖「积分充值 ↔ 礼品码/模拟订单」。
-3. `allow_sell_shares`、`anonymous_purchase`、`shop_nav_enabled`、`share_score_rate`、`ban_buffer_period` 作为配置字段保存。/vas/config 会返回前三个，但尚未实现付费分享购买、匿名购买、商店导航栏与分享者分成结算；这些语义仍属于后续工作。
-4. 举报功能当前只提供 API 受理与管理员列表/删除，**尚未在公开分享页添加访客可见的举报按钮**，也未实现举报后自动下架分享或封禁分享者。
-5. 未实现独立的文件/目录 ACL（与 `pro-share.md` 中的说明一致）；用户组 `shareFree`、`allowDownloadShare` 等 Pro 开关保持原有锁定状态。
+1. **支付渠道**：已在第二批增加 `alipay`、`weixin`、`stripe`、`custom` 网关（`mock` 仍保留用于本地验证），实现下单、回调验签与幂等入账；未实现逐笔对账与退款，见 [pro-remaining.md](pro-remaining.md)。
+2. `storage_products`、`group_products` 已在第二批实现 `/shop` 商店与积分购买发放（容量/用户组时效），见 [pro-remaining.md](pro-remaining.md)。
+3. `allow_sell_shares`、`anonymous_purchase`、`shop_nav_enabled`、`share_score_rate`、`ban_buffer_period` 均已在第二批接入付费分享、匿名购买、商店导航与分成结算；付费分享尚未实现内容层付费墙（未购买者仍可按原分享规则访问）。
+4. 举报已在第二批增加公开分享页访客/登录用户举报入口，并实现按阈值自动隐藏分享、封禁分享者。
+5. 独立的文件/目录 ACL 已在第二批实现（见 [pro-remaining.md](pro-remaining.md)）；用户组 `shareFree`、`allowDownloadShare` 等 Pro 开关仍保持原有锁定状态。
 6. 本实现不启用 `IsPro`，不下载或分发官方闭源 Pro。
 
 ## 实现清单

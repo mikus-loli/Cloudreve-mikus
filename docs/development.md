@@ -50,6 +50,7 @@
 6. [`cloudreve-4.20.0-pro-vas-backend.patch`](../patches/cloudreve-4.20.0-pro-vas-backend.patch)
 7. [`cloudreve-4.20.0-pro-audit-backend.patch`](../patches/cloudreve-4.20.0-pro-audit-backend.patch)
 8. [`cloudreve-4.20.0-pro-lb-email-backend.patch`](../patches/cloudreve-4.20.0-pro-lb-email-backend.patch)
+9. [`cloudreve-4.20.0-pro-remaining-backend.patch`](../patches/cloudreve-4.20.0-pro-remaining-backend.patch)
 
 ### 前端
 
@@ -62,8 +63,9 @@
 7. [`cloudreve-4.20.0-pro-audit-frontend.patch`](../patches/cloudreve-4.20.0-pro-audit-frontend.patch)
 8. [`cloudreve-4.20.0-frontend-lockfile.patch`](../patches/cloudreve-4.20.0-frontend-lockfile.patch)
 9. [`cloudreve-4.20.0-pro-lb-email-frontend.patch`](../patches/cloudreve-4.20.0-pro-lb-email-frontend.patch)
+10. [`cloudreve-4.20.0-pro-remaining-frontend.patch`](../patches/cloudreve-4.20.0-pro-remaining-frontend.patch)
 
-> 上游 `frontend` 在基线提交上的 `package-lock.json` 与 `package.json` 不同步。`cloudreve-4.20.0-frontend-lockfile.patch` 仅更新依赖锁文件，让 `npm ci --legacy-peer-deps` 可复现安装；它不改动任何运行时代码。pro-lb-email 前端补丁在其后安装（它是基线之上的增量）。
+> 上游 `frontend` 在基线提交上的 `package-lock.json` 与 `package.json` 不同步。`cloudreve-4.20.0-frontend-lockfile.patch` 仅更新依赖锁文件，让 `npm ci --legacy-peer-deps` 可复现安装；它不改动任何运行时代码。pro-lb-email 与 pro-remaining 前端补丁在其后安装（它们是基线之上的增量）。
 
 ## 本地构建（非 Docker）
 
@@ -92,13 +94,14 @@ for p in \
   cloudreve-4.20.0-pro-vas-frontend.patch \
   cloudreve-4.20.0-pro-audit-frontend.patch \
   cloudreve-4.20.0-frontend-lockfile.patch \
-  cloudreve-4.20.0-pro-lb-email-frontend.patch
+  cloudreve-4.20.0-pro-lb-email-frontend.patch \
+  cloudreve-4.20.0-pro-remaining-frontend.patch
 do
   git apply --whitespace=nowarn "$REPO/patches/$p"
 done
 
 npm ci --legacy-peer-deps --no-audit --no-fund
-NODE_OPTIONS=--max-old-space-size=4096 npm run build
+NODE_OPTIONS=--max-old-space-size=6144 npm run build
 
 python3 "$REPO/scripts/package-assets.py" \
   --build-dir build \
@@ -120,7 +123,8 @@ for p in \
   cloudreve-4.20.0-pro-share-backend.patch \
   cloudreve-4.20.0-pro-vas-backend.patch \
   cloudreve-4.20.0-pro-audit-backend.patch \
-  cloudreve-4.20.0-pro-lb-email-backend.patch
+  cloudreve-4.20.0-pro-lb-email-backend.patch \
+  cloudreve-4.20.0-pro-remaining-backend.patch
 do
   git apply --whitespace=nowarn "$REPO/patches/$p"
 done
@@ -158,7 +162,7 @@ sha256sum "$BUILD/cloudreve" "$BUILD/assets.zip"
 ## 版本信息与发行
 
 - 二进制版本号仍为 `4.20.0`，`LastCommit` 固定为 `pro`（自定义构建），`IsPro=true`。
-- 功能批次文档 `docs/pro-*.md` 中记录的 SHA-256 属于 Pan  edition 构建；本仓库破解版构建（2026-12-23，Go 1.26.5 离线构建，含 pro-lb-email 批次与规范化清理）：二进制 `9ea687755845a43b42ecec2b720057b2681f039ed3ee303e8e2b1eb837bb4ee3`（84,213,922 字节），内嵌 `assets.zip` `a3d6bdcff1948fdebf94bb835ad62240182990c99638d2227873df86372114b6`（17,622,725 字节，788 个文件）。
+- 功能批次文档 `docs/pro-*.md` 中记录的 SHA-256 属于 Pan edition 构建；本仓库破解版构建（2026-12-23，Go 1.26.5 离线构建，含 pro-lb-email、pro-remaining 批次）：二进制 `abcdf8ec4bb8250b89316f080135aa39716788b33864c82c87eda6ca7efdb180`（84,951,202 字节），内嵌 `assets.zip` `29b2df7242b94683b466c98e938481c4e1a22c22ae900e966f3b2f46c7c8151c`（17,639,256 字节，788 个文件）。
 - 本仓库不随附预编译二进制；公开的部署产物是 GHCR 镜像，见 [部署与运维](deployment.md)。
 
 ## 许可证

@@ -55,7 +55,8 @@ RUN set -eux; \
         cloudreve-4.20.0-pro-vas-frontend.patch \
         cloudreve-4.20.0-pro-audit-frontend.patch \
         cloudreve-4.20.0-frontend-lockfile.patch \
-        cloudreve-4.20.0-pro-lb-email-frontend.patch; \
+        cloudreve-4.20.0-pro-lb-email-frontend.patch \
+        cloudreve-4.20.0-pro-remaining-frontend.patch; \
     do \
         git apply --whitespace=nowarn "/patches/${patch}"; \
     done
@@ -99,7 +100,8 @@ RUN set -eux; \
         cloudreve-4.20.0-pro-share-backend.patch \
         cloudreve-4.20.0-pro-vas-backend.patch \
         cloudreve-4.20.0-pro-audit-backend.patch \
-        cloudreve-4.20.0-pro-lb-email-backend.patch; \
+        cloudreve-4.20.0-pro-lb-email-backend.patch \
+        cloudreve-4.20.0-pro-remaining-backend.patch; \
     do \
         git apply --whitespace=nowarn "/patches/${patch}"; \
     done

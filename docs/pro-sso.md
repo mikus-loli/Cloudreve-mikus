@@ -11,7 +11,8 @@
   - OIDC 使用管理员填写的 Discovery URL，支持 PKCE S256 与公共/机密客户端；
   - QQ Connect 使用 `graph.qq.com` 的 OAuth2 授权码流程，`scope=get_user_info`。
 - **回调与换票**：回调在确认登录/建档后不直接把 access_token 交给前端，而是生成一次性、120 秒有效、与用户 ID 绑定的 `sso_code`；登录页再通过 `POST /api/v4/session/sso/exchange` 换取 Cloudreve 自身的 token pair。
-- **自动建档**：OIDC / Logto 新用户在 `register_enabled` 开启时自动建立无密码、默认用户组的激活账号；QQ 由「Login without registration」开关（`direct_sign_in`）控制。关闭时不创建新账号。
+- **自动建档**：OIDC / Logto 新用户在 `register_enabled` 开启、或该提供方配置中 `auto_create` 开启时（二者满足其一即可）自动建立无密码、默认用户组的激活账号；QQ 由「Login without registration」开关（`direct_sign_in`）控制。关闭时不创建新账号。
+- **账号绑定**：SSO 登录后可在「个人设置 → 账号关联」绑定 / 解绑第三方账号。绑定把 `provider + openid`（含昵称与关联时间）写入用户的 `settings.sso_bindings`；再次 SSO 登录时按 openid 优先匹配已绑定账号，不再依赖合成邮箱或提供方邮箱。QQ 在 `direct_sign_in` 关闭且身份未绑定时登录会提示未关联账号（不建档），需先绑定。
 - **安全设计**：
   - `state` 与 PKCE verifier/nonce 绑定并存入 KV，600 秒过期；`state` 同时写入 `cr_sso_state` HttpOnly + SameSite=Lax Cookie 并做常量时间校验，防 CSRF/会话固定；
   - OIDC / Logto 的 ID Token 通过 JWKS 验签（RSA ≥ 2048 / EC / EdDSA 白名单），校验 `iss`、`aud`、`exp`、`nonce`；要求 `email_verified`，无 ID Token 邮箱时读取 userinfo；
@@ -42,9 +43,9 @@
 | 设置键 | 默认值 | 说明 |
 | --- | --- | --- |
 | `logto_enabled` | `0` | 是否在登录页展示并允许 Logto |
-| `logto_config` | `{"direct_sign_in":true,"display_name":"vas.sso"}` | `endpoint`、`app_id`、`app_secret`、`direct_sign_in`、`direct_sso`、`display_name` |
+| `logto_config` | `{"auto_create":false,"direct_sign_in":true,"display_name":"vas.sso"}` | `endpoint`、`app_id`、`app_secret`、`direct_sign_in`、`auto_create`、`direct_sso`、`display_name` |
 | `oidc_enabled` | `0` | 是否展示并允许通用 OIDC |
-| `oidc_config` | `{"display_name":"vas.sso"}` | `well_known_url`、`client_id`、`client_secret`（可留空，使用 PKCE 公共客户端）、`scope`、`display_name` |
+| `oidc_config` | `{"auto_create":false,"display_name":"vas.sso"}` | `well_known_url`、`client_id`、`client_secret`（可留空，使用 PKCE 公共客户端）、`scope`、`auto_create`、`display_name` |
 | `qq_login` | `0` | 是否展示并允许 QQ Connect |
 | `qq_login_config` | `{"direct_sign_in":false}` | `app_id`、`app_secret`、`direct_sign_in` |
 
@@ -54,6 +55,7 @@
 - 三个 URL 字段（Logto endpoint、OIDC well-known URL）必须是 `http`/`https` 且不能带 query / fragment / 用户信息；
 - `display_name` 最长 100 字符；留空时回退为 `vas.sso`；
 - Secret 留空且应用 ID 未改变时保留数据库原值；应用 ID 改变时清空旧 Secret；
+- `auto_create` 为普通布尔字段，按合并逻辑随 `direct_sign_in` 一样覆盖保存；Logto / OIDC 的自动建档取 `register_enabled` 与该开关的或，QQ 不受其影响；
 - 保存/读取结果经 `sanitizeSSOSettings` 递归把所有名称包含 `secret` 的字段置空，`logto_config` / `oidc_config` / `qq_login_config` 在保存提交、`GetSettingService` 返回前以及 postprocessor 中都会执行脱敏。
 
 ## API 与登录语义
@@ -66,11 +68,17 @@
   3. 提供方回调 `GET /api/v4/session/sso/{provider}/callback`：校验 state Cookie 与 KV、换取 token、验签/取用户信息、匹配或创建账号、写入一次性 `sso_code`，再 302 到 `<siteURL>/session?sso_ticket=<code>&redirect=...`；
   4. 前端登录页把 `sso_ticket` 提交到 `POST /api/v4/session/sso/exchange`，请求体 `{"sso_code":"..."}`；后端删除一次性 Code 并签发 Cloudreve token pair（`BuiltinLoginResponse`，同时写入活动日志 `user_login`）；
   5. 任意失败重定向到 `<siteURL>/session?sso_error=<可读错误>`，登录页用 snackbar 显示。
-- QQ Connect 合成邮箱：`qq-<SHA-256(openid) 前 16 字节 hex>@qq-connect.invalid`；首次 `direct_sign_in=true` 登录时创建，后续按该合成邮箱匹配同一账号。
+- 账号绑定 / 解绑（登录态路由，`middleware.LoginRequired`）：
+  1. `GET /api/v4/session/sso/{provider}/link` 返回 `{url}` —— 带 `bind_user_id` 的授权地址（state 中记录绑定用户），前端以 `window.location.href` 导航；
+  2. 回调完成换票 / 验签后，把绑定写入当前用户 `settings.sso_bindings[provider]`（`openid`、`nickname`、`linked_at`），并先清除其他账号上同一 `provider + openid` 的旧绑定，再 302 到 `redirect || /settings` 并附带 `?sso_linked=<provider>`，个人设置页据此弹出成功提示；
+  3. `DELETE /api/v4/session/sso/{provider}/binding` 清除当前用户该提供方的绑定；
+  4. `GET /api/v4/user/setting` 的 `data.sso_bindings` 返回 `[{provider, openid, nickname?, linked_at}]` 供前端渲染绑定状态。
+- QQ Connect 合成邮箱：`qq-<SHA-256(openid) 前 16 字节 hex>@qq-connect.invalid`；首次 `direct_sign_in=true` 登录时创建，后续按该合成邮箱匹配同一账号；绑定后按 openid 优先匹配。
 - 账号规则（`resolveSSOUser`）：
+  - 绑定优先：`GetBySSOBinding(provider, openid)` 命中已有账号 → 直接复用（仍走封禁 / 激活 / 2FA 检查）；
   - OIDC / Logto 使用提供方返回的邮箱；QQ 使用上述合成邮箱；
   - 已有用户：封禁 / 系统封禁 → 拒绝；未激活 → 拒绝；开启 2FA → 拒绝并要求密码登录；其余直接签发 token；
-  - 无用户：`allowAutoCreate` 为假 → 拒绝；为真 → 建立无密码、激活状态、默认用户组的账号（昵称来自提供方，空则取邮箱前缀）；
+  - 无用户：`allowAutoCreate` 为假 → 拒绝；为真 → 建立无密码、激活状态、默认用户组的账号（昵称来自提供方，空则取邮箱前缀），并同步写入该次登录的绑定；
   - 并发创建同邮箱时回查已存在账号。
 
 ## 实现清单
@@ -85,6 +93,7 @@
 - `service/admin/site.go`：三个配置预处理与校验、密钥保持/清空逻辑、响应脱敏与 postprocessor。
 - `service/basic/site.go`、`service/user/response.go`、`service/user/login.go`：公开登录配置 `sso_providers` 与登录准备响应字段。
 - `middleware/auditlog.go`：敏感键新增 `sso_code`，SSO 换票路径归类为用户登录事件。
+- 第二批（绑定与自动建档解耦）：`inventory/types/types.go`（`UserSetting.SSOBindings`、`SSOBinding`）、`inventory/user.go`（`GetBySSOBinding`）、`service/user/sso.go`（`link` / `binding` 路由逻辑、回调绑定分支、绑定优先匹配）、`service/user/response.go`（`UserSettings.SSOBindings`）、`service/admin/site.go` + `pkg/setting/sso.go` + `inventory/{setting,client}.go`（`auto_create` 键）、`routers/router.go` + `routers/controllers/user.go`（`sso/:provider/link`、`sso/:provider/binding`）。
 
 前端补丁：[`patches/cloudreve-4.20.0-pro-sso-frontend.patch`](../patches/cloudreve-4.20.0-pro-sso-frontend.patch)（36,627 字节，14 个文件，+557/-46，叠加在活动日志前端补丁之后）。
 
@@ -95,6 +104,7 @@
 - `PhaseCollectEmail.tsx`、`PhaseCollectPassword.tsx`、`SignIn.tsx`：登录阶段接入 SSO 按钮、`sso_ticket` 自动换票、`sso_error` snackbar，并在 OAuth 同意流程中隐藏 SSO；
 - `src/api/{api,site,user}.ts`：`SSOProvider`、`SSOExchangeRequest`、`sendSSOLogin`，`SiteConfig` / `PrepareLoginResponse` 类型；
 - `public/locales/{en-US,zh-CN}/{application,dashboard}.json`：新文案与 QQ 未提供绑定入口的提示。
+- 第二批（绑定与自动建档解耦）：`src/component/Pages/Setting/AccountLinkingSetting.tsx`（新增，个人设置「账号关联」区块）、`ProfileSetting.tsx`（挂载）、`SSOSettings.tsx`（Logto / OIDC `auto_create` 开关、QQ 提示文案更新）、`src/api/{api,user}.ts`（`sendSSOLink`、`sendSSOUnlink`、`UserSSOBinding`）、locales 新文案（`setting.accountLinking` / `linkedAt` / `notLinked` / `unlinkConfirm`、`vas.connect` / `unlink` / `ssoLinked`、`settings.ssoAutoCreate` / `Des`）。
 
 ## 构建与安装
 
@@ -165,10 +175,10 @@ CGO_ENABLED=0 GOCACHE=<gocache> GOMODCACHE=<gomodcache> GOPROXY=off \
 
 ## 已知限制与后续范围
 
-- **QQ 绑定入口缺失**：本实现只提供「Login without registration」直登开关，没有 QQ 与既有本地账号的绑定/解绑 UI 或存储字段；QQ 身份按 OpenID 合成固定邮箱，`direct_sign_in=false` 时仅此前通过 QQ 直登创建的合成邮箱账号可继续登录，其他 QQ 身份会提示未关联账号。界面与文档已明确提示（`vas.qqBindingUnavailable`）。
+- **QQ 绑定入口**：第二批已交付——「个人设置 → 账号关联」提供 QQ 及所有已启用提供方的绑定 / 解绑；QQ 身份匹配由「合成邮箱」升级为「openid 绑定优先、合成邮箱兜底」。`direct_sign_in=false` 且未绑定的 QQ 身份登录时提示未关联账号，绑定后即可登录。
 - **真实 QQ 未端到端测试**：受外部网络与真实开放平台应用限制，当前只验证了 authorize URL 参数、配置保存/关闭与合成身份逻辑；上线前请用真实 QQ 应用在管理端确认 `app_id`/`app_secret`、回调 URL 与 `scope` 授权。
 - **Logto direct sign-in**：`direct_sign_in` 开启且填写 `direct_sso` 时，授权 URL 会把该值作为 `direct_sign_in` 参数发送：`social:<IdP>` 原样传递，`sso:<connector-id>` 原样传递，未带前缀时补成 `sso:`。实际直连行为取决于 Logto 服务端及该第三方连接器；API 探针已验证三种参数组装，mock 仅验证普通 Logto 登录流程。
-- **账号绑定/解绑**：OIDC/Logto 通过提供方返回邮箱匹配已有用户；没有用户中心绑定/解绑入口。已有账号开启 2FA 时 SSO 直登被拒绝，需使用密码；自动创建的无密码账号后续如何设置密码沿用现有账号/找回流程，未在本批扩展。
+- **账号绑定/解绑**：第二批已提供用户中心绑定 / 解绑入口（见上）；OIDC/Logto 未绑定时仍通过提供方返回邮箱匹配已有用户。已有账号开启 2FA 时 SSO 直登被拒绝，需使用密码；自动创建的无密码账号后续如何设置密码沿用现有账号/找回流程，未在本批扩展。
 - **未启用官网 Pro 标识**：不设置 `IsPro`，启动横幅 `Pro=false`。本批次交付时侧栏 Payments / Abuse report 入口仍显示 Pro 提示；这些入口已在后续 [pro-vas.md](pro-vas.md) 中解除并实现。
 - 本批之后的分享协同、积分/VAS 与举报已在后续批次交付（见 [pro-share.md](pro-share.md)、[pro-vas.md](pro-vas.md)）；当前未实现范围见 README 与 [pro-audit.md](pro-audit.md)。
 

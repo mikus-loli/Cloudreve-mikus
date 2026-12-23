@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 VERSION="4.20.0"
-BIN_SHA256="9ea687755845a43b42ecec2b720057b2681f039ed3ee303e8e2b1eb837bb4ee3"
+BIN_SHA256="abcdf8ec4bb8250b89316f080135aa39716788b33864c82c87eda6ca7efdb180"
 
 mkdir -p bin data
 if [ ! -e bin/data ]; then
@@ -17,9 +17,9 @@ fi
 
 if [ ! -x bin/cloudreve ]; then
   cat >&2 <<EOF
-缺少自定义构建的 bin/cloudreve（Cloudreve ${VERSION} Pro 破解版 IsPro=true + 百度网盘存储策略 + 自研 Pro 多存储策略、活动日志、SSO、分享协同、积分/VAS 扩展与可用性审计修复）。
+缺少自定义构建的 bin/cloudreve（Cloudreve ${VERSION} Pro 破解版 IsPro=true + 百度网盘存储策略 + 自研 Pro 多存储策略、活动日志、SSO、分享协同、积分/VAS、可用性审计与第二批扩展：文件 ACL/协作者、真实支付网关与商店、付费分享与访客举报、SSO 绑定与 OIDC 自动建档、Pro 功能解锁）。
 本项目包含对上游源码的修改，不再自动下载官方二进制。
-请按 docs/baidu-netdisk.md、docs/pro-multipolicy.md、docs/pro-events.md、docs/pro-sso.md、docs/pro-share.md、docs/pro-vas.md、docs/pro-audit.md 与 docs/pro-lb-email.md 的构建步骤构建并安装，或从既有归档恢复。
+请按 docs/baidu-netdisk.md、docs/pro-multipolicy.md、docs/pro-events.md、docs/pro-sso.md、docs/pro-share.md、docs/pro-vas.md、docs/pro-audit.md、docs/pro-lb-email.md 与 docs/pro-remaining.md 的构建步骤构建并安装，或从既有归档恢复。
 期望 SHA-256：${BIN_SHA256}
 EOF
   exit 1

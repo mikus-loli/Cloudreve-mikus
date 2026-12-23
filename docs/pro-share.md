@@ -54,7 +54,7 @@
 7. 上传文件的所有者与容量归属仍为分享原所有者：上传校验使用目录/文件所有者计算配额与存储策略，不会把协作文件归属到匿名访客名下。
 8. 分享权限保存在 JSON 中，旧分享默认 `permissions` 为空（只读），无需迁移。
 
-**当前范围**：本批实现了分享链接的协同权限（包含“File permission management”中的分享链接权限设置部分）与用户组开关，**没有实现独立于分享链接的文件/目录 ACL 或指定登录用户为协作者**；用户组 `shareFree`、`allowDownloadShare` 的额外语义以及文件直链无视权限等仍保持原有 Pro 锁定状态。
+**当前范围**：本批实现了分享链接的协同权限（包含“File permission management”中的分享链接权限设置部分）与用户组开关；独立于分享链接的文件/目录 ACL 与指定登录用户/用户组协作者已在第二批实现，见 [pro-remaining.md](pro-remaining.md)。用户组 `shareFree`、`allowDownloadShare` 的额外语义以及文件直链无视权限等仍保持原有 Pro 锁定状态。
 
 ## API
 

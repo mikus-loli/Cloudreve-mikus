@@ -1,0 +1,3698 @@
+diff --git a/public/locales/ar-AR/application.json b/public/locales/ar-AR/application.json
+index 6c8e00c..97b0a37 100644
+--- a/public/locales/ar-AR/application.json
++++ b/public/locales/ar-AR/application.json
+@@ -144,7 +144,8 @@
+     "toDarkMode": "داكن",
+     "toLightMode": "فاتح",
+     "myProfile": "ملفي الشخصي",
+-    "dashboard": "لوحة البيانات"
++    "dashboard": "لوحة البيانات",
++    "shop": "المتجر"
+   },
+   "fileManager": {
+     "continueInDesktop": "تم التفويض بنجاح، يرجى المتابعة عبر تطبيق سطح المكتب.",
+@@ -994,8 +995,14 @@
+     "validDurationDays": "{{num}} يوم",
+     "reportTarget": "الذي تريد الإبلاغ عنه",
+     "reportReason": "السبب",
+-    "reportReasonOptions": ["انتهاك حقوق الطبع والنشر", "محتوى ضار", "غير المرغوب به", "أخرى"],
++    "reportReasonOptions": [
++      "انتهاك حقوق الطبع والنشر",
++      "محتوى ضار",
++      "غير المرغوب به",
++      "أخرى"
++    ],
+     "reportDescription": "وصف إضافي",
+-    "reportAbuseSuccess": "تم رفع التقرير."
++    "reportAbuseSuccess": "تم رفع التقرير.",
++    "purchaseNow": "شراء"
+   }
+ }
+diff --git a/public/locales/ar-AR/dashboard.json b/public/locales/ar-AR/dashboard.json
+index faa94ec..f39baf1 100644
+--- a/public/locales/ar-AR/dashboard.json
++++ b/public/locales/ar-AR/dashboard.json
+@@ -822,7 +822,11 @@
+     "ftsTikaExts": "الامتدادات المدعومة",
+     "ftsTikaExtsDes": "قائمة امتدادات الملفات مفصولة بفواصل. سيعالج Tika الملفات من هذه الأنواع.",
+     "ftsTikaMaxFileSize": "الحد الأقصى لحجم الملف",
+-    "ftsTikaMaxFileSizeDes": "الحد الأقصى لحجم الملف المرسل إلى Tika لاستخراج المحتوى."
++    "ftsTikaMaxFileSizeDes": "الحد الأقصى لحجم الملف المرسل إلى Tika لاستخراج المحتوى.",
++    "mockProvider": "تجريبي",
++    "sharePrice": "سعر المشاركة",
++    "sharePriceDes": "السعر لفتح رابط المشاركة المدفوع.",
++    "paymentProvidersDes": "المزوّد التجريبي يكمل الطلبات فورًا؛ أما alipay وweixin وstripe والمزوّد المخصص فتنشئ صفحات دفع حقيقية من البيانات أدناه."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "رموز الهدايا",
+@@ -1728,7 +1732,45 @@
+     "customPaymentEndpointDes": "الرابط سيتم استدعاؤه عند إنشاء طلب الدفع.",
+     "appFeedback": "رابط التغذية الراجعة",
+     "appForum": "رابط منتدى المستخدمين",
+-    "appLinkDes": "سيتم عرضها في تطبيق الجوال، اتركها فارغة لإخفاء عنصر القائمة. لن يسري مفعول هذا الإعداد إلا إذا كانت رخصة VOL صالحة."
++    "appLinkDes": "سيتم عرضها في تطبيق الجوال، اتركها فارغة لإخفاء عنصر القائمة. لن يسري مفعول هذا الإعداد إلا إذا كانت رخصة VOL صالحة.",
++    "certificateSerial": "الرقم التسلسلي للشهادة",
++    "merchantPrivateKey": "المفتاح الخاص للتاجر",
++    "stripeSecretKey": "المفتاح السري لـ Stripe",
++    "customEndpoint": "عنوان البوابة",
++    "customSecret": "سر البوابة",
++    "reportsSettings": "البلاغات",
++    "reportBanThreshold": "حد البلاغات",
++    "reportBanThresholdDes": "عدد البلاغات على نفس المشاركة خلال فترة التخمير لتفعيل الإجراءات أدناه.",
++    "reportAutoHide": "إخفاء تلقائي",
++    "reportAutoHideDes": "إخفاء المشاركة عند بلوغ الحد.",
++    "reportAutoBan": "حظر تلقائي",
++    "reportAutoBanDes": "حظر مالك المشاركة عند بلوغ الحد.",
++    "payOrder": "إتمام الدفع",
++    "openCheckout": "فتح صفحة الدفع",
++    "waitingPayment": "في انتظار الدفع…",
++    "payConfirmed": "تم تأكيد الدفع.",
++    "payLater": "الدفع لاحقًا",
++    "reportShare": "الإبلاغ عن المشاركة",
++    "reportReason": "السبب",
++    "reportReasonRequired": "صف المشكلة أولًا.",
++    "reportSubmitted": "تم إرسال البلاغ. شكرًا لك!",
++    "reporterName": "اسمك",
++    "reporterEmail": "البريد الإلكتروني (اختياري)",
++    "storageProducts": "التخزين",
++    "groupProducts": "المجموعات",
++    "creditsTab": "الرصيد",
++    "buyNow": "شراء",
++    "purchaseSuccess": "اكتمل الشراء. الرصيد الجديد: {{credit}}.",
++    "durationDays": "صالح {{days}} أيام",
++    "productPrice": "{{price}} رصيد",
++    "noProviders": "لم يتم إعداد مزود دفع بعد.",
++    "providerRequired": "اختر مزود الدفع أولًا.",
++    "shareBuyTitle": "شراء هذه المشاركة",
++    "shareBuyCredit": "افتح هذه المشاركة مقابل {{price}} رصيد.",
++    "shareBuyFiat": "السعر: {{price}}",
++    "shareBuyProvider": "مزود الدفع",
++    "shareBuyEmail": "البريد الإلكتروني (للإيصال)",
++    "shareBuyConfirm": "تأكيد الشراء"
+   },
+   "pro": {
+     "title": "ميزات حصرية للإصدار الاحترافي",
+diff --git a/public/locales/de-DE/application.json b/public/locales/de-DE/application.json
+index 5de9ba4..67f4c7b 100644
+--- a/public/locales/de-DE/application.json
++++ b/public/locales/de-DE/application.json
+@@ -144,7 +144,8 @@
+     "toDarkMode": "Dunkel",
+     "toLightMode": "Hell",
+     "myProfile": "Mein Profil",
+-    "dashboard": "Dashboard"
++    "dashboard": "Dashboard",
++    "shop": "Shop"
+   },
+   "fileManager": {
+     "continueInDesktop": "Autorisierung erfolgreich, bitte fahren Sie im Desktop-Client fort.",
+@@ -1123,7 +1124,12 @@
+     "report": "Missbrauch melden",
+     "reportTarget": "Meldeobjekt",
+     "reportReason": "Grund",
+-    "reportReasonOptions": ["Urheberrechtsverletzung", "Schädlicher Inhalt", "Spam", "Andere"],
++    "reportReasonOptions": [
++      "Urheberrechtsverletzung",
++      "Schädlicher Inhalt",
++      "Spam",
++      "Andere"
++    ],
+     "reportDescription": "Zusätzliche Beschreibung",
+     "reportAbuseSuccess": "Meldung eingereicht",
+     "migrateStoragePolicy": "Speicherrichtlinie übertragen",
+@@ -1179,7 +1185,7 @@
+     "buyCredits": "Punkte aufladen",
+     "subtotal": "Aktuelle Kosten:",
+     "creditsTotalNum": "{{num}} Punkte",
+-    "purchaseNow": "Jetzt kaufen",
++    "purchaseNow": "Kaufen",
+     "recommended": "Empfohlen",
+     "enterGiftCode": "Einlösecode eingeben",
+     "qrcodeAlipay": "Bitte verwenden Sie Alipay, um den QR-Code unten zu scannen und die Zahlung abzuschließen. Diese Seite wird nach Abschluss der Zahlung automatisch aktualisiert.",
+diff --git a/public/locales/de-DE/dashboard.json b/public/locales/de-DE/dashboard.json
+index a387e28..cbf0144 100644
+--- a/public/locales/de-DE/dashboard.json
++++ b/public/locales/de-DE/dashboard.json
+@@ -823,7 +823,11 @@
+     "ftsTikaExts": "Unterstützte Erweiterungen",
+     "ftsTikaExtsDes": "Kommagetrennte Liste von Dateierweiterungen. Tika verarbeitet Dateien dieser Typen.",
+     "ftsTikaMaxFileSize": "Maximale Dateigröße",
+-    "ftsTikaMaxFileSizeDes": "Maximale Dateigröße, die zur Inhaltsextraktion an Tika gesendet wird."
++    "ftsTikaMaxFileSizeDes": "Maximale Dateigröße, die zur Inhaltsextraktion an Tika gesendet wird.",
++    "mockProvider": "Mock",
++    "sharePrice": "Share-Preis",
++    "sharePriceDes": "Preis zum Freischalten eines bezahlten Share-Links.",
++    "paymentProvidersDes": "Der Mock-Provider schließt Bestellungen sofort ab; alipay, weixin, stripe und der benutzerdefinierte Provider erstellen echte Checkouts aus den Zugangsdaten unten."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "Geschenkcodes",
+@@ -1734,7 +1738,45 @@
+     "customPaymentEndpointDes": "URL, die beim Erstellen einer Zahlungsbestellung angefordert werden soll.",
+     "appFeedback": "Feedback-URL",
+     "appForum": "Benutzerforum-URL",
+-    "appLinkDes": "Wird im mobilen Client angezeigt, leer lassen um Menüelement zu verstecken. Diese Einstellung wird nur wirksam, wenn die VOL-Lizenz gültig ist."
++    "appLinkDes": "Wird im mobilen Client angezeigt, leer lassen um Menüelement zu verstecken. Diese Einstellung wird nur wirksam, wenn die VOL-Lizenz gültig ist.",
++    "certificateSerial": "Zertifikatsseriennummer",
++    "merchantPrivateKey": "Merchant-Private-Key",
++    "stripeSecretKey": "Stripe Secret Key",
++    "customEndpoint": "Gateway-Endpunkt",
++    "customSecret": "Gateway-Secret",
++    "reportsSettings": "Meldungen",
++    "reportBanThreshold": "Schwellenwert",
++    "reportBanThresholdDes": "Meldungen pro Share im Pufferzeitraum, die die folgenden Aktionen auslösen.",
++    "reportAutoHide": "Share automatisch ausblenden",
++    "reportAutoHideDes": "Blendet den Share beim Erreichen des Schwellenwerts automatisch aus.",
++    "reportAutoBan": "Owner automatisch sperren",
++    "reportAutoBanDes": "Sperrt den Share-Owner beim Erreichen des Schwellenwerts automatisch.",
++    "payOrder": "Zahlung abschließen",
++    "openCheckout": "Zahlungsseite öffnen",
++    "waitingPayment": "Warten auf Zahlung…",
++    "payConfirmed": "Zahlung bestätigt.",
++    "payLater": "Später zahlen",
++    "reportShare": "Share melden",
++    "reportReason": "Grund",
++    "reportReasonRequired": "Bitte zuerst das Problem beschreiben.",
++    "reportSubmitted": "Meldung gesendet. Danke!",
++    "reporterName": "Dein Name",
++    "reporterEmail": "E-Mail (optional)",
++    "storageProducts": "Speicher",
++    "groupProducts": "Gruppen",
++    "creditsTab": "Credits",
++    "buyNow": "Kaufen",
++    "purchaseSuccess": "Kauf abgeschlossen. Neuer Stand: {{credit}} Credits.",
++    "durationDays": "{{days}} Tage gültig",
++    "productPrice": "{{price}} Credits",
++    "noProviders": "Noch kein Zahlungs-Provider konfiguriert.",
++    "providerRequired": "Bitte zuerst einen Zahlungs-Provider wählen.",
++    "shareBuyTitle": "Diesen Share kaufen",
++    "shareBuyCredit": "Freischalten für {{price}} Credits.",
++    "shareBuyFiat": "Preis: {{price}}",
++    "shareBuyProvider": "Zahlungs-Provider",
++    "shareBuyEmail": "E-Mail (für Beleg)",
++    "shareBuyConfirm": "Kauf bestätigen"
+   },
+   "abuseReport": {
+     "deleteXAbuseReports": "{{num}} Missbrauchsmeldungen löschen",
+diff --git a/public/locales/en-US/application.json b/public/locales/en-US/application.json
+index 6e9403f..d230882 100644
+--- a/public/locales/en-US/application.json
++++ b/public/locales/en-US/application.json
+@@ -146,7 +146,8 @@
+     "toDarkMode": "Dark",
+     "toLightMode": "Light",
+     "myProfile": "My profile",
+-    "dashboard": "Dashboard"
++    "dashboard": "Dashboard",
++    "shop": "Shop"
+   },
+   "fileManager": {
+     "continueInDesktop": "Authorization successful, please continue in the desktop client.",
+@@ -934,6 +935,10 @@
+     "giftCodeRedeemed": "Gift code redeemed",
+     "creditPurchased": "Credits added: {{amount}}",
+     "profilePage": "Public profile",
++    "accountLinking": "Account linking",
++    "linkedAt": "Linked at <0></0>",
++    "notLinked": "Not linked yet",
++    "unlinkConfirm": "Unlink this account? You will no longer be able to sign in with it until you link it again.",
+     "publicShareOnly": "Public share only",
+     "publicShareOnlyDes": "Only show shares without password on the profile page.",
+     "allShare": "All shares",
+@@ -1036,8 +1041,25 @@
+     "validDurationDays": "{{num}} days",
+     "reportTarget": "Report target",
+     "reportReason": "Reason",
+-    "reportReasonOptions": ["Copyright infringement", "Harmful content", "Spam", "Other"],
++    "reportReasonOptions": [
++      "Copyright infringement",
++      "Harmful content",
++      "Spam",
++      "Other"
++    ],
+     "reportDescription": "Additional description",
+-    "reportAbuseSuccess": "Report submitted."
++    "reportAbuseSuccess": "Report submitted.",
++    "purchaseNow": "Buy"
++  },
++  "acl": {
++    "title": "Permissions",
++    "read": "Read",
++    "write": "Read & write",
++    "manage": "Read, write & manage",
++    "user": "User",
++    "group": "Group",
++    "empty": "No collaborators yet. Only you can access this file or folder.",
++    "pickGroup": "Select group",
++    "add": "Add"
+   }
+ }
+diff --git a/public/locales/en-US/dashboard.json b/public/locales/en-US/dashboard.json
+index 2ef3319..d1fc0df 100644
+--- a/public/locales/en-US/dashboard.json
++++ b/public/locales/en-US/dashboard.json
+@@ -334,6 +334,12 @@
+     "offsetPagination": "Offset pagination",
+     "offsetPaginationDes": "Pagination navigation will be displayed at the bottom of the page; users can see the total number of pages and jump to a specific page. This method performs slightly worse for large file lists.",
+     "defaultPaginationDes": "Cursor pagination will be forced to use when searching, regardless of the above settings.",
++    "sharedWithMeMode": "Shared with me mode",
++    "sharedWithMeLinkMode": "Link mode",
++    "sharedWithMeLinkModeDes": "The shared_with_me view lists files and folders shared with the user through share links.",
++    "sharedWithMeAclMode": "ACL mode",
++    "sharedWithMeAclModeDes": "The shared_with_me view lists files the user has been granted access to, with per-file permissions and sub-folder inheritance.",
++    "sharedWithMeModeDes": "Choose how the \"Shared with me\" view is populated.",
+     "publicResourceMaxAge": "Static resource cache max age (seconds)",
+     "publicResourceMaxAgeDes": "The max age of cache for publicly accessible static resources (e.g. files, thumbnails and user profile pictures).",
+     "cronDes": "{{des}} A correct <0>Cron syntax</0> is required here. Restarting Cloudreve is needed to take effect.",
+@@ -358,6 +364,8 @@
+     "logtoDirectSSOConnector": "Direct sign-in identifier",
+     "ssoDisplayName": "Sign-in method name",
+     "ssoDisplayNameDes": "Name of the sign-in method, displayed to users. Supports an i18next key; leave blank to use the default.",
++    "ssoAutoCreate": "Create accounts automatically",
++    "ssoAutoCreateDes": "When enabled, new users signing in with this provider get an account created automatically even if registration is disabled. When off, account creation follows the registration setting only.",
+     "ssoSecretDes": "For security, the saved secret is not shown. Leave blank only while the App ID / Client ID stays the same; if you change the ID, re-enter the secret.",
+     "ssoSecretKept": "Saved (re-enter after changing the ID)",
+     "thirdPartySignIn": "Third-party sign-in",
+@@ -598,7 +606,7 @@
+     "currencyUnit": "Currency unit",
+     "currencyUnitDes": "Minimum currency unit (e.g., 100 for dollars/cents).",
+     "paymentProviders": "Payment providers",
+-    "paymentProvidersDes": "Only the built-in mock provider can complete credit orders; other provider types are configuration placeholders.",
++    "paymentProvidersDes": "The mock provider completes orders instantly; alipay, weixin, stripe and custom providers build real checkouts from the credentials below.",
+     "allowSellShares": "Allow selling shares",
+     "allowSellSharesDes": "Allow users to publish paid share links.",
+     "creditPriceRatioDes": "Percentage of share price paid to the share owner.",
+@@ -834,7 +842,10 @@
+     "ftsTikaExts": "Supported extensions",
+     "ftsTikaExtsDes": "Comma-separated list of file extensions. Tika will process files of these types.",
+     "ftsTikaMaxFileSize": "Maximum file size",
+-    "ftsTikaMaxFileSizeDes": "Maximum file size to send to Tika for content extraction."
++    "ftsTikaMaxFileSizeDes": "Maximum file size to send to Tika for content extraction.",
++    "mockProvider": "Mock",
++    "sharePrice": "Share price",
++    "sharePriceDes": "Price charged to unlock a paid share link."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "Gift Codes",
+@@ -1648,7 +1659,7 @@
+     "status": "Status",
+     "createdAt": "Created at",
+     "confirmDeleteOrder": "Are you sure you want to delete this payment order?",
+-    "enable": "Enabled",
++    "enable": "Enable",
+     "disableSubAddressEmail": "Disable sub-address email",
+     "disableSubAddressEmailDes": "After enabled, email addresses containing <0>+</0> cannot be used for sign-up.",
+     "confirmDelete": "Are you sure you want to delete these orders?",
+@@ -1669,11 +1680,14 @@
+     "filterEmailProviderRuleDes": "Separate multiple fields with a semi-colon comma.",
+     "qqConnect": "QQ Connect",
+     "qqConnectHint": "When creating the application, please fill in the callback URL: {{url}}.",
+-    "qqBindingUnavailable": "QQ account binding is not available in this build yet. With \"Login without registration\" disabled, new QQ identities cannot sign in; only accounts previously created through QQ direct sign-in can continue.",
++    "qqBindingUnavailable": "With \"Login without registration\" disabled, new QQ identities must link an existing account in personal settings before they can sign in.",
+     "enableQQConnect": "Enable QQ Connect",
+     "enableQQConnectDes": "Whether to allow binding QQ, use QQ to login website.",
+     "loginWithoutBinding": "Login without registration",
+     "loginWithoutBindingDes": "After enabled, if a user sign-in from the 3rd-party but does not have a linked account, the system will create an account for them. Users sign-in this way will only be able to sign in using this 3rd-party in the future.",
++    "connect": "Connect",
++    "unlink": "Unlink",
++    "ssoLinked": "{{provider}} account linked.",
+     "appid": "APP ID",
+     "appidDes": "The APP ID obtained from the application management page.",
+     "appKey": "APP KEY",
+@@ -1684,7 +1698,6 @@
+     "storagePack": "Storage packs",
+     "purchasableGroups": "Memberships",
+     "giftCodes": "Gift codes",
+-    "enable": "Enable",
+     "appID": "APP ID",
+     "appIDDes": "APPID of payment application.",
+     "rsaPrivate": "RSA application private key",
+@@ -1729,7 +1742,6 @@
+     "productName": "Product name",
+     "qyt": "Qyt.",
+     "code": "Code",
+-    "status": "Status",
+     "invalidProduct": "Invalid product",
+     "used": "Used",
+     "notUsed": "Not used",
+@@ -1761,7 +1773,6 @@
+     "productQytDes": "For credit products, this is the number of points and other products are multiples of durations.",
+     "freeDownload": "Download shared files for free",
+     "freeDownloadDes": "After enabled, user can download paid shares for free.",
+-    "credits": "Credits",
+     "markSuccessful": "Marked successfully.",
+     "markAsResolved": "Mark as resolved",
+     "reportedContent": "Reported content",
+@@ -1775,7 +1786,6 @@
+     "product": "Product",
+     "paymentId": "Payment ID",
+     "orderNumber": "Trade No.",
+-    "amount": "Amount",
+     "paidBy": "Paid with",
+     "orderOwner": "Created by",
+     "unpaid": "Unpaid",
+@@ -1794,7 +1804,45 @@
+     "customPaymentEndpointDes": "URL to be requested when creating a payment order.",
+     "appFeedback": "Feedback URL",
+     "appForum": "User forum URL",
+-    "appLinkDes": "Will be displayed in mobile client, leave empty to hide menu item. This setting will take effect only if VOL license is valid."
++    "appLinkDes": "Will be displayed in mobile client, leave empty to hide menu item. This setting will take effect only if VOL license is valid.",
++    "certificateSerial": "Certificate serial",
++    "merchantPrivateKey": "Merchant private key",
++    "stripeSecretKey": "Stripe secret key",
++    "customEndpoint": "Gateway endpoint",
++    "customSecret": "Gateway secret",
++    "reportsSettings": "Abuse reports",
++    "reportBanThreshold": "Report threshold",
++    "reportBanThresholdDes": "Reports on the same share within the buffer period that trigger the actions below.",
++    "reportAutoHide": "Auto-hide share",
++    "reportAutoHideDes": "Hide the share automatically when the threshold is reached.",
++    "reportAutoBan": "Auto-ban owner",
++    "reportAutoBanDes": "Ban the share owner automatically when the threshold is reached.",
++    "payOrder": "Complete payment",
++    "openCheckout": "Open payment page",
++    "waitingPayment": "Waiting for payment…",
++    "payConfirmed": "Payment confirmed.",
++    "payLater": "Pay later",
++    "reportShare": "Report share",
++    "reportReason": "Reason",
++    "reportReasonRequired": "Please describe the issue first.",
++    "reportSubmitted": "Report submitted. Thanks!",
++    "reporterName": "Your name",
++    "reporterEmail": "Email (optional)",
++    "storageProducts": "Storage",
++    "groupProducts": "Groups",
++    "creditsTab": "Credits",
++    "buyNow": "Buy",
++    "purchaseSuccess": "Purchase complete. New balance: {{credit}} credits.",
++    "durationDays": "Valid for {{days}} days",
++    "productPrice": "{{price}} credits",
++    "noProviders": "No payment provider is configured yet.",
++    "providerRequired": "Choose a payment provider first.",
++    "shareBuyTitle": "Buy this share",
++    "shareBuyCredit": "Pay {{price}} credits to unlock this share.",
++    "shareBuyFiat": "Price: {{price}}",
++    "shareBuyProvider": "Payment provider",
++    "shareBuyEmail": "Email (for receipt)",
++    "shareBuyConfirm": "Confirm purchase"
+   },
+   "pro": {
+     "title": "Pro edition exclusive features",
+diff --git a/public/locales/es-ES/application.json b/public/locales/es-ES/application.json
+index 3c11adb..8c93f73 100644
+--- a/public/locales/es-ES/application.json
++++ b/public/locales/es-ES/application.json
+@@ -144,7 +144,8 @@
+     "toDarkMode": "Oscuro",
+     "toLightMode": "Claro",
+     "myProfile": "Mi perfil",
+-    "dashboard": "Panel de control"
++    "dashboard": "Panel de control",
++    "shop": "Tienda"
+   },
+   "fileManager": {
+     "continueInDesktop": "Autorización exitosa, por favor continúa en el cliente de escritorio.",
+@@ -1121,7 +1122,12 @@
+     "report": "Reportar abuso",
+     "reportTarget": "Objeto del reporte",
+     "reportReason": "Razón",
+-    "reportReasonOptions": ["Infracción de derechos de autor", "Contenido dañino", "Información basura", "Otro"],
++    "reportReasonOptions": [
++      "Infracción de derechos de autor",
++      "Contenido dañino",
++      "Información basura",
++      "Otro"
++    ],
+     "reportDescription": "Descripción adicional",
+     "reportAbuseSuccess": "Reporte enviado",
+     "migrateStoragePolicy": "Transferir política de almacenamiento",
+@@ -1177,7 +1183,7 @@
+     "buyCredits": "Recarga de puntos",
+     "subtotal": "Costo actual:",
+     "creditsTotalNum": "{{num}} puntos",
+-    "purchaseNow": "Comprar ahora",
++    "purchaseNow": "Comprar",
+     "recommended": "Recomendado",
+     "enterGiftCode": "Ingresar código de canje",
+     "qrcodeAlipay": "Por favor usa Alipay para escanear el código QR de abajo y completar el pago. Esta página se actualizará automáticamente después de completar el pago.",
+diff --git a/public/locales/es-ES/dashboard.json b/public/locales/es-ES/dashboard.json
+index 4d86f51..097d991 100644
+--- a/public/locales/es-ES/dashboard.json
++++ b/public/locales/es-ES/dashboard.json
+@@ -823,7 +823,11 @@
+     "ftsTikaExts": "Extensiones soportadas",
+     "ftsTikaExtsDes": "Lista de extensiones de archivo separadas por comas. Tika procesará archivos de estos tipos.",
+     "ftsTikaMaxFileSize": "Tamaño máximo de archivo",
+-    "ftsTikaMaxFileSizeDes": "Tamaño máximo de archivo a enviar a Tika para extracción de contenido."
++    "ftsTikaMaxFileSizeDes": "Tamaño máximo de archivo a enviar a Tika para extracción de contenido.",
++    "mockProvider": "Mock",
++    "sharePrice": "Precio del enlace",
++    "sharePriceDes": "Precio para desbloquear un enlace compartido de pago.",
++    "paymentProvidersDes": "El provider mock completa los pedidos al instante; alipay, weixin, stripe y el provider personalizado crean cobros reales con las credenciales de abajo."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "Códigos de Regalo",
+@@ -1727,7 +1731,45 @@
+     "customPaymentEndpointDes": "URL a ser solicitada al crear una orden de pago.",
+     "appFeedback": "URL de Retroalimentación",
+     "appForum": "URL del foro de usuarios",
+-    "appLinkDes": "Será mostrado en el cliente móvil, dejar vacío para ocultar el elemento del menú. Esta configuración tendrá efecto solo si la licencia VOL es válida."
++    "appLinkDes": "Será mostrado en el cliente móvil, dejar vacío para ocultar el elemento del menú. Esta configuración tendrá efecto solo si la licencia VOL es válida.",
++    "certificateSerial": "Número de serie del certificado",
++    "merchantPrivateKey": "Clave privada del comercio",
++    "stripeSecretKey": "Clave secreta de Stripe",
++    "customEndpoint": "Endpoint de pasarela",
++    "customSecret": "Secreto de pasarela",
++    "reportsSettings": "Reportes",
++    "reportBanThreshold": "Umbral de reportes",
++    "reportBanThresholdDes": "Reportes sobre el mismo enlace dentro del período de buffer que activan las acciones de abajo.",
++    "reportAutoHide": "Ocultar automáticamente",
++    "reportAutoHideDes": "Oculta el enlace al alcanzar el umbral.",
++    "reportAutoBan": "Banear al propietario",
++    "reportAutoBanDes": "Banea al propietario del enlace al alcanzar el umbral.",
++    "payOrder": "Completar pago",
++    "openCheckout": "Abrir página de pago",
++    "waitingPayment": "Esperando el pago…",
++    "payConfirmed": "Pago confirmado.",
++    "payLater": "Pagar después",
++    "reportShare": "Reportar enlace",
++    "reportReason": "Motivo",
++    "reportReasonRequired": "Describe el problema primero.",
++    "reportSubmitted": "Reporte enviado. ¡Gracias!",
++    "reporterName": "Tu nombre",
++    "reporterEmail": "Correo (opcional)",
++    "storageProducts": "Almacenamiento",
++    "groupProducts": "Grupos",
++    "creditsTab": "Créditos",
++    "buyNow": "Comprar",
++    "purchaseSuccess": "Compra completa. Nuevo saldo: {{credit}} créditos.",
++    "durationDays": "Válido {{days}} días",
++    "productPrice": "{{price}} créditos",
++    "noProviders": "Aún no hay provider de pago configurado.",
++    "providerRequired": "Elige primero un provider de pago.",
++    "shareBuyTitle": "Comprar este enlace",
++    "shareBuyCredit": "Desbloquea este enlace por {{price}} créditos.",
++    "shareBuyFiat": "Precio: {{price}}",
++    "shareBuyProvider": "Provider de pago",
++    "shareBuyEmail": "Correo (para el recibo)",
++    "shareBuyConfirm": "Confirmar compra"
+   },
+   "pro": {
+     "title": "Funciones exclusivas de la edición Pro",
+diff --git a/public/locales/fr-FR/application.json b/public/locales/fr-FR/application.json
+index 4e0af00..308d7d1 100644
+--- a/public/locales/fr-FR/application.json
++++ b/public/locales/fr-FR/application.json
+@@ -147,7 +147,8 @@
+     "toDarkMode": "Sombre",
+     "toLightMode": "Clair",
+     "myProfile": "Mon profil",
+-    "dashboard": "Tableau de bord"
++    "dashboard": "Tableau de bord",
++    "shop": "Boutique"
+   },
+   "fileManager": {
+     "continueInDesktop": "Autorisation réussie, veuillez continuer dans le client de bureau.",
+@@ -1125,7 +1126,12 @@
+     "report": "Signaler un abus",
+     "reportTarget": "Cible du signalement",
+     "reportReason": "Raison",
+-    "reportReasonOptions": ["Violation de droits d'auteur", "Contenu nuisible", "Spam", "Autre"],
++    "reportReasonOptions": [
++      "Violation de droits d'auteur",
++      "Contenu nuisible",
++      "Spam",
++      "Autre"
++    ],
+     "reportDescription": "Description supplémentaire",
+     "reportAbuseSuccess": "Signalement soumis.",
+     "migrateStoragePolicy": "Migrer la stratégie de stockage",
+@@ -1181,7 +1187,7 @@
+     "buyCredits": "Crédits",
+     "subtotal": "Sous-total : ",
+     "creditsTotalNum": "{{num}} crédits",
+-    "purchaseNow": "Acheter maintenant",
++    "purchaseNow": "Acheter",
+     "recommended": "Recommandé",
+     "enterGiftCode": "Saisir le code cadeau",
+     "qrcodeAlipay": "Veuillez utiliser Alipay pour scanner le code QR ci-dessous afin de terminer le paiement, cette page sera automatiquement actualisée après la fin du paiement.",
+diff --git a/public/locales/fr-FR/dashboard.json b/public/locales/fr-FR/dashboard.json
+index bc7f251..f82c1bc 100644
+--- a/public/locales/fr-FR/dashboard.json
++++ b/public/locales/fr-FR/dashboard.json
+@@ -823,7 +823,11 @@
+     "ftsTikaExts": "Extensions supportées",
+     "ftsTikaExtsDes": "Liste d'extensions de fichiers séparées par des virgules. Tika traitera les fichiers de ces types.",
+     "ftsTikaMaxFileSize": "Taille maximale de fichier",
+-    "ftsTikaMaxFileSizeDes": "Taille maximale de fichier à envoyer à Tika pour l'extraction de contenu."
++    "ftsTikaMaxFileSizeDes": "Taille maximale de fichier à envoyer à Tika pour l'extraction de contenu.",
++    "mockProvider": "Mock",
++    "sharePrice": "Prix du partage",
++    "sharePriceDes": "Prix pour déverrouiller un lien de partage payant.",
++    "paymentProvidersDes": "Le provider mock complète les commandes instantanément ; alipay, weixin, stripe et le provider personnalisé créent de vrais paiements à partir des identifiants ci-dessous."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "Codes cadeaux",
+@@ -1727,7 +1731,45 @@
+     "customPaymentEndpointDes": "URL à demander lors de la création d'une commande de paiement.",
+     "appFeedback": "URL de feedback",
+     "appForum": "URL du forum utilisateur",
+-    "appLinkDes": "Sera affiché dans le client mobile, laisser vide pour cacher l'élément de menu. Ce paramètre ne prendra effet que si la licence VOL est valide."
++    "appLinkDes": "Sera affiché dans le client mobile, laisser vide pour cacher l'élément de menu. Ce paramètre ne prendra effet que si la licence VOL est valide.",
++    "certificateSerial": "Numéro de série du certificat",
++    "merchantPrivateKey": "Clé privée marchand",
++    "stripeSecretKey": "Clé secrète Stripe",
++    "customEndpoint": "Point d'accès passerelle",
++    "customSecret": "Secret passerelle",
++    "reportsSettings": "Signalements",
++    "reportBanThreshold": "Seuil de signalements",
++    "reportBanThresholdDes": "Signalements sur le même partage dans la période tampon déclenchant les actions ci-dessous.",
++    "reportAutoHide": "Masquer automatiquement",
++    "reportAutoHideDes": "Masque le partage quand le seuil est atteint.",
++    "reportAutoBan": "Bannir le propriétaire",
++    "reportAutoBanDes": "Bannit le propriétaire du partage quand le seuil est atteint.",
++    "payOrder": "Payer",
++    "openCheckout": "Ouvrir la page de paiement",
++    "waitingPayment": "En attente de paiement…",
++    "payConfirmed": "Paiement confirmé.",
++    "payLater": "Payer plus tard",
++    "reportShare": "Signaler le partage",
++    "reportReason": "Motif",
++    "reportReasonRequired": "Décrivez d'abord le problème.",
++    "reportSubmitted": "Signalement envoyé. Merci !",
++    "reporterName": "Votre nom",
++    "reporterEmail": "E-mail (facultatif)",
++    "storageProducts": "Stockage",
++    "groupProducts": "Groupes",
++    "creditsTab": "Crédits",
++    "buyNow": "Acheter",
++    "purchaseSuccess": "Achat terminé. Nouveau solde : {{credit}} crédits.",
++    "durationDays": "Valide {{days}} jours",
++    "productPrice": "{{price}} crédits",
++    "noProviders": "Aucun provider de paiement configuré.",
++    "providerRequired": "Choisissez d'abord un provider de paiement.",
++    "shareBuyTitle": "Acheter ce partage",
++    "shareBuyCredit": "Déverrouiller ce partage pour {{price}} crédits.",
++    "shareBuyFiat": "Prix : {{price}}",
++    "shareBuyProvider": "Provider de paiement",
++    "shareBuyEmail": "E-mail (pour le reçu)",
++    "shareBuyConfirm": "Confirmer l'achat"
+   },
+   "pro": {
+     "title": "Fonctionnalités exclusives de la version Pro",
+diff --git a/public/locales/it-IT/application.json b/public/locales/it-IT/application.json
+index 5ed93c5..0b06d44 100644
+--- a/public/locales/it-IT/application.json
++++ b/public/locales/it-IT/application.json
+@@ -147,7 +147,8 @@
+     "toDarkMode": "Scuro",
+     "toLightMode": "Chiaro",
+     "myProfile": "Il mio profilo",
+-    "dashboard": "Dashboard"
++    "dashboard": "Dashboard",
++    "shop": "Negozio"
+   },
+   "fileManager": {
+     "continueInDesktop": "Autorizzazione riuscita, continua nel client desktop.",
+@@ -1121,7 +1122,12 @@
+     "report": "Segnala abuso",
+     "reportTarget": "Target segnalazione",
+     "reportReason": "Motivo",
+-    "reportReasonOptions": ["Violazione copyright", "Contenuto dannoso", "Spam", "Altro"],
++    "reportReasonOptions": [
++      "Violazione copyright",
++      "Contenuto dannoso",
++      "Spam",
++      "Altro"
++    ],
+     "reportDescription": "Descrizione aggiuntiva",
+     "reportAbuseSuccess": "Segnalazione inviata.",
+     "migrateStoragePolicy": "Migra policy di archiviazione",
+@@ -1177,7 +1183,7 @@
+     "buyCredits": "Crediti",
+     "subtotal": "Subtotale: ",
+     "creditsTotalNum": "{{num}} crediti",
+-    "purchaseNow": "Acquista ora",
++    "purchaseNow": "Acquista",
+     "recommended": "Raccomandato",
+     "enterGiftCode": "Inserisci codice regalo",
+     "qrcodeCustom": "Scansiona il codice QR sottostante per completare il pagamento, o <0>apri direttamente il link di pagamento</0>, questa pagina sarà automaticamente aggiornata dopo il completamento del pagamento.",
+diff --git a/public/locales/it-IT/dashboard.json b/public/locales/it-IT/dashboard.json
+index 238f917..a362014 100644
+--- a/public/locales/it-IT/dashboard.json
++++ b/public/locales/it-IT/dashboard.json
+@@ -823,7 +823,11 @@
+     "ftsTikaExts": "Estensioni supportate",
+     "ftsTikaExtsDes": "Elenco di estensioni file separate da virgola. Tika elaborerà file di questi tipi.",
+     "ftsTikaMaxFileSize": "Dimensione massima file",
+-    "ftsTikaMaxFileSizeDes": "Dimensione massima del file da inviare a Tika per l'estrazione del contenuto."
++    "ftsTikaMaxFileSizeDes": "Dimensione massima del file da inviare a Tika per l'estrazione del contenuto.",
++    "mockProvider": "Mock",
++    "sharePrice": "Prezzo del link",
++    "sharePriceDes": "Prezzo per sbloccare un link condiviso a pagamento.",
++    "paymentProvidersDes": "Il provider mock completa gli ordini all'istante; alipay, weixin, stripe e il provider personalizzato creano checkout reali dalle credenziali sottostanti."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "Codici Regalo",
+@@ -1726,7 +1730,45 @@
+     "customPaymentEndpointDes": "URL da richiedere durante la creazione di un ordine di pagamento.",
+     "appFeedback": "URL Feedback",
+     "appForum": "URL forum utenti",
+-    "appLinkDes": "Verrà visualizzato nel client mobile, lascia vuoto per nascondere la voce menu. Questa impostazione avrà effetto solo se la licenza VOL è valida."
++    "appLinkDes": "Verrà visualizzato nel client mobile, lascia vuoto per nascondere la voce menu. Questa impostazione avrà effetto solo se la licenza VOL è valida.",
++    "certificateSerial": "Numero di serie del certificato",
++    "merchantPrivateKey": "Chiave privata del commerciante",
++    "stripeSecretKey": "Chiave segreta Stripe",
++    "customEndpoint": "Endpoint gateway",
++    "customSecret": "Secret gateway",
++    "reportsSettings": "Segnalazioni",
++    "reportBanThreshold": "Soglia segnalazioni",
++    "reportBanThresholdDes": "Segnalazioni sullo stesso link nel periodo di buffer che attivano le azioni sottostanti.",
++    "reportAutoHide": "Nascondi automaticamente",
++    "reportAutoHideDes": "Nasconde il link quando la soglia è raggiunta.",
++    "reportAutoBan": "Ban del proprietario",
++    "reportAutoBanDes": "Banna il proprietario del link quando la soglia è raggiunta.",
++    "payOrder": "Completa pagamento",
++    "openCheckout": "Apri pagina di pagamento",
++    "waitingPayment": "In attesa di pagamento…",
++    "payConfirmed": "Pagamento confermato.",
++    "payLater": "Paga dopo",
++    "reportShare": "Segnala link",
++    "reportReason": "Motivo",
++    "reportReasonRequired": "Descrivi prima il problema.",
++    "reportSubmitted": "Segnalazione inviata. Grazie!",
++    "reporterName": "Il tuo nome",
++    "reporterEmail": "Email (facoltativa)",
++    "storageProducts": "Archiviazione",
++    "groupProducts": "Gruppi",
++    "creditsTab": "Crediti",
++    "buyNow": "Acquista",
++    "purchaseSuccess": "Acquisto completato. Nuovo saldo: {{credit}} crediti.",
++    "durationDays": "Valido {{days}} giorni",
++    "productPrice": "{{price}} crediti",
++    "noProviders": "Nessun provider di pagamento configurato.",
++    "providerRequired": "Scegli prima un provider di pagamento.",
++    "shareBuyTitle": "Acquista questo link",
++    "shareBuyCredit": "Sblocca questo link per {{price}} crediti.",
++    "shareBuyFiat": "Prezzo: {{price}}",
++    "shareBuyProvider": "Provider di pagamento",
++    "shareBuyEmail": "Email (per la ricevuta)",
++    "shareBuyConfirm": "Conferma acquisto"
+   },
+   "pro": {
+     "title": "Funzioni esclusive della versione Pro",
+diff --git a/public/locales/ja-JP/application.json b/public/locales/ja-JP/application.json
+index 0c52aa5..53d7b8b 100644
+--- a/public/locales/ja-JP/application.json
++++ b/public/locales/ja-JP/application.json
+@@ -147,7 +147,8 @@
+     "toDarkMode": "ダーク",
+     "toLightMode": "ライト",
+     "myProfile": "マイページ",
+-    "dashboard": "管理パネル"
++    "dashboard": "管理パネル",
++    "shop": "ショップ"
+   },
+   "fileManager": {
+     "continueInDesktop": "認証に成功しました。デスクトップクライアントで操作を続けてください。",
+@@ -1009,8 +1010,14 @@
+     "validDurationDays": "{{num}} 日",
+     "reportTarget": "報告対象",
+     "reportReason": "理由",
+-    "reportReasonOptions": ["著作権侵害", "有害なコンテンツ", "スパム", "その他"],
++    "reportReasonOptions": [
++      "著作権侵害",
++      "有害なコンテンツ",
++      "スパム",
++      "その他"
++    ],
+     "reportDescription": "詳細説明",
+-    "reportAbuseSuccess": "報告を受け付けました"
++    "reportAbuseSuccess": "報告を受け付けました",
++    "purchaseNow": "購入"
+   }
+ }
+diff --git a/public/locales/ja-JP/dashboard.json b/public/locales/ja-JP/dashboard.json
+index d2c5b6b..0fdc104 100644
+--- a/public/locales/ja-JP/dashboard.json
++++ b/public/locales/ja-JP/dashboard.json
+@@ -822,7 +822,11 @@
+     "ftsTikaExts": "サポートされている拡張子",
+     "ftsTikaExtsDes": "カンマ区切りのファイル拡張子リスト。Tikaはこれらの種類のファイルを処理します。",
+     "ftsTikaMaxFileSize": "最大ファイルサイズ",
+-    "ftsTikaMaxFileSizeDes": "コンテンツ抽出のためにTikaに送信する最大ファイルサイズ。"
++    "ftsTikaMaxFileSizeDes": "コンテンツ抽出のためにTikaに送信する最大ファイルサイズ。",
++    "mockProvider": "モック",
++    "sharePrice": "シェア価格",
++    "sharePriceDes": "有料シェアリンクのロックを解除する際に請求される価格。",
++    "paymentProvidersDes": "モックは即座に注文を完了します。Alipay、Weixin、Stripe、カスタムは以下の認証情報から実際のチェックアウトを構築します。"
+   },
+   "giftCodes": {
+     "giftCodesSettings": "ギフトコード",
+@@ -1729,7 +1733,45 @@
+     "customPaymentEndpointDes": "決済注文作成時リクエスト用API URL",
+     "appFeedback": "フィードバックページURL",
+     "appForum": "ユーザーフォーラムURL",
+-    "appLinkDes": "アプリ設定画面に表示するURL（空欄の場合は非表示。VOL認証有効時のみ有効）"
++    "appLinkDes": "アプリ設定画面に表示するURL（空欄の場合は非表示。VOL認証有効時のみ有効）",
++    "certificateSerial": "証明書シリアル",
++    "merchantPrivateKey": "マチャント秘密鍵",
++    "stripeSecretKey": "Stripe シークレットキー",
++    "customEndpoint": "ゲートウェイエンドポイント",
++    "customSecret": "ゲートウェイシークレット",
++    "reportsSettings": "通報設定",
++    "reportBanThreshold": "通報しきい値",
++    "reportBanThresholdDes": "バッファ期間内の同一シェアで、以下の動作を発動する通報数。",
++    "reportAutoHide": "シェアを自動非表示",
++    "reportAutoHideDes": "しきい値到達時にシェアを自動的に非表示にします。",
++    "reportAutoBan": "オーナーを自動 BAN",
++    "reportAutoBanDes": "しきい値到達時にシェアオーナーを自動的に BAN します。",
++    "payOrder": "支払いを完了",
++    "openCheckout": "支払いページを開く",
++    "waitingPayment": "支払い待機中…",
++    "payConfirmed": "支払いを確認しました。",
++    "payLater": "後で支払う",
++    "reportShare": "シェアを通報",
++    "reportReason": "通報理由",
++    "reportReasonRequired": "まず問題の説明を入力してください。",
++    "reportSubmitted": "通報を送信しました。ありがとうございます！",
++    "reporterName": "你的名字",
++    "reporterEmail": "メール（任意）",
++    "storageProducts": "ストレージ",
++    "groupProducts": "グループ",
++    "creditsTab": "クレジット",
++    "buyNow": "購入",
++    "purchaseSuccess": "購入完了。新しい残高：{{credit}} クレジット。",
++    "durationDays": "有効期間 {{days}} 日",
++    "productPrice": "{{price}} クレジット",
++    "noProviders": "支払いプロバイダーがまだ設定されていません。",
++    "providerRequired": "まず支払いプロバイダーを選択してください。",
++    "shareBuyTitle": "このシェアを購入",
++    "shareBuyCredit": "{{price}} クレジットでこのシェアのロックを解除。",
++    "shareBuyFiat": "価格：{{price}}",
++    "shareBuyProvider": "支払いプロバイダー",
++    "shareBuyEmail": "メール（領収用）",
++    "shareBuyConfirm": "購入を確認"
+   },
+   "pro": {
+     "title": "Pro版限定機能",
+diff --git a/public/locales/ko-KR/application.json b/public/locales/ko-KR/application.json
+index ff65689..2d02516 100644
+--- a/public/locales/ko-KR/application.json
++++ b/public/locales/ko-KR/application.json
+@@ -147,7 +147,8 @@
+     "toDarkMode": "다크",
+     "toLightMode": "라이트",
+     "myProfile": "개인 프로필",
+-    "dashboard": "관리 패널"
++    "dashboard": "관리 패널",
++    "shop": "상점"
+   },
+   "fileManager": {
+     "continueInDesktop": "인증 성공, 데스크톱 클라이언트에서 계속하세요.",
+@@ -1125,7 +1126,12 @@
+     "report": "남용 신고",
+     "reportTarget": "신고 대상",
+     "reportReason": "이유",
+-    "reportReasonOptions": ["침해", "유해 콘텐츠", "스팸 정보", "기타"],
++    "reportReasonOptions": [
++      "침해",
++      "유해 콘텐츠",
++      "스팸 정보",
++      "기타"
++    ],
+     "reportDescription": "추가 설명",
+     "reportAbuseSuccess": "신고가 제출되었습니다",
+     "migrateStoragePolicy": "저장 정책 전송",
+@@ -1181,7 +1187,7 @@
+     "buyCredits": "포인트 충전",
+     "subtotal": "현재 비용:",
+     "creditsTotalNum": "{{num}} 포인트",
+-    "purchaseNow": "지금 구매",
++    "purchaseNow": "구매",
+     "recommended": "추천",
+     "enterGiftCode": "교환 코드 입력",
+     "qrcodeAlipay": "알리페이로 아래 QR 코드를 스캔하여 결제를 완료하세요. 결제 완료 후 이 페이지가 자동으로 새로고침됩니다.",
+diff --git a/public/locales/ko-KR/dashboard.json b/public/locales/ko-KR/dashboard.json
+index 3dd5635..7c58108 100644
+--- a/public/locales/ko-KR/dashboard.json
++++ b/public/locales/ko-KR/dashboard.json
+@@ -822,7 +822,11 @@
+     "ftsTikaExts": "지원되는 확장자",
+     "ftsTikaExtsDes": "쉼표로 구분된 파일 확장자 목록입니다. Tika는 이러한 유형의 파일을 처리합니다.",
+     "ftsTikaMaxFileSize": "최대 파일 크기",
+-    "ftsTikaMaxFileSizeDes": "콘텐츠 추출을 위해 Tika에 보낼 최대 파일 크기입니다."
++    "ftsTikaMaxFileSizeDes": "콘텐츠 추출을 위해 Tika에 보낼 최대 파일 크기입니다.",
++    "mockProvider": "목업",
++    "sharePrice": "공유 가격",
++    "sharePriceDes": "유료 공유 링크를 열 때 청구되는 가격입니다.",
++    "paymentProvidersDes": "목업 제공자는 즉시 주문을 완료하며, alipay·weixin·stripe·사용자 정의 제공자는 아래 자격 증명으로 실제 결제 창을 만듭니다."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "기프트 코드",
+@@ -1726,7 +1730,45 @@
+     "customPaymentEndpointDes": "결제 주문 생성 시 요청하는 인터페이스 URL",
+     "appFeedback": "피드백 페이지 URL",
+     "appForum": "사용자 포럼 URL",
+-    "appLinkDes": "앱 설정 페이지에 표시하는 데 사용되며, 비워두면 링크 버튼을 표시하지 않습니다. VOL 라이선스가 유효할 때만 이 설정이 적용됩니다."
++    "appLinkDes": "앱 설정 페이지에 표시하는 데 사용되며, 비워두면 링크 버튼을 표시하지 않습니다. VOL 라이선스가 유효할 때만 이 설정이 적용됩니다.",
++    "certificateSerial": "인증서 일련번호",
++    "merchantPrivateKey": "가맹점 개인 키",
++    "stripeSecretKey": "Stripe 시크릿 키",
++    "customEndpoint": "게이트웨이 엔드포인트",
++    "customSecret": "게이트웨이 시크릿",
++    "reportsSettings": "신고 설정",
++    "reportBanThreshold": "신고 임계값",
++    "reportBanThresholdDes": "버퍼 기간 내 동일 공유에서 아래 동작을 발생시키는 신고 수입니다.",
++    "reportAutoHide": "공유 자동 숨김",
++    "reportAutoHideDes": "임계값 도달 시 공유를 자동으로 숨깁니다.",
++    "reportAutoBan": "소유자 자동 차단",
++    "reportAutoBanDes": "임계값 도달 시 공유 소유자를 자동으로 차단합니다.",
++    "payOrder": "결제 완료",
++    "openCheckout": "결제 페이지 열기",
++    "waitingPayment": "결제 대기 중…",
++    "payConfirmed": "결제가 확인되었습니다.",
++    "payLater": "나중에 결제",
++    "reportShare": "공유 신고",
++    "reportReason": "신고 사유",
++    "reportReasonRequired": "먼저 문제 설명을 입력하세요.",
++    "reportSubmitted": "신고가 접수되었습니다. 감사합니다!",
++    "reporterName": "신고자 이름",
++    "reporterEmail": "이메일(선택)",
++    "storageProducts": "스토리지",
++    "groupProducts": "그룹",
++    "creditsTab": "크레딧",
++    "buyNow": "구매",
++    "purchaseSuccess": "구매 완료. 새 잔액: {{credit}} 크레딧.",
++    "durationDays": "{{days}}일 유효",
++    "productPrice": "{{price}} 크레딧",
++    "noProviders": "결제 제공자가 아직 설정되지 않았습니다.",
++    "providerRequired": "먼저 결제 제공자를 선택하세요.",
++    "shareBuyTitle": "이 공유 구매",
++    "shareBuyCredit": "{{price}} 크레딧으로 이 공유 잠금 해제.",
++    "shareBuyFiat": "가격: {{price}}",
++    "shareBuyProvider": "결제 제공자",
++    "shareBuyEmail": "이메일(영수증용)",
++    "shareBuyConfirm": "구매 확인"
+   },
+   "pro": {
+     "title": "Pro 버전 전용 기능",
+diff --git a/public/locales/pl-PL/application.json b/public/locales/pl-PL/application.json
+index ff13634..d26330d 100644
+--- a/public/locales/pl-PL/application.json
++++ b/public/locales/pl-PL/application.json
+@@ -144,7 +144,8 @@
+     "toDarkMode": "Ciemny",
+     "toLightMode": "Jasny",
+     "myProfile": "Mój profil",
+-    "dashboard": "Panel sterowania"
++    "dashboard": "Panel sterowania",
++    "shop": "Sklep"
+   },
+   "fileManager": {
+     "continueInDesktop": "Autoryzacja zakończona pomyślnie, kontynuuj w kliencie desktopowym.",
+@@ -1009,8 +1010,14 @@
+     "validDurationDays": "{{num}} dni",
+     "reportTarget": "Cel zgłoszenia",
+     "reportReason": "Powód",
+-    "reportReasonOptions": ["Naruszenie praw autorskich", "Szkodliwa treść", "Spam", "Inne"],
++    "reportReasonOptions": [
++      "Naruszenie praw autorskich",
++      "Szkodliwa treść",
++      "Spam",
++      "Inne"
++    ],
+     "reportDescription": "Dodatkowy opis",
+-    "reportAbuseSuccess": "Zgłoszenie przesłane."
++    "reportAbuseSuccess": "Zgłoszenie przesłane.",
++    "purchaseNow": "Kup"
+   }
+ }
+diff --git a/public/locales/pl-PL/dashboard.json b/public/locales/pl-PL/dashboard.json
+index 44603e6..99bd73b 100644
+--- a/public/locales/pl-PL/dashboard.json
++++ b/public/locales/pl-PL/dashboard.json
+@@ -822,7 +822,11 @@
+     "ftsTikaExts": "Obsługiwane rozszerzenia",
+     "ftsTikaExtsDes": "Lista rozszerzeń plików oddzielonych przecinkami. Tika będzie przetwarzać pliki tych typów.",
+     "ftsTikaMaxFileSize": "Maksymalny rozmiar pliku",
+-    "ftsTikaMaxFileSizeDes": "Maksymalny rozmiar pliku do wysłania do Tika w celu wyodrębnienia zawartości."
++    "ftsTikaMaxFileSizeDes": "Maksymalny rozmiar pliku do wysłania do Tika w celu wyodrębnienia zawartości.",
++    "mockProvider": "Mock",
++    "sharePrice": "Cena linku",
++    "sharePriceDes": "Cena odblokowania płatnego linku.",
++    "paymentProvidersDes": "Provider mock kończy zamówienia natychmiast; alipay, weixin, stripe i niestandardowy provider tworzą prawdziwe płatności z danych poniżej."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "Kody podarunkowe",
+@@ -1729,7 +1733,45 @@
+     "customPaymentEndpointDes": "URL do żądania podczas tworzenia zamówienia płatności.",
+     "appFeedback": "URL opinii",
+     "appForum": "URL forum użytkowników",
+-    "appLinkDes": "Zostanie wyświetlony w kliencie mobilnym, pozostaw puste, aby ukryć element menu. To ustawienie zadziała tylko, jeśli licencja VOL jest ważna."
++    "appLinkDes": "Zostanie wyświetlony w kliencie mobilnym, pozostaw puste, aby ukryć element menu. To ustawienie zadziała tylko, jeśli licencja VOL jest ważna.",
++    "certificateSerial": "Numer seryjny certyfikatu",
++    "merchantPrivateKey": "Klucz prywatny sprzedawcy",
++    "stripeSecretKey": "Secret key Stripe",
++    "customEndpoint": "Endpoint bramy",
++    "customSecret": "Secret bramy",
++    "reportsSettings": "Zgłoszenia",
++    "reportBanThreshold": "Próg zgłoszeń",
++    "reportBanThresholdDes": "Zgłoszenia tego samego linku w okresie buforowym wyzwalające poniższe akcje.",
++    "reportAutoHide": "Auto-ukrywanie",
++    "reportAutoHideDes": "Ukrywa link po osiągnięciu progu.",
++    "reportAutoBan": "Auto-ban właściciela",
++    "reportAutoBanDes": "Banie właściciela linku po osiągnięciu progu.",
++    "payOrder": "Zapłać",
++    "openCheckout": "Otwórz stronę płatności",
++    "waitingPayment": "Oczekiwanie na płatność…",
++    "payConfirmed": "Płatność potwierdzona.",
++    "payLater": "Zapłać później",
++    "reportShare": "Zgłoś link",
++    "reportReason": "Powód",
++    "reportReasonRequired": "Najpierw opisz problem.",
++    "reportSubmitted": "Zgłoszenie wysłane. Dziękujemy!",
++    "reporterName": "Twoje imię",
++    "reporterEmail": "E-mail (opcjonalnie)",
++    "storageProducts": "Pamięć",
++    "groupProducts": "Grupy",
++    "creditsTab": "Kredyty",
++    "buyNow": "Kup",
++    "purchaseSuccess": "Zakup zakończony. Nowy stan: {{credit}} kredytów.",
++    "durationDays": "Ważny {{days}} dni",
++    "productPrice": "{{price}} kredytów",
++    "noProviders": "Nie skonfigurowano jeszcze providera płatności.",
++    "providerRequired": "Najpierw wybierz providera płatności.",
++    "shareBuyTitle": "Kup ten link",
++    "shareBuyCredit": "Odblokuj ten link za {{price}} kredytów.",
++    "shareBuyFiat": "Cena: {{price}}",
++    "shareBuyProvider": "Provider płatności",
++    "shareBuyEmail": "E-mail (na paragon)",
++    "shareBuyConfirm": "Potwierdź zakup"
+   },
+   "pro": {
+     "title": "Ekskluzywne funkcje edycji Pro",
+diff --git a/public/locales/pt-BR/application.json b/public/locales/pt-BR/application.json
+index e00df29..2444136 100644
+--- a/public/locales/pt-BR/application.json
++++ b/public/locales/pt-BR/application.json
+@@ -147,7 +147,8 @@
+     "toDarkMode": "Escuro",
+     "toLightMode": "Claro",
+     "myProfile": "Meu perfil",
+-    "dashboard": "Painel de controle"
++    "dashboard": "Painel de controle",
++    "shop": "Loja"
+   },
+   "fileManager": {
+     "continueInDesktop": "Autorização bem-sucedida, continue no cliente desktop.",
+@@ -1125,7 +1126,12 @@
+     "report": "Denunciar abuso",
+     "reportTarget": "Alvo da denúncia",
+     "reportReason": "Razão",
+-    "reportReasonOptions": ["Violação de direitos autorais", "Conteúdo prejudicial", "Spam", "Outro"],
++    "reportReasonOptions": [
++      "Violação de direitos autorais",
++      "Conteúdo prejudicial",
++      "Spam",
++      "Outro"
++    ],
+     "reportDescription": "Descrição adicional",
+     "reportAbuseSuccess": "Denúncia enviada.",
+     "migrateStoragePolicy": "Migrar política de armazenamento",
+@@ -1181,7 +1187,7 @@
+     "buyCredits": "Créditos",
+     "subtotal": "Subtotal: ",
+     "creditsTotalNum": "{{num}} créditos",
+-    "purchaseNow": "Comprar agora",
++    "purchaseNow": "Comprar",
+     "recommended": "Recomendado",
+     "enterGiftCode": "Digite código de presente",
+     "qrcodeAlipay": "Use o Alipay para escanear o código QR abaixo para completar o pagamento, esta página será automaticamente atualizada após o pagamento ser concluído.",
+diff --git a/public/locales/pt-BR/dashboard.json b/public/locales/pt-BR/dashboard.json
+index 5032986..ee0d22d 100644
+--- a/public/locales/pt-BR/dashboard.json
++++ b/public/locales/pt-BR/dashboard.json
+@@ -823,7 +823,11 @@
+     "ftsTikaExts": "Extensões suportadas",
+     "ftsTikaExtsDes": "Lista de extensões de arquivo separadas por vírgula. O Tika processará arquivos desses tipos.",
+     "ftsTikaMaxFileSize": "Tamanho máximo do arquivo",
+-    "ftsTikaMaxFileSizeDes": "Tamanho máximo de arquivo a enviar ao Tika para extração de conteúdo."
++    "ftsTikaMaxFileSizeDes": "Tamanho máximo de arquivo a enviar ao Tika para extração de conteúdo.",
++    "mockProvider": "Mock",
++    "sharePrice": "Preço do link",
++    "sharePriceDes": "Preço para desbloquear um link compartilhado pago.",
++    "paymentProvidersDes": "O provider mock conclui pedidos instantaneamente; alipay, weixin, stripe e o provider personalizado criam checkouts reais com as credenciais abaixo."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "Códigos de Presente",
+@@ -1727,7 +1731,45 @@
+     "customPaymentEndpointDes": "URL a ser solicitada ao criar um pedido de pagamento.",
+     "appFeedback": "URL de feedback",
+     "appForum": "URL do fórum do usuário",
+-    "appLinkDes": "Será exibido no cliente móvel, deixe vazio para ocultar item do menu. Esta configuração terá efeito apenas se a licença VOL for válida."
++    "appLinkDes": "Será exibido no cliente móvel, deixe vazio para ocultar item do menu. Esta configuração terá efeito apenas se a licença VOL for válida.",
++    "certificateSerial": "Número de série do certificado",
++    "merchantPrivateKey": "Chave privada do comércio",
++    "stripeSecretKey": "Chave secreta do Stripe",
++    "customEndpoint": "Endpoint do gateway",
++    "customSecret": "Secreto do gateway",
++    "reportsSettings": "Denúncias",
++    "reportBanThreshold": "Limite de denúncias",
++    "reportBanThresholdDes": "Denúncias no mesmo link dentro do período de buffer que acionam as ações abaixo.",
++    "reportAutoHide": "Ocultar automaticamente",
++    "reportAutoHideDes": "Oculta o link quando o limite é atingido.",
++    "reportAutoBan": "Banir o proprietário",
++    "reportAutoBanDes": "Bane o proprietário do link quando o limite é atingido.",
++    "payOrder": "Concluir pagamento",
++    "openCheckout": "Abrir página de pagamento",
++    "waitingPayment": "Aguardando pagamento…",
++    "payConfirmed": "Pagamento confirmado.",
++    "payLater": "Pagar depois",
++    "reportShare": "Denunciar link",
++    "reportReason": "Motivo",
++    "reportReasonRequired": "Descreva o problema primeiro.",
++    "reportSubmitted": "Denúncia enviada. Obrigado!",
++    "reporterName": "Seu nome",
++    "reporterEmail": "E-mail (opcional)",
++    "storageProducts": "Armazenamento",
++    "groupProducts": "Grupos",
++    "creditsTab": "Créditos",
++    "buyNow": "Comprar",
++    "purchaseSuccess": "Compra concluída. Novo saldo: {{credit}} créditos.",
++    "durationDays": "Válido por {{days}} dias",
++    "productPrice": "{{price}} créditos",
++    "noProviders": "Nenhum provider de pagamento configurado.",
++    "providerRequired": "Escolha um provider de pagamento primeiro.",
++    "shareBuyTitle": "Comprar este link",
++    "shareBuyCredit": "Desbloqueie este link por {{price}} créditos.",
++    "shareBuyFiat": "Preço: {{price}}",
++    "shareBuyProvider": "Provider de pagamento",
++    "shareBuyEmail": "E-mail (para o recibo)",
++    "shareBuyConfirm": "Confirmar compra"
+   },
+   "pro": {
+     "title": "Funcionalidades exclusivas da versão Pro",
+diff --git a/public/locales/ru-RU/application.json b/public/locales/ru-RU/application.json
+index 083d5a1..7bf379a 100644
+--- a/public/locales/ru-RU/application.json
++++ b/public/locales/ru-RU/application.json
+@@ -147,7 +147,8 @@
+     "toDarkMode": "Тёмная",
+     "toLightMode": "Светлая",
+     "myProfile": "Мой профиль",
+-    "dashboard": "Панель управления"
++    "dashboard": "Панель управления",
++    "shop": "Магазин"
+   },
+   "fileManager": {
+     "continueInDesktop": "Авторизация успешна, продолжите в настольном клиенте.",
+@@ -1125,7 +1126,12 @@
+     "report": "Сообщить о злоупотреблении",
+     "reportTarget": "Объект жалобы",
+     "reportReason": "Причина",
+-    "reportReasonOptions": ["Нарушение авторских прав", "Вредоносный контент", "Спам", "Другое"],
++    "reportReasonOptions": [
++      "Нарушение авторских прав",
++      "Вредоносный контент",
++      "Спам",
++      "Другое"
++    ],
+     "reportDescription": "Дополнительное описание",
+     "reportAbuseSuccess": "Жалоба подана",
+     "migrateStoragePolicy": "Перенести политику хранения",
+@@ -1181,7 +1187,7 @@
+     "buyCredits": "Пополнение очков",
+     "subtotal": "Текущая стоимость:",
+     "creditsTotalNum": "{{num}} очков",
+-    "purchaseNow": "Купить сейчас",
++    "purchaseNow": "Купить",
+     "recommended": "Рекомендуется",
+     "enterGiftCode": "Введите код для обмена",
+     "qrcodeAlipay": "Пожалуйста, используйте Alipay для сканирования QR-кода ниже для завершения оплаты, эта страница автоматически обновится после завершения оплаты.",
+diff --git a/public/locales/ru-RU/dashboard.json b/public/locales/ru-RU/dashboard.json
+index a3e87ae..35215d3 100644
+--- a/public/locales/ru-RU/dashboard.json
++++ b/public/locales/ru-RU/dashboard.json
+@@ -823,7 +823,11 @@
+     "ftsTikaExts": "Поддерживаемые расширения",
+     "ftsTikaExtsDes": "Список расширений файлов через запятую. Tika будет обрабатывать файлы этих типов.",
+     "ftsTikaMaxFileSize": "Максимальный размер файла",
+-    "ftsTikaMaxFileSizeDes": "Максимальный размер файла для отправки в Tika для извлечения содержимого."
++    "ftsTikaMaxFileSizeDes": "Максимальный размер файла для отправки в Tika для извлечения содержимого.",
++    "mockProvider": "Тестовый",
++    "sharePrice": "Цена ссылки",
++    "sharePriceDes": "Цена разблокировки платной ссылки.",
++    "paymentProvidersDes": "Тестовый провайдер завершает заказы мгновенно; alipay, weixin, stripe и пользовательский провайдер создают настоящую оплату из реквизитов ниже."
+   },
+   "giftCodes": {
+     "giftCodesSettings": "Подарочные коды",
+@@ -1728,7 +1732,45 @@
+     "customPaymentEndpointDes": "URL интерфейса, запрашиваемый при создании платежного заказа",
+     "appFeedback": "URL страницы обратной связи",
+     "appForum": "URL пользовательского форума",
+-    "appLinkDes": "Используется для отображения на странице настроек приложения, оставьте пустым, чтобы не показывать кнопку ссылки. Эта настройка действует только при действительной лицензии VOL."
++    "appLinkDes": "Используется для отображения на странице настроек приложения, оставьте пустым, чтобы не показывать кнопку ссылки. Эта настройка действует только при действительной лицензии VOL.",
++    "certificateSerial": "Серийный номер сертификата",
++    "merchantPrivateKey": "Приватный ключ мерчанта",
++    "stripeSecretKey": "Секретный ключ Stripe",
++    "customEndpoint": "Адрес шлюза",
++    "customSecret": "Секрет шлюза",
++    "reportsSettings": "Жалобы",
++    "reportBanThreshold": "Порог жалоб",
++    "reportBanThresholdDes": "Число жалоб на одну ссылку за буферный период, запускающее действия ниже.",
++    "reportAutoHide": "Скрывать автоматически",
++    "reportAutoHideDes": "Скрывать ссылку при достижении порога.",
++    "reportAutoBan": "Блокировать владельца",
++    "reportAutoBanDes": "Блокировать владельца ссылки при достижении порога.",
++    "payOrder": "Оплатить",
++    "openCheckout": "Открыть страницу оплаты",
++    "waitingPayment": "Ожидание оплаты…",
++    "payConfirmed": "Оплата подтверждена.",
++    "payLater": "Оплатить позже",
++    "reportShare": "Пожаловаться на ссылку",
++    "reportReason": "Причина",
++    "reportReasonRequired": "Сначала опишите проблему.",
++    "reportSubmitted": "Жалоба отправлена. Спасибо!",
++    "reporterName": "Ваше имя",
++    "reporterEmail": "Email (необязательно)",
++    "storageProducts": "Хранилище",
++    "groupProducts": "Группы",
++    "creditsTab": "Кредиты",
++    "buyNow": "Купить",
++    "purchaseSuccess": "Покупка завершена. Новый баланс: {{credit}} кредитов.",
++    "durationDays": "Действует {{days}} дн.",
++    "productPrice": "{{price}} кредитов",
++    "noProviders": "Провайдер оплаты ещё не настроен.",
++    "providerRequired": "Сначала выберите провайдера оплаты.",
++    "shareBuyTitle": "Купить ссылку",
++    "shareBuyCredit": "Разблокировать ссылку за {{price}} кредитов.",
++    "shareBuyFiat": "Цена: {{price}}",
++    "shareBuyProvider": "Провайдер оплаты",
++    "shareBuyEmail": "Email (для чека)",
++    "shareBuyConfirm": "Подтвердить покупку"
+   },
+   "pro": {
+     "title": "Функции Pro-версии",
+diff --git a/public/locales/zh-CN/application.json b/public/locales/zh-CN/application.json
+index cb58537..cd57452 100644
+--- a/public/locales/zh-CN/application.json
++++ b/public/locales/zh-CN/application.json
+@@ -146,7 +146,8 @@
+     "toDarkMode": "黑暗",
+     "toLightMode": "浅色",
+     "myProfile": "个人主页",
+-    "dashboard": "管理面板"
++    "dashboard": "管理面板",
++    "shop": "商店"
+   },
+   "fileManager": {
+     "continueInDesktop": "授权成功，请在桌面客户端中继续操作。",
+@@ -934,6 +935,10 @@
+     "giftCodeRedeemed": "礼品码兑换成功",
+     "creditPurchased": "已增加积分：{{amount}}",
+     "profilePage": "个人主页",
++    "accountLinking": "账号关联",
++    "linkedAt": "关联于 <0></0>",
++    "notLinked": "尚未关联",
++    "unlinkConfirm": "取消关联该账号？取消后需重新关联才能使用该账号登录。",
+     "publicShareOnly": "仅展示无密码分享链接",
+     "publicShareOnlyDes": "仅在个人主页展示没有设置密码的分享链接。",
+     "allShare": "所有分享",
+@@ -1036,8 +1041,25 @@
+     "validDurationDays": "{{num}} 天",
+     "reportTarget": "举报对象",
+     "reportReason": "原因",
+-    "reportReasonOptions": ["侵权", "有害内容", "垃圾信息", "其他"],
++    "reportReasonOptions": [
++      "侵权",
++      "有害内容",
++      "垃圾信息",
++      "其他"
++    ],
+     "reportDescription": "补充说明",
+-    "reportAbuseSuccess": "举报已提交"
++    "reportAbuseSuccess": "举报已提交",
++    "purchaseNow": "购买"
++  },
++  "acl": {
++    "title": "权限",
++    "read": "只读",
++    "write": "读写",
++    "manage": "读写与管理",
++    "user": "用户",
++    "group": "用户组",
++    "empty": "暂无协作者。仅你本人可访问此文件或文件夹。",
++    "pickGroup": "选择用户组",
++    "add": "添加"
+   }
+ }
+diff --git a/public/locales/zh-CN/dashboard.json b/public/locales/zh-CN/dashboard.json
+index 6d01e86..0b1e353 100644
+--- a/public/locales/zh-CN/dashboard.json
++++ b/public/locales/zh-CN/dashboard.json
+@@ -334,6 +334,12 @@
+     "offsetPagination": "传统分页",
+     "offsetPaginationDes": "页面底部会展示分页导航，用户可以看到总页数并跳转到某一页，在对于大量文件列表下性能较差。",
+     "defaultPaginationDes": "无论上面设置如何，用户在搜索时会强制使用游标分页。",
++    "sharedWithMeMode": "与我共享模式",
++    "sharedWithMeLinkMode": "链接模式",
++    "sharedWithMeLinkModeDes": "「与我共享」通过分享链接展示共享给用户的文件和文件夹。",
++    "sharedWithMeAclMode": "ACL 模式",
++    "sharedWithMeAclModeDes": "「与我共享」展示被授予访问权限的文件，支持逐文件权限与子目录继承。",
++    "sharedWithMeModeDes": "选择「与我共享」视图的填充方式。",
+     "publicResourceMaxAge": "静态资源缓存有效期 (秒)",
+     "publicResourceMaxAgeDes": "用于告知浏览器或 CDN 缓存静态资源的有效期，单位为秒。影响范围包括文件、缩略图和用户头像。",
+     "cronDes": "{{des}}，此处需要填写正确的 <0>Cron 表达式</0>。重启 Cloudreve 后生效。",
+@@ -358,6 +364,8 @@
+     "logtoDirectSSOConnector": "直达登录标识",
+     "ssoDisplayName": "登录方式名称",
+     "ssoDisplayNameDes": "展示给用户的登录方式名称，支持 i18next 键值，留空使用默认名称。",
++    "ssoAutoCreate": "自动创建账号",
++    "ssoAutoCreateDes": "开启后，即使关闭注册，使用此登录方式的新用户也会自动创建账号并登录。关闭后，是否自动创建账号仅由注册开关决定。",
+     "ssoSecretDes": "出于安全考虑，已保存的密钥不会回显；仅当应用 ID / 客户端 ID 未变化时可留空保持原密钥，修改 ID 后必须重新填写密钥。",
+     "ssoSecretKept": "已保存（修改 ID 后需重新填写）",
+     "thirdPartySignIn": "第三方登录",
+@@ -598,7 +606,7 @@
+     "currencyUnit": "货币单位",
+     "currencyUnitDes": "最小货币单位 (如美元 → 美分为 100)。",
+     "paymentProviders": "支付提供商",
+-    "paymentProvidersDes": "仅内置的模拟支付渠道可以完成积分订单，其他渠道仅作配置占位。",
++    "paymentProvidersDes": "模拟渠道即时完成订单；支付宝、微信、Stripe 与自定义渠道使用下方凭据生成真实收银台。",
+     "allowSellShares": "允许出售分享链接",
+     "allowSellSharesDes": "允许用户发布付费分享链接。",
+     "creditPriceRatioDes": "分享链接被购买时，分享者获得的积分百分比。",
+@@ -834,7 +842,10 @@
+     "ftsTikaExts": "支持的扩展名",
+     "ftsTikaExtsDes": "逗号分隔的文件扩展名列表，Tika 将处理这些类型的文件。",
+     "ftsTikaMaxFileSize": "最大文件大小",
+-    "ftsTikaMaxFileSizeDes": "发送至 Tika 进行内容提取的文件最大大小。"
++    "ftsTikaMaxFileSizeDes": "发送至 Tika 进行内容提取的文件最大大小。",
++    "mockProvider": "模拟渠道",
++    "sharePrice": "分享价格",
++    "sharePriceDes": "解锁付费分享链接时收取的价格。"
+   },
+   "giftCodes": {
+     "giftCodesSettings": "礼品码",
+@@ -1647,7 +1658,7 @@
+     "status": "状态",
+     "createdAt": "创建时间",
+     "confirmDeleteOrder": "确认要删除这条订单吗？",
+-    "enable": "启用",
++    "enable": "开启",
+     "disableSubAddressEmail": "禁用子地址邮箱",
+     "disableSubAddressEmailDes": "开启后，包含加号 <0>+</0> 的邮箱地址无法注册账户。",
+     "confirmDelete": "确认要删除这些订单？",
+@@ -1668,11 +1679,14 @@
+     "filterEmailProviderRuleDes": "多个域请使用半角逗号 , 隔开。",
+     "qqConnect": "QQ 互联",
+     "qqConnectHint": "在 <0>QQ 互联开放平台</0> 创建应用时，回调地址请填写：{{url}}。",
+-    "qqBindingUnavailable": "当前版本尚未提供 QQ 绑定入口。关闭“未绑定时可直接登录”后，新的 QQ 身份将无法登录；仅此前由 QQ 直接登录创建的账号可继续登录。",
++    "qqBindingUnavailable": "关闭“未绑定时可直接登录”后，新的 QQ 身份需先在个人设置中关联已有账号才能登录。",
+     "enableQQConnect": "开启 QQ 互联",
+     "enableQQConnectDes": "是否允许绑定 QQ、使用 QQ 登录本站",
+     "loginWithoutBinding": "未绑定时可直接登录",
+     "loginWithoutBindingDes": "开启后，如果用户使用了第三方登录，但是没有已绑定的注册用户，系统会为其创建用户并登录。这种方式创建的用户日后只能使用第三方登录。",
++    "connect": "关联",
++    "unlink": "取消关联",
++    "ssoLinked": "{{provider}} 账号已关联。",
+     "appid": "APP ID",
+     "appidDes": "应用管理页面获取到的 APP ID。",
+     "appKey": "APP KEY",
+@@ -1683,7 +1697,6 @@
+     "storagePack": "容量包",
+     "purchasableGroups": "可购用户组",
+     "giftCodes": "兑换码",
+-    "enable": "开启",
+     "appID": "APP ID",
+     "appIDDes": "当面付应用的 APPID。",
+     "rsaPrivate": "RSA 应用私钥",
+@@ -1728,7 +1741,6 @@
+     "productName": "商品名",
+     "qyt": "数量",
+     "code": "兑换码",
+-    "status": "状态",
+     "invalidProduct": "已失效商品",
+     "used": "已使用",
+     "notUsed": "未使用",
+@@ -1760,7 +1772,6 @@
+     "productQytDes": "对于积分类商品，此处为积分数量，其他商品为时长倍数。",
+     "freeDownload": "免积分下载分享",
+     "freeDownloadDes": "开启后，用户可以免费下载需付积分的分享。",
+-    "credits": "积分",
+     "markSuccessful": "标记成功",
+     "markAsResolved": "标记为已处理",
+     "reportedContent": "举报对象",
+@@ -1776,7 +1787,6 @@
+     "orderNumber": "订单号",
+     "paidBy": "支付方式",
+     "orderOwner": "创建者",
+-    "amount": "金额",
+     "unpaid": "未支付",
+     "paid": "已支付",
+     "shareLink": "分享链接",
+@@ -1793,7 +1803,45 @@
+     "customPaymentEndpointDes": "创建支付订单时请求的接口 URL。",
+     "appFeedback": "反馈页面 URL",
+     "appForum": "用户论坛 URL",
+-    "appLinkDes": "用于在 App 设置页面展示，留空即不展示链接按钮，仅当 VOL 授权有效时此项设置才会生效。"
++    "appLinkDes": "用于在 App 设置页面展示，留空即不展示链接按钮，仅当 VOL 授权有效时此项设置才会生效。",
++    "certificateSerial": "证书序列号",
++    "merchantPrivateKey": "商户私钥",
++    "stripeSecretKey": "Stripe 密钥",
++    "customEndpoint": "网关地址",
++    "customSecret": "网关密钥",
++    "reportsSettings": "举报设置",
++    "reportBanThreshold": "举报阈值",
++    "reportBanThresholdDes": "缓冲期内同一分享达到该举报数后触发下方动作。",
++    "reportAutoHide": "自动隐藏分享",
++    "reportAutoHideDes": "达到阈值时自动隐藏该分享。",
++    "reportAutoBan": "自动封禁分享者",
++    "reportAutoBanDes": "达到阈值时自动封禁分享所有者。",
++    "payOrder": "完成支付",
++    "openCheckout": "打开支付页面",
++    "waitingPayment": "等待支付…",
++    "payConfirmed": "支付已确认。",
++    "payLater": "稍后支付",
++    "reportShare": "举报分享",
++    "reportReason": "举报原因",
++    "reportReasonRequired": "请先填写问题描述。",
++    "reportSubmitted": "举报已提交，谢谢！",
++    "reporterName": "你的称呼",
++    "reporterEmail": "邮箱（可选）",
++    "storageProducts": "存储套餐",
++    "groupProducts": "用户组",
++    "creditsTab": "积分",
++    "buyNow": "购买",
++    "purchaseSuccess": "购买成功，新积分余额：{{credit}}。",
++    "durationDays": "有效期 {{days}} 天",
++    "productPrice": "{{price}} 积分",
++    "noProviders": "尚未配置支付渠道。",
++    "providerRequired": "请先选择支付渠道。",
++    "shareBuyTitle": "购买分享",
++    "shareBuyCredit": "花费 {{price}} 积分解锁此分享。",
++    "shareBuyFiat": "价格：{{price}}",
++    "shareBuyProvider": "支付渠道",
++    "shareBuyEmail": "邮箱（用于接收回执）",
++    "shareBuyConfirm": "确认购买"
+   },
+   "pro": {
+     "title": "Pro 版本专属功能",
+diff --git a/public/locales/zh-TW/application.json b/public/locales/zh-TW/application.json
+index bcdc150..118064a 100644
+--- a/public/locales/zh-TW/application.json
++++ b/public/locales/zh-TW/application.json
+@@ -147,7 +147,8 @@
+     "toDarkMode": "黑暗",
+     "toLightMode": "淺色",
+     "myProfile": "個人主頁",
+-    "dashboard": "管理面板"
++    "dashboard": "管理面板",
++    "shop": "商店"
+   },
+   "fileManager": {
+     "continueInDesktop": "授權成功，請在桌面客戶端中繼續操作。",
+@@ -1006,8 +1007,14 @@
+     "validDurationDays": "{{num}} 天",
+     "reportTarget": "舉報對象",
+     "reportReason": "原因",
+-    "reportReasonOptions": ["侵權", "有害內容", "垃圾訊息", "其他"],
++    "reportReasonOptions": [
++      "侵權",
++      "有害內容",
++      "垃圾訊息",
++      "其他"
++    ],
+     "reportDescription": "補充說明",
+-    "reportAbuseSuccess": "舉報已提交"
++    "reportAbuseSuccess": "舉報已提交",
++    "purchaseNow": "購買"
+   }
+ }
+diff --git a/public/locales/zh-TW/dashboard.json b/public/locales/zh-TW/dashboard.json
+index f12f217..4c8d8c9 100644
+--- a/public/locales/zh-TW/dashboard.json
++++ b/public/locales/zh-TW/dashboard.json
+@@ -822,7 +822,11 @@
+     "ftsTikaExts": "支援的副檔名",
+     "ftsTikaExtsDes": "逗號分隔的副檔名列表，Tika 將處理這些類型的檔案。",
+     "ftsTikaMaxFileSize": "最大檔案大小",
+-    "ftsTikaMaxFileSizeDes": "傳送至 Tika 進行內容擷取的檔案最大大小。"
++    "ftsTikaMaxFileSizeDes": "傳送至 Tika 進行內容擷取的檔案最大大小。",
++    "mockProvider": "模擬渠道",
++    "sharePrice": "分享價格",
++    "sharePriceDes": "解鎖付費分享連結時收取的價格。",
++    "paymentProvidersDes": "模擬渠道即時完成訂單；支付寶、微信、Stripe 與自訂渠道使用下方憑據產生真實結帳台。"
+   },
+   "giftCodes": {
+     "giftCodesSettings": "禮品碼",
+@@ -1729,7 +1733,45 @@
+     "customPaymentEndpointDes": "建立支付訂單時請求的介面 URL",
+     "appFeedback": "反饋頁面 URL",
+     "appForum": "使用者論壇 URL",
+-    "appLinkDes": "用於在 App 設定頁面展示，留空即不展示連結按鈕，僅當 VOL 授權有效時此項設定才會生效。"
++    "appLinkDes": "用於在 App 設定頁面展示，留空即不展示連結按鈕，僅當 VOL 授權有效時此項設定才會生效。",
++    "certificateSerial": "憑證序號",
++    "merchantPrivateKey": "商户私鑰",
++    "stripeSecretKey": "Stripe 金鑰",
++    "customEndpoint": "閘道位址",
++    "customSecret": "閘道密鑰",
++    "reportsSettings": "舉報設定",
++    "reportBanThreshold": "舉報閾值",
++    "reportBanThresholdDes": "緩衝期內同一分享達到該舉報數後觸發下方動作。",
++    "reportAutoHide": "自動隱藏分享",
++    "reportAutoHideDes": "達到閾值時自動隱藏該分享。",
++    "reportAutoBan": "自動封禁分享者",
++    "reportAutoBanDes": "達到閾值時自動封禁分享擁有者。",
++    "payOrder": "完成支付",
++    "openCheckout": "開啟支付頁面",
++    "waitingPayment": "等待支付…",
++    "payConfirmed": "支付已確認。",
++    "payLater": "稍後支付",
++    "reportShare": "舉報分享",
++    "reportReason": "舉報原因",
++    "reportReasonRequired": "請先填寫問題描述。",
++    "reportSubmitted": "舉報已提交，謝謝！",
++    "reporterName": "你的稱呼",
++    "reporterEmail": "邮箱（選填）",
++    "storageProducts": "儲存套餐",
++    "groupProducts": "使用者群組",
++    "creditsTab": "點數",
++    "buyNow": "購買",
++    "purchaseSuccess": "購買成功，新點數餘額：{{credit}}。",
++    "durationDays": "有效期 {{days}} 天",
++    "productPrice": "{{price}} 點數",
++    "noProviders": "尚未設定支付渠道。",
++    "providerRequired": "請先選擇支付渠道。",
++    "shareBuyTitle": "購買分享",
++    "shareBuyCredit": "花費 {{price}} 點數解鎖此分享。",
++    "shareBuyFiat": "價格：{{price}}",
++    "shareBuyProvider": "支付渠道",
++    "shareBuyEmail": "邮箱（用於接收收據）",
++    "shareBuyConfirm": "確認購買"
+   },
+   "pro": {
+     "title": "Pro 版本專屬功能",
+diff --git a/src/api/api.ts b/src/api/api.ts
+index d350b69..51e8b9a 100644
+--- a/src/api/api.ts
++++ b/src/api/api.ts
+@@ -59,6 +59,7 @@ import {
+   DeleteUploadSessionService,
+   DirectLink,
+   DirectoryPolicyResponse,
++  FilePermission,
+   FileResponse,
+   FileThumbResponse,
+   FileUpdateService,
+@@ -73,7 +74,9 @@ import {
+   PatchMetadataService,
+   PatchViewSyncService,
+   PinFileService,
++  RemoveFilePermissionService,
+   RenameFileService,
++  SetFilePermissionService,
+   Share,
+   ShareCreateService,
+   UnlockFileService,
+@@ -235,6 +238,38 @@ export function sendSSOLogin(req: SSOExchangeRequest): ThunkResponse<LoginRespon
+   };
+ }
+ 
++export function sendSSOLink(provider: string): ThunkResponse<{ url: string }> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        `/session/sso/${encodeURIComponent(provider)}/link`,
++        {
++          method: "GET",
++        },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
++export function sendSSOUnlink(provider: string): ThunkResponse {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        `/session/sso/${encodeURIComponent(provider)}/binding`,
++        {
++          method: "DELETE",
++        },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
+ export function getUserMe(): ThunkResponse<User> {
+   return async (dispatch, _getState) => {
+     return await dispatch(
+@@ -329,6 +364,58 @@ export function getFileThumb(path: string, contextHint?: string): ThunkResponse<
+   };
+ }
+ 
++export function getFileAcls(uri: string): ThunkResponse<FilePermission[]> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        "/file/acl",
++        {
++          params: { uri },
++          method: "GET",
++        },
++        {
++          ...defaultOpts,
++          bypassSnackbar: (_e) => true,
++        },
++      ),
++    );
++  };
++}
++
++export function upsertFileAcls(req: SetFilePermissionService): ThunkResponse {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        "/file/acl",
++        {
++          data: req,
++          method: "POST",
++        },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
++export function removeFileAcl(req: RemoveFilePermissionService): ThunkResponse {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send(
++        "/file/acl",
++        {
++          data: req,
++          method: "DELETE",
++        },
++        {
++          ...defaultOpts,
++        },
++      ),
++    );
++  };
++}
++
+ export function getUserInfo(uid: string): ThunkResponse<User> {
+   return async (dispatch, _getState) => {
+     return await dispatch(
+diff --git a/src/api/dashboard.ts b/src/api/dashboard.ts
+index ecd94b6..34fb0ef 100644
+--- a/src/api/dashboard.ts
++++ b/src/api/dashboard.ts
+@@ -50,6 +50,7 @@ export interface GroupEnt extends CommonMixin {
+   };
+   total_users?: number;
+   settings?: GroupSetting;
++  hash_id?: string;
+ }
+ 
+ export interface GroupSetting {
+@@ -614,6 +615,7 @@ export interface Share extends CommonMixin {
+   downloads?: number;
+   expires?: string;
+   remain_downloads?: number;
++  price?: number;
+   props?: {
+     share_view?: boolean;
+     show_read_me?: boolean;
+diff --git a/src/api/explorer.ts b/src/api/explorer.ts
+index cf2bcad..f150a02 100644
+--- a/src/api/explorer.ts
++++ b/src/api/explorer.ts
+@@ -36,6 +36,40 @@ export interface FileResponse {
+   folder_summary?: FolderSummary;
+   extended_info?: ExtendedInfo;
+   primary_entity?: string;
++  acl_level?: number;
++}
++
++export const FilePermissionLevel = {
++  read: 1,
++  write: 2,
++  manage: 3,
++} as const;
++
++export type FilePermissionLevelValue =
++  (typeof FilePermissionLevel)[keyof typeof FilePermissionLevel];
++
++export interface FilePermission {
++  type: "user" | "group";
++  id: string;
++  name: string;
++  level: number;
++}
++
++export interface AclGrant {
++  user?: string;
++  group?: string;
++  level: number;
++}
++
++export interface SetFilePermissionService {
++  uris: string[];
++  grants: AclGrant[];
++}
++
++export interface RemoveFilePermissionService {
++  uris: string[];
++  user?: string;
++  group?: string;
+ }
+ 
+ export interface FolderSummary {
+@@ -276,6 +310,7 @@ export interface RenameFileService {
+ export const NavigatorCapability = {
+   create_file: 0,
+   rename_file: 1,
++  set_permission: 2,
+   upload_file: 6,
+   download_file: 7,
+   update_metadata: 8,
+diff --git a/src/api/user.ts b/src/api/user.ts
+index bf9010d..45b5899 100644
+--- a/src/api/user.ts
++++ b/src/api/user.ts
+@@ -114,6 +114,7 @@ export interface UserSettings {
+   disable_view_sync: boolean;
+   share_links_in_profile: ShareLinksInProfileLevel;
+   oauth_grants?: OAuthGrant[];
++  sso_bindings?: UserSSOBinding[];
+ }
+ 
+ export interface OAuthGrant {
+@@ -124,6 +125,13 @@ export interface OAuthGrant {
+   last_used_at?: string;
+ }
+ 
++export interface UserSSOBinding {
++  provider: string;
++  openid: string;
++  nickname?: string;
++  linked_at: string;
++}
++
+ export interface PatchUserSetting {
+   nick?: string;
+   language?: string;
+diff --git a/src/api/vas.ts b/src/api/vas.ts
+index 1e57c28..849e455 100644
+--- a/src/api/vas.ts
++++ b/src/api/vas.ts
+@@ -5,6 +5,19 @@ export interface VasProvider {
+   name: string;
+   type: string;
+   enabled: boolean;
++  // Alipay / WeChat shared merchant RSA key pair.
++  app_id?: string;
++  public_key?: string;
++  private_key?: string;
++  // WeChat Pay specific.
++  merchant_id?: string;
++  api_v3_secret?: string;
++  certificate_serial?: string;
++  // Stripe API secret key.
++  secret_key?: string;
++  // Custom gateway.
++  endpoint?: string;
++  custom_secret?: string;
+ }
+ 
+ export interface VasProduct {
+@@ -17,17 +30,24 @@ export interface VasProduct {
+   group_id?: number;
+ }
+ 
+-export type VasShopConfig = Omit<VasConfig, "share_score_rate" | "ban_buffer_period" | "credit_price_ratio">;
++export type VasShopConfig = Omit<
++  VasConfig,
++  "share_score_rate" | "ban_buffer_period" | "credit_price_ratio" | "report_ban_threshold" | "report_auto_hide" | "report_auto_ban"
++>;
+ 
+ export interface VasConfig {
+   credit_enabled: boolean;
+   credit_price: number;
+   share_score_rate: number;
++  share_price: number;
+   ban_buffer_period: number;
+   anonymous_purchase: boolean;
+   shop_nav_enabled: boolean;
+   allow_sell_shares: boolean;
+   credit_price_ratio: number;
++  report_ban_threshold: number;
++  report_auto_hide: boolean;
++  report_auto_ban: boolean;
+   currency_code: string;
+   currency_symbol: string;
+   currency_unit: number;
+@@ -72,6 +92,10 @@ export interface VasAbuseReport {
+   reason: string;
+   reporter_id: number;
+   reporter_email: string;
++  reporter_name?: string;
++  // Linkage action triggered once the report threshold is reached, e.g.
++  // "hidden", "banned" or "hidden+banned". Empty while unreached.
++  action?: string;
+   created_at: string;
+ }
+ 
+@@ -111,12 +135,42 @@ export interface VasPayOrderResponse {
+   credit: number;
+ }
+ 
++// Checkout handed back by a payment provider: alipay and stripe return a
++// redirect url, weixin a native QR code_url, mock and custom may confirm
++// payment immediately.
++export interface VasCheckout {
++  type: string;
++  url?: string;
++  code_url?: string;
++  paid: boolean;
++  message?: string;
++}
++
++export interface VasPurchaseProductResponse {
++  order: VasOrder;
++  credit: number;
++}
++
++export interface VasPurchaseShareResponse {
++  order: VasOrder;
++  credit?: number;
++  pay?: VasCheckout;
++}
++
+ export function getVasConfig(): ThunkResponse<VasShopConfig> {
+   return async (dispatch, _getState) => {
+     return await dispatch(send("/vas/config", { method: "GET" }, { ...defaultOpts }));
+   };
+ }
+ 
++// Public purchase config for share pages: reachable without login so guests
++// can render the buy action (anonymous purchase) and pick a payment provider.
++export function getVasPurchaseConfig(): ThunkResponse<VasShopConfig> {
++  return async (dispatch, _getState) => {
++    return await dispatch(send("/vas/purchase-config", { method: "GET" }, { ...defaultOpts }));
++  };
++}
++
+ export function getVasCredit(): ThunkResponse<VasCreditResponse> {
+   return async (dispatch, _getState) => {
+     return await dispatch(send("/vas/credit", { method: "GET" }, { ...defaultOpts }));
+@@ -141,6 +195,46 @@ export function sendPayVasOrder(id: number): ThunkResponse<VasPayOrderResponse>
+   };
+ }
+ 
++// Poll a single order while a QR code or hosted checkout is still pending.
++// Requires login; guests rely on the provider return redirect instead.
++export function getVasOrder(id: number): ThunkResponse<VasOrder> {
++  return async (dispatch, _getState) => {
++    return await dispatch(send(`/vas/order/${id}`, { method: "GET" }, { ...defaultOpts }));
++  };
++}
++
++// Buy a storage or group product with credits.
++export function sendPurchaseVasProduct(product_type: string, product_id: string): ThunkResponse<VasPurchaseProductResponse> {
++  return async (dispatch, _getState) => {
++    return await dispatch(
++      send("/vas/purchase", { method: "POST", data: { product_type, product_id } }, { ...defaultOpts }),
++    );
++  };
++}
++
++// Buy a paid share. Logged-in users with the credit shop enabled pay with
++// credits; everyone else pays through a payment provider. Guests are allowed
++// when anonymous purchase is enabled.
++export function sendPurchaseVasShare(
++  shareId: string,
++  args: { provider_id?: string; buyer_email?: string },
++): ThunkResponse<VasPurchaseShareResponse> {
++  return async (dispatch, _getState) => {
++    return await dispatch(send(`/share/${shareId}/purchase`, { method: "POST", data: args }, { ...defaultOpts }));
++  };
++}
++
++// Report a share for abuse. The public share route accepts guests, who
++// identify themselves with a name and an optional email.
++export function sendReportVasShare(
++  shareId: string,
++  args: { reason: string; reporter_name?: string; reporter_mail?: string },
++): ThunkResponse<VasAbuseReport> {
++  return async (dispatch, _getState) => {
++    return await dispatch(send(`/share/report/${shareId}`, { method: "POST", data: args }, { ...defaultOpts }));
++  };
++}
++
+ export function getVasGiftCodes(params: {
+   page: number;
+   page_size: number;
+diff --git a/src/component/Admin/FileSystem/Filesystem.tsx b/src/component/Admin/FileSystem/Filesystem.tsx
+index 28e7305..7969483 100644
+--- a/src/component/Admin/FileSystem/Filesystem.tsx
++++ b/src/component/Admin/FileSystem/Filesystem.tsx
+@@ -88,6 +88,7 @@ const FileSystem = () => {
+                     "cron_entity_collect",
+                     "public_resource_maxage",
+                     "use_cursor_pagination",
++                    "shared_with_me_acl",
+                     "max_page_size",
+                     "max_recursive_searched_folder",
+                     "max_batched_file",
+diff --git a/src/component/Admin/FileSystem/Parameters/FileSystemSection.tsx b/src/component/Admin/FileSystem/Parameters/FileSystemSection.tsx
+index 9178821..e534edb 100644
+--- a/src/component/Admin/FileSystem/Parameters/FileSystemSection.tsx
++++ b/src/component/Admin/FileSystem/Parameters/FileSystemSection.tsx
+@@ -161,6 +161,59 @@ const FileSystemSection = () => {
+             <NoMarginHelperText>{t("settings.defaultPaginationDes")}</NoMarginHelperText>
+           </FormControl>
+         </SettingForm>
++        <SettingForm title={t("settings.sharedWithMeMode")} lgWidth={5}>
++          <FormControl fullWidth>
++            <DenseSelect
++              renderValue={(v) => (
++                <ListItemText
++                  slotProps={{
++                    primary: { variant: "body2" },
++                  }}
++                >
++                  {v == "true" ? t("settings.sharedWithMeAclMode") : t("settings.sharedWithMeLinkMode")}
++                </ListItemText>
++              )}
++              onChange={(e) =>
++                setSettings({
++                  shared_with_me_acl: e.target.value as string,
++                })
++              }
++              MenuProps={{
++                PaperProps: { sx: { maxWidth: 230 } },
++                MenuListProps: {
++                  sx: {
++                    "& .MuiMenuItem-root": {
++                      whiteSpace: "normal",
++                    },
++                  },
++                },
++              }}
++              value={values.shared_with_me_acl ?? "false"}
++            >
++              <SquareMenuItem value={"false"}>
++                <Box sx={{ display: "flex", flexDirection: "column" }}>
++                  <Typography variant={"body2"} fontWeight={600}>
++                    {t("settings.sharedWithMeLinkMode")}
++                  </Typography>
++                  <Typography variant={"body2"} color={"textSecondary"}>
++                    {t("settings.sharedWithMeLinkModeDes")}
++                  </Typography>
++                </Box>
++              </SquareMenuItem>
++              <SquareMenuItem value={"true"}>
++                <Box sx={{ display: "flex", flexDirection: "column" }}>
++                  <Typography variant={"body2"} fontWeight={600}>
++                    {t("settings.sharedWithMeAclMode")}
++                  </Typography>
++                  <Typography variant={"body2"} color={"textSecondary"}>
++                    {t("settings.sharedWithMeAclModeDes")}
++                  </Typography>
++                </Box>
++              </SquareMenuItem>
++            </DenseSelect>
++            <NoMarginHelperText>{t("settings.sharedWithMeModeDes")}</NoMarginHelperText>
++          </FormControl>
++        </SettingForm>
+         <SettingForm title={t("settings.maxPageSize")} lgWidth={5}>
+           <FormControl>
+             <DenseFilledTextField
+diff --git a/src/component/Admin/Settings/UserSession/SSOSettings.tsx b/src/component/Admin/Settings/UserSession/SSOSettings.tsx
+index 8a1a66c..c6308fd 100644
+--- a/src/component/Admin/Settings/UserSession/SSOSettings.tsx
++++ b/src/component/Admin/Settings/UserSession/SSOSettings.tsx
+@@ -45,6 +45,7 @@ interface LogtoConfig {
+   app_id?: string;
+   app_secret?: string;
+   direct_sign_in?: boolean;
++  auto_create?: boolean;
+   display_name?: string;
+   direct_sso?: string;
+ }
+@@ -54,6 +55,7 @@ interface OIDCConfig {
+   client_id?: string;
+   client_secret?: string;
+   scope?: string;
++  auto_create?: boolean;
+   display_name?: string;
+ }
+ 
+@@ -261,6 +263,18 @@ const SSOSettings = () => {
+               onChange={(e) => updateLogto({ display_name: e.target.value })}
+               helperText={t("settings.ssoDisplayNameDes")}
+             />
++            <FormControl fullWidth>
++              <FormControlLabel
++                control={
++                  <Switch
++                    checked={Boolean(logto.auto_create)}
++                    onChange={(e) => updateLogto({ auto_create: e.target.checked })}
++                  />
++                }
++                label={t("settings.ssoAutoCreate")}
++              />
++              <FormHelperText sx={helperSx}>{t("settings.ssoAutoCreateDes")}</FormHelperText>
++            </FormControl>
+             <FormControl fullWidth>
+               <FormControlLabel
+                 control={
+@@ -393,6 +407,18 @@ const SSOSettings = () => {
+               onChange={(e) => updateOIDC({ display_name: e.target.value })}
+               helperText={t("settings.ssoDisplayNameDes")}
+             />
++            <FormControl fullWidth>
++              <FormControlLabel
++                control={
++                  <Switch
++                    checked={Boolean(oidc.auto_create)}
++                    onChange={(e) => updateOIDC({ auto_create: e.target.checked })}
++                  />
++                }
++                label={t("settings.ssoAutoCreate")}
++              />
++              <FormHelperText sx={helperSx}>{t("settings.ssoAutoCreateDes")}</FormHelperText>
++            </FormControl>
+           </Stack>
+         </AccordionDetails>
+       </StyledAccordion>
+diff --git a/src/component/Admin/Settings/VAS/VAS.tsx b/src/component/Admin/Settings/VAS/VAS.tsx
+index 129421f..2f8f9de 100644
+--- a/src/component/Admin/Settings/VAS/VAS.tsx
++++ b/src/component/Admin/Settings/VAS/VAS.tsx
+@@ -10,6 +10,7 @@ import {
+   Select,
+   Stack,
+   Switch,
++  TextField,
+   Typography,
+ } from "@mui/material";
+ import { useContext, useEffect, useMemo, useState } from "react";
+@@ -25,11 +26,15 @@ const defaultConfig: VasConfig = {
+   credit_enabled: false,
+   credit_price: 100,
+   share_score_rate: 80,
++  share_price: 0,
+   ban_buffer_period: 864000,
+   anonymous_purchase: false,
+   shop_nav_enabled: false,
+   allow_sell_shares: false,
+   credit_price_ratio: 100,
++  report_ban_threshold: 3,
++  report_auto_hide: false,
++  report_auto_ban: false,
+   currency_code: "USD",
+   currency_symbol: "$",
+   currency_unit: 100,
+@@ -47,7 +52,11 @@ function parseConfig(raw: string | undefined): VasConfig {
+     return {
+       ...defaultConfig,
+       ...parsed,
+-      providers: parsed.providers ?? [],
++      // Older configurations stored the WeChat provider under "wechat"; the
++      // backend dispatches on "weixin" now.
++      providers: (parsed.providers ?? []).map((provider) =>
++        provider.type === "wechat" ? { ...provider, type: "weixin" } : provider,
++      ),
+       storage_products: parsed.storage_products ?? [],
+       group_products: parsed.group_products ?? [],
+     };
+@@ -145,6 +154,17 @@ const VAS = () => {
+                   <NoMarginHelperText>{t("settings.shareScoreRateDes")}</NoMarginHelperText>
+                 </FormControl>
+               </SettingForm>
++
++              <SettingForm title={t("settings.sharePrice")} lgWidth={5}>
++                <FormControl fullWidth>
++                  <DenseFilledTextField
++                    type="number"
++                    value={config.share_price}
++                    onChange={(e) => update({ share_price: Number(e.target.value) || 0 })}
++                  />
++                  <NoMarginHelperText>{t("settings.sharePriceDes")}</NoMarginHelperText>
++                </FormControl>
++              </SettingForm>
+             </Stack>
+ 
+             <SettingForm title={t("vas.banBufferPeriod")} lgWidth={5}>
+@@ -227,6 +247,54 @@ const VAS = () => {
+           </SettingSectionContent>
+         </SettingSection>
+ 
++        <SettingSection>
++          <Typography variant="h6" gutterBottom>
++            {t("vas.reportsSettings")}
++          </Typography>
++          <SettingSectionContent>
++            <SettingForm title={t("vas.reportBanThreshold")} lgWidth={5}>
++              <FormControl fullWidth>
++                <DenseFilledTextField
++                  type="number"
++                  value={config.report_ban_threshold}
++                  onChange={(e) => update({ report_ban_threshold: Number(e.target.value) || 0 })}
++                />
++                <NoMarginHelperText>{t("vas.reportBanThresholdDes")}</NoMarginHelperText>
++              </FormControl>
++            </SettingForm>
++
++            <SettingForm lgWidth={5}>
++              <FormControl fullWidth>
++                <FormControlLabel
++                  control={
++                    <Switch
++                      checked={config.report_auto_hide}
++                      onChange={(e) => update({ report_auto_hide: e.target.checked })}
++                    />
++                  }
++                  label={t("vas.reportAutoHide")}
++                />
++                <NoMarginHelperText>{t("vas.reportAutoHideDes")}</NoMarginHelperText>
++              </FormControl>
++            </SettingForm>
++
++            <SettingForm lgWidth={5}>
++              <FormControl fullWidth>
++                <FormControlLabel
++                  control={
++                    <Switch
++                      checked={config.report_auto_ban}
++                      onChange={(e) => update({ report_auto_ban: e.target.checked })}
++                    />
++                  }
++                  label={t("vas.reportAutoBan")}
++                />
++                <NoMarginHelperText>{t("vas.reportAutoBanDes")}</NoMarginHelperText>
++              </FormControl>
++            </SettingForm>
++          </SettingSectionContent>
++        </SettingSection>
++
+         <SettingSection>
+           <Typography variant="h6" gutterBottom>
+             {t("settings.paymentSettings")}
+@@ -288,46 +356,146 @@ const VAS = () => {
+                 {config.providers.map((provider, index) => (
+                   <Stack
+                     key={provider.id + index}
+-                    direction={{ xs: "column", md: "row" }}
+                     spacing={1.5}
+-                    alignItems="center"
++                    sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}
+                   >
+-                    <DenseFilledTextField
+-                      size="small"
+-                      label={t("settings.displayName")}
+-                      value={provider.name}
+-                      onChange={(e) => updateProvider(index, { name: e.target.value })}
+-                    />
+-                    <FormControl size="small" sx={{ minWidth: 150 }}>
+-                      <Select
+-                        value={provider.type}
+-                        onChange={(e) => updateProvider(index, { type: String(e.target.value) })}
+-                      >
+-                        <MenuItem value="mock">Mock</MenuItem>
+-                        <MenuItem value="alipay">Alipay</MenuItem>
+-                        <MenuItem value="wechat">WeChat</MenuItem>
+-                        <MenuItem value="payjs">PAYJS</MenuItem>
+-                      </Select>
+-                    </FormControl>
+-                    <FormControlLabel
+-                      control={
+-                        <Switch
+-                          checked={provider.enabled}
+-                          onChange={(e) => updateProvider(index, { enabled: e.target.checked })}
++                    <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems="center">
++                      <DenseFilledTextField
++                        size="small"
++                        label={t("settings.displayName")}
++                        value={provider.name}
++                        onChange={(e) => updateProvider(index, { name: e.target.value })}
++                      />
++                      <FormControl size="small" sx={{ minWidth: 150 }}>
++                        <Select
++                          value={provider.type}
++                          onChange={(e) => updateProvider(index, { type: String(e.target.value) })}
++                        >
++                          <MenuItem value="mock">{t("settings.mockProvider", { defaultValue: "Mock" })}</MenuItem>
++                          <MenuItem value="alipay">{t("settings.alipayProvider")}</MenuItem>
++                          <MenuItem value="weixin">{t("settings.weixinProvider")}</MenuItem>
++                          <MenuItem value="stripe">{t("settings.stripeProvider")}</MenuItem>
++                          <MenuItem value="custom">{t("settings.customProvider")}</MenuItem>
++                        </Select>
++                      </FormControl>
++                      <FormControlLabel
++                        control={
++                          <Switch
++                            checked={provider.enabled}
++                            onChange={(e) => updateProvider(index, { enabled: e.target.checked })}
++                          />
++                        }
++                        label={t("common:enabled", { defaultValue: "Enabled" })}
++                      />
++                      <IconButton size="small" onClick={() => removeProvider(index)}>
++                        <Delete fontSize="small" />
++                      </IconButton>
++                    </Stack>
++                    {provider.type === "alipay" && (
++                      <Stack spacing={1.5}>
++                        <DenseFilledTextField
++                          size="small"
++                          label={t("vas.appID")}
++                          value={provider.app_id ?? ""}
++                          onChange={(e) => updateProvider(index, { app_id: e.target.value })}
+                         />
+-                      }
+-                      label={t("common:enabled", { defaultValue: "Enabled" })}
+-                    />
+-                    <IconButton size="small" onClick={() => removeProvider(index)}>
+-                      <Delete fontSize="small" />
+-                    </IconButton>
++                        <TextField
++                          size="small"
++                          fullWidth
++                          multiline
++                          minRows={2}
++                          label={t("vas.alipayPublicKey")}
++                          value={provider.public_key ?? ""}
++                          onChange={(e) => updateProvider(index, { public_key: e.target.value })}
++                        />
++                        <TextField
++                          size="small"
++                          fullWidth
++                          multiline
++                          minRows={2}
++                          label={t("vas.rsaPrivate")}
++                          value={provider.private_key ?? ""}
++                          onChange={(e) => updateProvider(index, { private_key: e.target.value })}
++                        />
++                      </Stack>
++                    )}
++                    {provider.type === "weixin" && (
++                      <Stack spacing={1.5}>
++                        <DenseFilledTextField
++                          size="small"
++                          label={t("vas.applicationID")}
++                          value={provider.app_id ?? ""}
++                          onChange={(e) => updateProvider(index, { app_id: e.target.value })}
++                        />
++                        <DenseFilledTextField
++                          size="small"
++                          label={t("vas.merchantID")}
++                          value={provider.merchant_id ?? ""}
++                          onChange={(e) => updateProvider(index, { merchant_id: e.target.value })}
++                        />
++                        <TextField
++                          size="small"
++                          fullWidth
++                          multiline
++                          minRows={2}
++                          label={t("vas.merchantPrivateKey", { defaultValue: "Merchant private key" })}
++                          value={provider.private_key ?? ""}
++                          onChange={(e) => updateProvider(index, { private_key: e.target.value })}
++                        />
++                        <TextField
++                          size="small"
++                          fullWidth
++                          multiline
++                          minRows={2}
++                          label={t("vas.apiV3Secret")}
++                          value={provider.api_v3_secret ?? ""}
++                          onChange={(e) => updateProvider(index, { api_v3_secret: e.target.value })}
++                        />
++                        <DenseFilledTextField
++                          size="small"
++                          label={t("vas.certificateSerial", { defaultValue: "Certificate serial number" })}
++                          value={provider.certificate_serial ?? ""}
++                          onChange={(e) => updateProvider(index, { certificate_serial: e.target.value })}
++                        />
++                      </Stack>
++                    )}
++                    {provider.type === "stripe" && (
++                      <TextField
++                        size="small"
++                        fullWidth
++                        multiline
++                        minRows={2}
++                        label={t("vas.stripeSecretKey", { defaultValue: "Stripe secret key" })}
++                        value={provider.secret_key ?? ""}
++                        onChange={(e) => updateProvider(index, { secret_key: e.target.value })}
++                      />
++                    )}
++                    {provider.type === "custom" && (
++                      <Stack spacing={1.5}>
++                        <DenseFilledTextField
++                          size="small"
++                          label={t("vas.customEndpoint", { defaultValue: "Checkout endpoint" })}
++                          value={provider.endpoint ?? ""}
++                          onChange={(e) => updateProvider(index, { endpoint: e.target.value })}
++                        />
++                        <TextField
++                          size="small"
++                          fullWidth
++                          multiline
++                          minRows={2}
++                          label={t("vas.customSecret", { defaultValue: "Signing secret" })}
++                          value={provider.custom_secret ?? ""}
++                          onChange={(e) => updateProvider(index, { custom_secret: e.target.value })}
++                        />
++                      </Stack>
++                    )}
+                   </Stack>
+                 ))}
+               </Stack>
+               <NoMarginHelperText>
+                 {t("settings.paymentProvidersDes", {
+                   defaultValue:
+-                    "Only the built-in mock provider can complete credit orders; other provider types are configuration placeholders.",
++                    "The mock provider completes orders instantly; alipay, weixin, stripe and custom providers build real checkouts from the credentials below.",
+                 })}
+               </NoMarginHelperText>
+             </Box>
+diff --git a/src/component/Common/VasPayDialog.tsx b/src/component/Common/VasPayDialog.tsx
+new file mode 100644
+index 0000000..63ae221
+--- /dev/null
++++ b/src/component/Common/VasPayDialog.tsx
+@@ -0,0 +1,115 @@
++import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from "@mui/material";
++import { QRCodeCanvas } from "qrcode.react";
++import { useEffect, useState } from "react";
++import { useSnackbar } from "notistack";
++import { useTranslation } from "react-i18next";
++import { getVasOrder, VasCheckout, VasOrder } from "../../api/vas.ts";
++import { useAppDispatch } from "../../redux/hooks.ts";
++import { SecondaryButton } from "./StyledComponents.tsx";
++
++interface VasPayDialogProps {
++  open: boolean;
++  // Checkout handed back by the purchase call. Only rendered while payment
++  // is still pending; paid checkouts are settled by the caller immediately.
++  checkout?: VasCheckout | null;
++  order?: VasOrder | null;
++  onClose: () => void;
++  // Fired once the order is confirmed paid, either through the polling loop
++  // or by an already-paid checkout.
++  onPaid?: (order: VasOrder) => void;
++}
++
++const VasPayDialog = ({ open, checkout, order, onClose, onPaid }: VasPayDialogProps) => {
++  const { t } = useTranslation("dashboard");
++  const dispatch = useAppDispatch();
++  const { enqueueSnackbar } = useSnackbar();
++  const [paidOrder, setPaidOrder] = useState<VasOrder | null>(null);
++
++  // A provider may confirm synchronously (mock, custom): settle right away.
++  useEffect(() => {
++    if (open && checkout?.paid && order && !paidOrder) {
++      setPaidOrder(order);
++      onPaid?.(order);
++    }
++  }, [open, checkout?.paid, order, paidOrder, onPaid]);
++
++  // Poll the order while a QR code or hosted checkout is pending. Guests
++  // cannot poll (the order route requires login) and rely on the provider
++  // return redirect instead.
++  useEffect(() => {
++    if (!open || !order || paidOrder || checkout?.paid || !checkout) {
++      return;
++    }
++    let alive = true;
++    const timer = window.setInterval(async () => {
++      try {
++        const latest = await dispatch(getVasOrder(order.id));
++        if (!alive) {
++          return;
++        }
++        if (latest.status === "paid") {
++          setPaidOrder(latest);
++          onPaid?.(latest);
++        }
++      } catch {
++        // Guest sessions or transient errors: keep the dialog usable.
++      }
++    }, 3000);
++    return () => {
++      alive = false;
++      window.clearInterval(timer);
++    };
++  }, [open, order, paidOrder, checkout, dispatch, onPaid]);
++
++  useEffect(() => {
++    if (open) {
++      setPaidOrder(null);
++    }
++  }, [open]);
++
++  if (!checkout) {
++    return null;
++  }
++
++  const close = () => {
++    setPaidOrder(null);
++    onClose();
++  };
++
++  return (
++    <Dialog open={open} onClose={close} fullWidth maxWidth="xs">
++      <DialogTitle>{t("vas.payOrder", { defaultValue: "Complete payment" })}</DialogTitle>
++      <DialogContent>
++        <Stack spacing={2} alignItems="center" sx={{ mt: 1 }}>
++          {checkout.code_url && (
++            <Box sx={{ p: 1, bgcolor: "background.paper", borderRadius: 1 }}>
++              <QRCodeCanvas value={checkout.code_url} size={200} />
++            </Box>
++          )}
++          {checkout.url && (
++            <SecondaryButton
++              variant="outlined"
++              onClick={() => window.open(checkout.url, "_blank", "noopener")}
++            >
++              {t("vas.openCheckout", { defaultValue: "Open payment page" })}
++            </SecondaryButton>
++          )}
++          <Typography variant="body2" color="text.secondary" align="center">
++            {paidOrder
++              ? t("vas.payConfirmed", { defaultValue: "Payment confirmed." })
++              : checkout.message ?? t("vas.waitingPayment", { defaultValue: "Waiting for payment…" })}
++          </Typography>
++        </Stack>
++      </DialogContent>
++      <DialogActions>
++        <SecondaryButton onClick={close}>
++          {paidOrder
++            ? t("common:close", { defaultValue: "Close" })
++            : t("vas.payLater", { defaultValue: "Pay later" })}
++        </SecondaryButton>
++      </DialogActions>
++    </Dialog>
++  );
++};
++
++export default VasPayDialog;
+\ No newline at end of file
+diff --git a/src/component/Common/VasReportDialog.tsx b/src/component/Common/VasReportDialog.tsx
+new file mode 100644
+index 0000000..51ad233
+--- /dev/null
++++ b/src/component/Common/VasReportDialog.tsx
+@@ -0,0 +1,106 @@
++import { Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
++import { useState } from "react";
++import { useSnackbar } from "notistack";
++import { useTranslation } from "react-i18next";
++import { sendReportVasShare } from "../../api/vas.ts";
++import { useAppDispatch } from "../../redux/hooks.ts";
++import { DenseFilledTextField, SecondaryButton } from "./StyledComponents.tsx";
++
++interface VasReportDialogProps {
++  open: boolean;
++  shareId: string;
++  isLoggedIn: boolean;
++  onClose: () => void;
++}
++
++// Report a share for abuse. Logged-in users are identified automatically;
++// guests provide a name and an optional email.
++const VasReportDialog = ({ open, shareId, isLoggedIn, onClose }: VasReportDialogProps) => {
++  const { t } = useTranslation("dashboard");
++  const dispatch = useAppDispatch();
++  const { enqueueSnackbar } = useSnackbar();
++  const [reason, setReason] = useState("");
++  const [name, setName] = useState("");
++  const [email, setEmail] = useState("");
++  const [submitting, setSubmitting] = useState(false);
++
++  const submit = async () => {
++    const trimmedReason = reason.trim();
++    if (trimmedReason.length < 2) {
++      enqueueSnackbar(t("vas.reportReasonRequired", { defaultValue: "Please describe the issue first." }), {
++        variant: "error",
++      });
++      return;
++    }
++    setSubmitting(true);
++    try {
++      await dispatch(
++        sendReportVasShare(shareId, {
++          reason: trimmedReason,
++          ...(isLoggedIn
++            ? {}
++            : {
++                reporter_name: name.trim() || undefined,
++                reporter_mail: email.trim() || undefined,
++              }),
++        }),
++      );
++      setReason("");
++      setName("");
++      setEmail("");
++      enqueueSnackbar(t("vas.reportSubmitted", { defaultValue: "Report submitted. Thanks!" }), {
++        variant: "success",
++      });
++      onClose();
++    } catch (e: any) {
++      enqueueSnackbar(e?.message ?? String(e), { variant: "error" });
++    } finally {
++      setSubmitting(false);
++    }
++  };
++
++  return (
++    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
++      <DialogTitle>{t("vas.reportShare", { defaultValue: "Report share" })}</DialogTitle>
++      <DialogContent>
++        <DenseFilledTextField
++          multiline
++          minRows={3}
++          fullWidth
++          sx={{ mt: 1 }}
++          label={t("vas.reportReason", { defaultValue: "Reason" })}
++          value={reason}
++          onChange={(e) => setReason(e.target.value)}
++        />
++        {!isLoggedIn && (
++          <>
++            <DenseFilledTextField
++              fullWidth
++              sx={{ mt: 2 }}
++              label={t("vas.reporterName", { defaultValue: "Your name" })}
++              value={name}
++              onChange={(e) => setName(e.target.value)}
++            />
++            <DenseFilledTextField
++              fullWidth
++              sx={{ mt: 2 }}
++              label={t("vas.reporterEmail", { defaultValue: "Email (optional)" })}
++              value={email}
++              onChange={(e) => setEmail(e.target.value)}
++            />
++          </>
++        )}
++      </DialogContent>
++      <DialogActions>
++        <SecondaryButton onClick={onClose}>
++          {t("common:cancel", { defaultValue: "Cancel" })}
++        </SecondaryButton>
++        <SecondaryButton variant="contained" onClick={submit} disabled={submitting}>
++          {t("common:submit", { defaultValue: "Submit" })}
++        </SecondaryButton>
++      </DialogActions>
++    </Dialog>
++  );
++};
++
++export default VasReportDialog;
+\ No newline at end of file
+diff --git a/src/component/Common/VasShareBuyDialog.tsx b/src/component/Common/VasShareBuyDialog.tsx
+new file mode 100644
+index 0000000..66f1811
+--- /dev/null
++++ b/src/component/Common/VasShareBuyDialog.tsx
+@@ -0,0 +1,153 @@
++import {
++  Dialog,
++  DialogActions,
++  DialogContent,
++  DialogTitle,
++  FormControl,
++  InputLabel,
++  MenuItem,
++  Select,
++  Stack,
++  Typography,
++} from "@mui/material";
++import { useState } from "react";
++import { useSnackbar } from "notistack";
++import { useTranslation } from "react-i18next";
++import { sendPurchaseVasShare, VasCheckout, VasOrder, VasShopConfig } from "../../api/vas.ts";
++import { useAppDispatch } from "../../redux/hooks.ts";
++import { formatPrice } from "../../util/index.ts";
++import { DenseFilledTextField, SecondaryButton } from "./StyledComponents.tsx";
++
++interface VasShareBuyDialogProps {
++  open: boolean;
++  shareId: string;
++  // Public VAS config already fetched by the share page: share price, credit
++  // shop switch, currency and the enabled payment providers.
++  config: VasShopConfig;
++  isLoggedIn: boolean;
++  onClose: () => void;
++  // Fired with a pending checkout so the parent can open the payment dialog.
++  onCheckout: (order: VasOrder, checkout: VasCheckout) => void;
++}
++
++// Buy dialog for a paid share. Logged-in users with the credit shop enabled
++// pay with credits; everyone else pays through a payment provider. Guests
++// optionally provide an email so the receipt can be sent.
++const VasShareBuyDialog = ({ open, shareId, config, isLoggedIn, onClose, onCheckout }: VasShareBuyDialogProps) => {
++  const { t } = useTranslation("dashboard");
++  const dispatch = useAppDispatch();
++  const { enqueueSnackbar } = useSnackbar();
++  const creditPath = isLoggedIn && config.credit_enabled;
++  const [providerId, setProviderId] = useState(config.providers[0]?.id ?? "");
++  const [email, setEmail] = useState("");
++  const [submitting, setSubmitting] = useState(false);
++
++  const fiatPrice = formatPrice(
++    config.currency_symbol || config.currency_code,
++    config.share_price * config.credit_price,
++    config.currency_unit || 100,
++  );
++
++  const submit = async () => {
++    if (!creditPath && !providerId) {
++      enqueueSnackbar(t("vas.providerRequired", { defaultValue: "Choose a payment provider first." }), {
++        variant: "error",
++      });
++      return;
++    }
++    setSubmitting(true);
++    try {
++      const res = await dispatch(
++        sendPurchaseVasShare(
++          shareId,
++          creditPath ? {} : { provider_id: providerId, buyer_email: email.trim() || undefined },
++        ),
++      );
++      if (res.credit !== undefined) {
++        // Credit purchase settled immediately.
++        enqueueSnackbar(
++          t("vas.purchaseSuccess", {
++            defaultValue: "Purchase complete. New balance: {{credit}} credits.",
++            credit: res.credit,
++          }),
++          { variant: "success" },
++        );
++        onClose();
++      } else if (res.pay && !res.pay.paid) {
++        // Hand the pending checkout to the parent payment dialog.
++        onCheckout(res.order, res.pay);
++        onClose();
++      } else {
++        // Mock/custom providers confirm synchronously: the order is already paid.
++        enqueueSnackbar(t("vas.payConfirmed", { defaultValue: "Payment confirmed." }), { variant: "success" });
++        onClose();
++      }
++    } catch (e: any) {
++      enqueueSnackbar(e?.message ?? String(e), { variant: "error" });
++    } finally {
++      setSubmitting(false);
++    }
++  };
++
++  return (
++    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
++      <DialogTitle>{t("vas.shareBuyTitle", { defaultValue: "Buy this share" })}</DialogTitle>
++      <DialogContent>
++        <Stack spacing={2} sx={{ mt: 1 }}>
++          <Typography variant="body2" color="text.secondary">
++            {creditPath
++              ? t("vas.shareBuyCredit", {
++                  defaultValue: "Pay {{price}} credits to unlock this share.",
++                  price: config.share_price,
++                })
++              : t("vas.shareBuyFiat", { defaultValue: "Price: {{price}}", price: fiatPrice })}
++          </Typography>
++          {!creditPath && (
++            <>
++              {config.providers.length > 0 ? (
++                <FormControl fullWidth>
++                  <InputLabel>{t("vas.shareBuyProvider", { defaultValue: "Payment provider" })}</InputLabel>
++                  <Select
++                    value={providerId}
++                    label={t("vas.shareBuyProvider", { defaultValue: "Payment provider" })}
++                    onChange={(e) => setProviderId(e.target.value as string)}
++                  >
++                    {config.providers.map((p) => (
++                      <MenuItem key={p.id} value={p.id}>
++                        {p.name}
++                      </MenuItem>
++                    ))}
++                  </Select>
++                </FormControl>
++              ) : (
++                <Typography variant="body2" color="warning.main">
++                  {t("vas.noProviders", { defaultValue: "No payment provider is configured yet." })}
++                </Typography>
++              )}
++              <DenseFilledTextField
++                fullWidth
++                label={t("vas.shareBuyEmail", { defaultValue: "Email (for receipt)" })}
++                value={email}
++                onChange={(e) => setEmail(e.target.value)}
++              />
++            </>
++          )}
++        </Stack>
++      </DialogContent>
++      <DialogActions>
++        <SecondaryButton onClick={onClose}>
++          {t("common:cancel", { defaultValue: "Cancel" })}
++        </SecondaryButton>
++        <SecondaryButton
++          variant="contained"
++          onClick={submit}
++          disabled={submitting || (!creditPath && config.providers.length === 0)}
++        >
++          {t("vas.shareBuyConfirm", { defaultValue: "Confirm purchase" })}
++        </SecondaryButton>
++      </DialogActions>
++    </Dialog>
++  );
++};
++
++export default VasShareBuyDialog;
+\ No newline at end of file
+diff --git a/src/component/FileManager/AclPanel.tsx b/src/component/FileManager/AclPanel.tsx
+new file mode 100644
+index 0000000..add82ae
+--- /dev/null
++++ b/src/component/FileManager/AclPanel.tsx
+@@ -0,0 +1,216 @@
++import DeleteIcon from "@mui/icons-material/Delete";
++import {
++  Box,
++  Button,
++  IconButton,
++  List,
++  ListItem,
++  ListItemText,
++  MenuItem,
++  Select,
++  Stack,
++  Typography,
++} from "@mui/material";
++import { useCallback, useEffect, useMemo, useState } from "react";
++import { useTranslation } from "react-i18next";
++import { getFileAcls, getGroupList, removeFileAcl, upsertFileAcls } from "../../api/api.ts";
++import { GroupEnt } from "../../api/dashboard.ts";
++import { FilePermission, FilePermissionLevel, FilePermissionLevelValue, FileResponse } from "../../api/explorer.ts";
++import { useAppDispatch } from "../../redux/hooks.ts";
++import UserSearchInput from "../Admin/File/UserSearchInput.tsx";
++
++const LEVELS: { value: FilePermissionLevelValue; labelKey: string }[] = [
++  { value: FilePermissionLevel.read, labelKey: "application:acl.read" },
++  { value: FilePermissionLevel.write, labelKey: "application:acl.write" },
++  { value: FilePermissionLevel.manage, labelKey: "application:acl.manage" },
++];
++
++interface AclPanelProps {
++  file: FileResponse;
++}
++
++const AclPanel = ({ file }: AclPanelProps) => {
++  const { t } = useTranslation();
++  const dispatch = useAppDispatch();
++
++  const [grants, setGrants] = useState<FilePermission[]>([]);
++  const [loading, setLoading] = useState(false);
++  const [groups, setGroups] = useState<GroupEnt[]>([]);
++  const [pendingUser, setPendingUser] = useState<string | undefined>(undefined);
++  const [pendingGroup, setPendingGroup] = useState<string | undefined>(undefined);
++  const [pendingLevel, setPendingLevel] = useState<FilePermissionLevelValue>(FilePermissionLevel.read);
++
++  const loadGrants = useCallback(async () => {
++    setLoading(true);
++    try {
++      const data = await dispatch(getFileAcls(file.path));
++      setGrants(data ?? []);
++    } catch (e) {
++      // ignore
++    } finally {
++      setLoading(false);
++    }
++  }, [dispatch, file.path]);
++
++  useEffect(() => {
++    loadGrants();
++  }, [loadGrants]);
++
++  useEffect(() => {
++    dispatch(getGroupList({ page: 1, page_size: 100, order_by: "name", order_direction: "asc" }))
++      .then((res) => setGroups(res?.groups ?? []))
++      .catch(() => setGroups([]));
++  }, [dispatch]);
++
++  const upsert = useCallback(
++    async (grant: { user?: string; group?: string; level: FilePermissionLevelValue }) => {
++      setLoading(true);
++      try {
++        await dispatch(upsertFileAcls({ uris: [file.path], grants: [grant] }));
++        await loadGrants();
++      } finally {
++        setLoading(false);
++      }
++    },
++    [dispatch, file.path, loadGrants],
++  );
++
++  const remove = useCallback(
++    async (subject: FilePermission) => {
++      setLoading(true);
++      try {
++        await dispatch(
++          removeFileAcl({
++            uris: [file.path],
++            user: subject.type === "user" ? subject.id : undefined,
++            group: subject.type === "group" ? subject.id : undefined,
++          }),
++        );
++        await loadGrants();
++      } finally {
++        setLoading(false);
++      }
++    },
++    [dispatch, file.path, loadGrants],
++  );
++
++  const onAdd = useCallback(async () => {
++    if (!pendingUser && !pendingGroup) return;
++    await upsert({ user: pendingUser, group: pendingGroup, level: pendingLevel });
++    setPendingUser(undefined);
++    setPendingGroup(undefined);
++    setPendingLevel(FilePermissionLevel.read);
++  }, [pendingUser, pendingGroup, pendingLevel, upsert]);
++
++  const onLevelChange = useCallback(
++    (subject: FilePermission, level: FilePermissionLevelValue) => {
++      upsert({
++        user: subject.type === "user" ? subject.id : undefined,
++        group: subject.type === "group" ? subject.id : undefined,
++        level,
++      });
++    },
++    [upsert],
++  );
++
++  const pendingGroupObj = useMemo(
++    () => groups.find((g) => g.hash_id === pendingGroup),
++    [groups, pendingGroup],
++  );
++
++  return (
++    <Stack spacing={2} sx={{ minWidth: 420, maxWidth: 520 }}>
++      <List dense disablePadding>
++        {grants.length === 0 && (
++          <ListItem>
++            <ListItemText
++              primary={t("application:acl.empty")}
++              primaryTypographyProps={{ variant: "body2", color: "text.secondary" }}
++            />
++          </ListItem>
++        )}
++        {grants.map((grant) => (
++          <ListItem
++            key={`${grant.type}-${grant.id}`}
++            secondaryAction={
++              <IconButton edge="end" onClick={() => remove(grant)} disabled={loading} aria-label="remove">
++                <DeleteIcon fontSize="small" />
++              </IconButton>
++            }
++          >
++            <ListItemText
++              primary={grant.name}
++              secondary={t(`application:acl.${grant.type}`)}
++              primaryTypographyProps={{ variant: "body2" }}
++            />
++            <Select
++              size="small"
++              value={grant.level}
++              disabled={loading}
++              onChange={(e) => onLevelChange(grant, e.target.value as FilePermissionLevelValue)}
++              sx={{ ml: 1, minWidth: 110 }}
++            >
++              {LEVELS.map((l) => (
++                <MenuItem key={l.value} value={l.value}>
++                  {t(l.labelKey)}
++                </MenuItem>
++              ))}
++            </Select>
++          </ListItem>
++        ))}
++      </List>
++
++      <Stack direction="row" spacing={1} alignItems="center">
++        <Box sx={{ flex: 1, minWidth: 0 }}>
++          <UserSearchInput
++            onUserSelected={(user) => {
++              setPendingUser(user.id);
++              setPendingGroup(undefined);
++            }}
++          />
++        </Box>
++        {groups.length > 0 && (
++          <Select
++            size="small"
++            displayEmpty
++            value={pendingGroup ?? ""}
++            onChange={(e) => {
++              setPendingGroup(e.target.value as string);
++              setPendingUser(undefined);
++            }}
++            sx={{ minWidth: 120 }}
++          >
++            <MenuItem value="">{t("application:acl.pickGroup")}</MenuItem>
++            {groups.map((g) => (
++              <MenuItem key={g.id} value={g.hash_id}>
++                {g.name}
++              </MenuItem>
++            ))}
++          </Select>
++        )}
++        <Select
++          size="small"
++          value={pendingLevel}
++          onChange={(e) => setPendingLevel(e.target.value as FilePermissionLevelValue)}
++          sx={{ minWidth: 110 }}
++        >
++          {LEVELS.map((l) => (
++            <MenuItem key={l.value} value={l.value}>
++              {t(l.labelKey)}
++            </MenuItem>
++          ))}
++        </Select>
++        <Button variant="contained" onClick={onAdd} disabled={loading || (!pendingUser && !pendingGroup)}>
++          {t("application:acl.add")}
++        </Button>
++      </Stack>
++      {pendingGroupObj && (
++        <Typography variant="caption" color="text.secondary">
++          {pendingGroupObj.name}
++        </Typography>
++      )}
++    </Stack>
++  );
++};
++
++export default AclPanel;
+\ No newline at end of file
+diff --git a/src/component/FileManager/ContextMenu/ContextMenu.tsx b/src/component/FileManager/ContextMenu/ContextMenu.tsx
+index 34b2337..a71b5a1 100644
+--- a/src/component/FileManager/ContextMenu/ContextMenu.tsx
++++ b/src/component/FileManager/ContextMenu/ContextMenu.tsx
+@@ -2,7 +2,7 @@ import { Box, Divider, ListItemIcon, ListItemText, Menu, MenuItem, styled, Typog
+ import { useCallback, useMemo, useState } from "react";
+ import { useTranslation } from "react-i18next";
+ import { closeContextMenu } from "../../../redux/fileManagerSlice.ts";
+-import { CreateNewDialogType } from "../../../redux/globalStateSlice.ts";
++import { CreateNewDialogType, setAclDialog } from "../../../redux/globalStateSlice.ts";
+ import { useAppDispatch, useAppSelector } from "../../../redux/hooks.ts";
+ import { downloadFiles } from "../../../redux/thunks/download.ts";
+ import {
+@@ -46,6 +46,7 @@ import ShareOutlined from "../../Icons/ShareOutlined.tsx";
+ import Tag from "../../Icons/Tag.tsx";
+ import Upload from "../../Icons/Upload.tsx";
+ import WrenchSettings from "../../Icons/WrenchSettings.tsx";
++import Policy from "@mui/icons-material/Policy";
+ import { SelectType } from "../../Uploader/core";
+ import { CascadingSubmenu } from "./CascadingMenu.tsx";
+ import DirectoryPolicyDialog from "../Dialogs/DirectoryPolicy.tsx";
+@@ -353,6 +354,19 @@ const ContextMenu = ({ fmIndex = 0 }: ContextMenuProps) => {
+           <ListItemText>{t("application:fileManager.viewDetails")}</ListItemText>
+         </SquareMenuItem>
+       )}
++      {displayOpt.showPermissions && (
++        <SquareMenuItem
++          onClick={() => {
++            dispatch(closeContextMenu({ index: fmIndex, value: undefined }));
++            dispatch(setAclDialog({ open: true, file: targets }));
++          }}
++        >
++          <ListItemIcon>
++            <Policy fontSize="small" />
++          </ListItemIcon>
++          <ListItemText>{t("application:fileManager.permissions")}</ListItemText>
++        </SquareMenuItem>
++      )}
+     </>
+   ) : undefined;
+ 
+diff --git a/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts b/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts
+index 4653d04..1fc8595 100644
+--- a/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts
++++ b/src/component/FileManager/ContextMenu/useActionDisplayOpt.ts
+@@ -73,6 +73,7 @@ export interface DisplayOption {
+   showChangeIcon?: boolean;
+   showCustomProps?: boolean;
+   showSetStoragePolicy?: boolean;
++  showPermissions?: boolean;
+ 
+   showMore?: boolean;
+   showVersionControl?: boolean;
+@@ -264,6 +265,13 @@ export const getActionOpt = (
+     targetUri?.fs() == Filesystem.my &&
+     display.orCapability?.enabled(NavigatorCapability.modify_props);
+   display.showCustomProps = display.showChangeIcon;
++  display.showPermissions =
++    targets.length >= 1 &&
++    (display.hasOwned || groupBs.enabled(GroupPermission.is_admin)) &&
++    !inShareFs &&
++    !display.hasTrashFile &&
++    !!display.orCapability &&
++    display.orCapability.enabled(NavigatorCapability.set_permission);
+   display.showDownload =
+     display.hasReadable && display.orCapability && display.orCapability.enabled(NavigatorCapability.download_file);
+   display.showDirectLink =
+diff --git a/src/component/FileManager/Dialogs/AclEditDialog.tsx b/src/component/FileManager/Dialogs/AclEditDialog.tsx
+new file mode 100644
+index 0000000..5bc1ad6
+--- /dev/null
++++ b/src/component/FileManager/Dialogs/AclEditDialog.tsx
+@@ -0,0 +1,39 @@
++import { DialogContent } from "@mui/material";
++import { useCallback } from "react";
++import { useTranslation } from "react-i18next";
++import { closeAclDialog } from "../../../redux/globalStateSlice.ts";
++import { useAppDispatch, useAppSelector } from "../../../redux/hooks.ts";
++import DraggableDialog from "../../Dialogs/DraggableDialog.tsx";
++import AclPanel from "../AclPanel.tsx";
++
++const AclEditDialog = () => {
++  const { t } = useTranslation();
++  const dispatch = useAppDispatch();
++
++  const open = useAppSelector((state) => state.globalState.aclDialogOpen);
++  const targets = useAppSelector((state) => state.globalState.aclDialogFile);
++
++  const onClose = useCallback(() => {
++    dispatch(closeAclDialog());
++  }, [dispatch]);
++
++  const target = targets && targets.length > 0 ? targets[0] : undefined;
++
++  return (
++    <DraggableDialog
++      title={t("application:acl.title")}
++      loading={false}
++      onAccept={onClose}
++      dialogProps={{
++        open: open ?? false,
++        onClose: onClose,
++      }}
++    >
++      <DialogContent dividers>
++        {target ? <AclPanel file={target} /> : null}
++      </DialogContent>
++    </DraggableDialog>
++  );
++};
++
++export default AclEditDialog;
+\ No newline at end of file
+diff --git a/src/component/FileManager/Dialogs/Dialogs.tsx b/src/component/FileManager/Dialogs/Dialogs.tsx
+index 5272aa9..5e78785 100644
+--- a/src/component/FileManager/Dialogs/Dialogs.tsx
++++ b/src/component/FileManager/Dialogs/Dialogs.tsx
+@@ -34,6 +34,7 @@ import React from "react";
+ import ColumnSetting from "../Explorer/ListView/ColumnSetting.tsx";
+ import DirectLinks from "./DirectLinks/DirectLinks.tsx";
+ import DirectLinksControl from "./DirectLinksControl.tsx";
++import AclEditDialog from "./AclEditDialog.tsx";
+ 
+ const Dialogs = () => {
+   const showCreateArchive = useAppSelector((state) => state.globalState.createArchiveDialogOpen);
+@@ -57,6 +58,7 @@ const Dialogs = () => {
+       <Rename />
+       <PathSelection />
+       <Tags />
++      <AclEditDialog />
+       <ChangeIcon />
+       <ShareDialog />
+       <VersionControl />
+diff --git a/src/component/FileManager/Explorer/SingleFileView.tsx b/src/component/FileManager/Explorer/SingleFileView.tsx
+index 8301800..74fa990 100644
+--- a/src/component/FileManager/Explorer/SingleFileView.tsx
++++ b/src/component/FileManager/Explorer/SingleFileView.tsx
+@@ -1,3 +1,4 @@
++import { Icon } from "@iconify/react";
+ import {
+   Alert,
+   Box,
+@@ -16,7 +17,9 @@ import { bindPopover, usePopupState } from "material-ui-popup-state/hooks";
+ import React, { forwardRef, useCallback, useContext, useEffect, useMemo, useState } from "react";
+ import { Trans, useTranslation } from "react-i18next";
+ import { Link as RouterLink } from "react-router-dom";
++import { useSnackbar } from "notistack";
+ import { FileResponse, Share } from "../../../api/explorer.ts";
++import { VasCheckout, VasOrder, VasShopConfig, getVasPurchaseConfig } from "../../../api/vas.ts";
+ import { bindDelayedHover } from "../../../hooks/delayedHover.tsx";
+ import { useAppDispatch, useAppSelector } from "../../../redux/hooks.ts";
+ import { downloadSingleFile } from "../../../redux/thunks/download.ts";
+@@ -28,7 +31,11 @@ import { sizeToString } from "../../../util/index.ts";
+ import CrUri from "../../../util/uri.ts";
+ import { SecondaryButton } from "../../Common/StyledComponents.tsx";
+ import UserAvatar from "../../Common/User/UserAvatar.tsx";
++import VasPayDialog from "../../Common/VasPayDialog.tsx";
++import VasReportDialog from "../../Common/VasReportDialog.tsx";
++import VasShareBuyDialog from "../../Common/VasShareBuyDialog.tsx";
+ import CaretDown from "../../Icons/CaretDown.tsx";
++import Cart from "../../Icons/Cart.tsx";
+ import Download from "../../Icons/Download.tsx";
+ import Eye from "../../Icons/Eye.tsx";
+ import FolderLink from "../../Icons/FolderLink.tsx";
+@@ -125,6 +132,12 @@ const SingleFileView = forwardRef((_props, ref: React.Ref<any>) => {
+   const file = useAppSelector((state) => state.fileManager[fmIndex].list?.files[0]);
+   const [loading, setLoading] = useState(false);
+   const [shareInfo, setShareInfo] = useState<Share | null>(null);
++  const { enqueueSnackbar } = useSnackbar();
++  // Public VAS config: drives the buy action on paid share pages.
++  const [purchaseConfig, setPurchaseConfig] = useState<VasShopConfig | null>(null);
++  const [buyOpen, setBuyOpen] = useState(false);
++  const [reportOpen, setReportOpen] = useState(false);
++  const [payState, setPayState] = useState<{ order: VasOrder; checkout: VasCheckout } | null>(null);
+ 
+   const displayOpt = useActionDisplayOpt(file ? [file] : []);
+ 
+@@ -145,6 +158,25 @@ const SingleFileView = forwardRef((_props, ref: React.Ref<any>) => {
+     }
+   }, [file]);
+ 
++  // Fetch the public VAS purchase config (share price, providers, guest purchase).
++  useEffect(() => {
++    let alive = true;
++    dispatch(getVasPurchaseConfig())
++      .then((res) => {
++        if (alive) {
++          setPurchaseConfig(res);
++        }
++      })
++      .catch(() => {
++        if (alive) {
++          setPurchaseConfig(null);
++        }
++      });
++    return () => {
++      alive = false;
++    };
++  }, [dispatch]);
++
+   const openMore = useCallback(
+     (e: React.MouseEvent<any>) => {
+       if (file) {
+@@ -170,6 +202,15 @@ const SingleFileView = forwardRef((_props, ref: React.Ref<any>) => {
+     return SessionManager.currentLoginOrNull();
+   }, []);
+ 
++  // A paid share is buyable when selling shares is on and either the credit
++  // shop serves logged-in users or guests are allowed to purchase.
++  const canBuyShare =
++    !!purchaseConfig &&
++    purchaseConfig.share_price > 0 &&
++    purchaseConfig.allow_sell_shares &&
++    (purchaseConfig.credit_enabled || purchaseConfig.providers.length > 0) &&
++    (!!user || purchaseConfig.anonymous_purchase);
++
+   return (
+     <Stack
+       ref={ref}
+@@ -261,6 +302,24 @@ const SingleFileView = forwardRef((_props, ref: React.Ref<any>) => {
+                     {t("application:fileManager.open")}
+                   </SecondaryButton>
+                 )}
++                {shareInfo && (
++                  <SecondaryButton
++                    variant="outlined"
++                    onClick={() => setReportOpen(true)}
++                    startIcon={<Icon icon="mdi:flag-outline" />}
++                  >
++                    {t("application:vas.report")}
++                  </SecondaryButton>
++                )}
++                {canBuyShare && shareInfo && (
++                  <SecondaryButton
++                    variant="contained"
++                    onClick={() => setBuyOpen(true)}
++                    startIcon={<Cart />}
++                  >
++                    {t("application:vas.purchaseNow", { defaultValue: "Buy" })}
++                  </SecondaryButton>
++                )}
+                 <ButtonGroup disableElevation variant="contained">
+                   <Button onClick={download} disabled={loading} startIcon={<Download />}>
+                     {t("application:fileManager.download")}
+@@ -271,6 +330,34 @@ const SingleFileView = forwardRef((_props, ref: React.Ref<any>) => {
+                 </ButtonGroup>
+               </Box>
+             </Box>
++            {shareInfo && purchaseConfig && (
++              <VasShareBuyDialog
++                open={buyOpen}
++                shareId={shareInfo.id}
++                config={purchaseConfig}
++                isLoggedIn={!!user}
++                onClose={() => setBuyOpen(false)}
++                onCheckout={(order, checkout) => setPayState({ order, checkout })}
++              />
++            )}
++            {shareInfo && (
++              <VasReportDialog
++                open={reportOpen}
++                shareId={shareInfo.id}
++                isLoggedIn={!!user}
++                onClose={() => setReportOpen(false)}
++              />
++            )}
++            <VasPayDialog
++              open={!!payState}
++              checkout={payState?.checkout}
++              order={payState?.order}
++              onClose={() => setPayState(null)}
++              onPaid={() => {
++                enqueueSnackbar(t("dashboard:vas.payConfirmed"), { variant: "success" });
++                setPayState(null);
++              }}
++            />
+           </ShareContainer>
+         </Container>
+       )}
+diff --git a/src/component/Frame/NavBar/FileSelectedActions.tsx b/src/component/Frame/NavBar/FileSelectedActions.tsx
+index 85436ba..328ea72 100644
+--- a/src/component/Frame/NavBar/FileSelectedActions.tsx
++++ b/src/component/Frame/NavBar/FileSelectedActions.tsx
+@@ -3,6 +3,7 @@ import React, { forwardRef } from "react";
+ import { useTranslation } from "react-i18next";
+ import { FileResponse } from "../../../api/explorer.ts";
+ import { clearSelected, ContextMenuTypes } from "../../../redux/fileManagerSlice.ts";
++import { setAclDialog } from "../../../redux/globalStateSlice.ts";
+ import { useAppDispatch } from "../../../redux/hooks.ts";
+ import { downloadFiles } from "../../../redux/thunks/download.ts";
+ import {
+@@ -27,6 +28,7 @@ import MoreHorizontal from "../../Icons/MoreHorizontal.tsx";
+ import Open from "../../Icons/Open.tsx";
+ import RenameOutlined from "../../Icons/RenameOutlined.tsx";
+ import ShareOutlined from "../../Icons/ShareOutlined.tsx";
++import Policy from "@mui/icons-material/Policy";
+ 
+ export interface FileSelectedActionsProps {
+   targets: FileResponse[];
+@@ -159,6 +161,13 @@ const FileSelectedActions = forwardRef(({ targets }: FileSelectedActionsProps, r
+                 </ActionButton>
+               </Tooltip>
+             )}
++            {displayOpt.showPermissions && (
++              <Tooltip title={t("application:fileManager.permissions")}>
++                <ActionButton onClick={() => dispatch(setAclDialog({ open: true, file: targets }))}>
++                  <Policy fontSize="small" />
++                </ActionButton>
++              </Tooltip>
++            )}
+           </StyledActionButtonGroup>
+         )}
+         <StyledActionButtonGroup variant="outlined">
+diff --git a/src/component/Frame/NavBar/PageNavigation.tsx b/src/component/Frame/NavBar/PageNavigation.tsx
+index 9811f6e..59f742d 100644
+--- a/src/component/Frame/NavBar/PageNavigation.tsx
++++ b/src/component/Frame/NavBar/PageNavigation.tsx
+@@ -1,11 +1,12 @@
+ import { Icon as Iconify } from "@iconify/react";
+ import { Box, SvgIconProps, useTheme } from "@mui/material";
+ import SvgIcon from "@mui/material/SvgIcon/SvgIcon";
+-import { memo, useMemo, useState } from "react";
++import { memo, useEffect, useMemo, useState } from "react";
+ import { useTranslation } from "react-i18next";
+ import { useLocation, useNavigate } from "react-router-dom";
+ import { GroupPermission } from "../../../api/user.ts";
+-import { useAppSelector } from "../../../redux/hooks.ts";
++import { getVasConfig } from "../../../api/vas.ts";
++import { useAppDispatch, useAppSelector } from "../../../redux/hooks.ts";
+ import SessionManager from "../../../session";
+ import { GroupBS } from "../../../session/utils.ts";
+ import ProDialog from "../../Admin/Common/ProDialog.tsx";
+@@ -66,6 +67,12 @@ NavigationItems = [
+   },
+ ];
+ 
++const ShopNavigationItem: NavigationItem = {
++  label: "navbar.shop",
++  iconifyName: "mdi:store",
++  path: "/shop",
++};
++
+ const ConnectNavigationItem: NavigationItem = {
+   label: "navbar.connect",
+   icon: [PhoneLaptop, PhoneLaptopOutlined],
+@@ -252,6 +259,8 @@ export const AdminPageNavigation = memo(() => {
+ const PageNavigation = () => {
+   const appPromotionEnabled = useAppSelector((state) => state.siteConfig.basic.config.app_promotion);
+   const user = SessionManager.currentLoginOrNull();
++  const dispatch = useAppDispatch();
++  const [shopNavEnabled, setShopNavEnabled] = useState(false);
+   const isAdmin = useMemo(() => {
+     return GroupBS(user?.user).enabled(GroupPermission.is_admin);
+   }, [user?.user?.group?.permission]);
+@@ -264,6 +273,24 @@ const PageNavigation = () => {
+   const isLogin = !!user;
+   const customNavItems = useAppSelector((state) => state.siteConfig.basic.config.custom_nav_items);
+ 
++  // The shop entry follows the admin "shop nav" switch. The config route
++  // requires login, so guests simply never see it.
++  useEffect(() => {
++    let alive = true;
++    dispatch(getVasConfig())
++      .then((res) => {
++        if (alive) {
++          setShopNavEnabled(!!res.shop_nav_enabled);
++        }
++      })
++      .catch(() => {
++        // Guests and transient errors keep the entry hidden.
++      });
++    return () => {
++      alive = false;
++    };
++  }, [dispatch]);
++
+   return (
+     <>
+       {isLogin && (
+@@ -272,6 +299,7 @@ const PageNavigation = () => {
+             {NavigationItems.map((item) => (
+               <SideNavItemComponent key={item.label} item={item} />
+             ))}
++            {shopNavEnabled && <SideNavItemComponent item={ShopNavigationItem} />}
+             {connectEnabled && <SideNavItemComponent item={ConnectNavigationItem} />}
+             <SideNavItemComponent item={TaskNavigationItem} />
+             {remoteDownloadEnabled && <SideNavItemComponent item={RemoteDownloadNavigationItem} />}
+diff --git a/src/component/Pages/Pages.tsx b/src/component/Pages/Pages.tsx
+index 4de121a..45882e3 100644
+--- a/src/component/Pages/Pages.tsx
++++ b/src/component/Pages/Pages.tsx
+@@ -4,5 +4,6 @@ import DownloadList from "./Tasks/DownloadList.tsx";
+ import Devices from "./Devices/Devices.tsx";
+ import Setting from "./Setting/Setting.tsx";
+ import Profile from "./Profile/Profile.tsx";
++import Shop from "./Shop.tsx";
+ 
+-export { Setting, TaskList, ShareList, DownloadList, Devices, Profile };
++export { Setting, TaskList, ShareList, DownloadList, Devices, Profile, Shop };
+diff --git a/src/component/Pages/Setting/AccountLinkingSetting.tsx b/src/component/Pages/Setting/AccountLinkingSetting.tsx
+new file mode 100644
+index 0000000..318c3e1
+--- /dev/null
++++ b/src/component/Pages/Setting/AccountLinkingSetting.tsx
+@@ -0,0 +1,163 @@
++import { LoadingButton } from "@mui/lab";
++import { useTheme } from "@mui/material";
++import { useEffect, useMemo, useRef, useState } from "react";
++import { Trans, useTranslation } from "react-i18next";
++import { useSnackbar } from "notistack";
++import { getUserSettings, sendSSOLink, sendSSOUnlink } from "../../../api/api.ts";
++import { SSOProvider } from "../../../api/site.ts";
++import { UserSettings } from "../../../api/user.ts";
++import { useAppDispatch, useAppSelector } from "../../../redux/hooks.ts";
++import { confirmOperation } from "../../../redux/thunks/dialog.ts";
++import { useQuery } from "../../../util";
++import TimeBadge from "../../Common/TimeBadge.tsx";
++import { DefaultCloseAction } from "../../Common/Snackbar/snackbar.tsx";
++import LinkIcon from "../../Icons/Link.tsx";
++import QQIcon from "../../Icons/QQ.tsx";
++import SettingForm from "./SettingForm.tsx";
++import SettingListItem from "./SettingListItem.tsx";
++
++export interface AccountLinkingSettingProps {
++  setting: UserSettings;
++  setSetting: (setting: UserSettings) => void;
++}
++
++const AccountLinkingSetting = ({ setting, setSetting }: AccountLinkingSettingProps) => {
++  const { t, i18n } = useTranslation();
++  const { enqueueSnackbar } = useSnackbar();
++  const theme = useTheme();
++  const dispatch = useAppDispatch();
++  const query = useQuery();
++  const ssoProviders: SSOProvider[] = useAppSelector((state) => state.siteConfig.login.config.sso_providers) ?? [];
++  const bindings = setting.sso_bindings ?? [];
++
++  const [linkingProvider, setLinkingProvider] = useState<string | null>(null);
++  const [unlinkingProvider, setUnlinkingProvider] = useState<string | null>(null);
++  const notifiedRef = useRef<string | null>(null);
++
++  const resolveProviderName = (key: string): string => {
++    const provider = ssoProviders.find((p) => p.type === key);
++    if (provider) {
++      const label = provider.name?.trim();
++      if (!label || label === "vas.sso") {
++        return t("login.sso");
++      }
++      if (i18n.exists(label, { ns: "dashboard" })) {
++        return i18n.t(label, { ns: "dashboard" });
++      }
++      return label;
++    }
++    // The provider config is gone but the binding still exists.
++    if (key === "qq" && i18n.exists("vas.qqConnect", { ns: "dashboard" })) {
++      return i18n.t("vas.qqConnect", { ns: "dashboard" });
++    }
++    if (i18n.exists(key, { ns: "dashboard" })) {
++      return i18n.t(key, { ns: "dashboard" });
++    }
++    return key;
++  };
++
++  const providerKeys = useMemo(() => {
++    const keys = ssoProviders.map((p) => p.type);
++    for (const binding of bindings) {
++      if (!keys.includes(binding.provider)) {
++        keys.push(binding.provider);
++      }
++    }
++    return keys;
++  }, [ssoProviders, bindings]);
++
++  useEffect(() => {
++    const linked = query.get("sso_linked");
++    if (!linked || notifiedRef.current === linked) {
++      return;
++    }
++    notifiedRef.current = linked;
++    enqueueSnackbar({
++      variant: "success",
++      message: t("vas.ssoLinked", { ns: "dashboard", provider: resolveProviderName(linked) }),
++      action: DefaultCloseAction,
++    });
++  }, [query]);
++
++  const onLink = (key: string) => {
++    setLinkingProvider(key);
++    dispatch(sendSSOLink(key))
++      .then((res) => {
++        window.location.href = res.url;
++      })
++      .finally(() => {
++        setLinkingProvider(null);
++      });
++  };
++
++  const onUnlink = (key: string) => {
++    setUnlinkingProvider(key);
++    dispatch(confirmOperation(t("setting.unlinkConfirm", { ns: "application" })))
++      .then(() => dispatch(sendSSOUnlink(key)))
++      .then(() => dispatch(getUserSettings()))
++      .then((next) => {
++        setSetting(next);
++      })
++      .catch(() => {
++        // Cancelled or failed: keep the current bindings.
++      })
++      .finally(() => {
++        setUnlinkingProvider(null);
++      });
++  };
++
++  if (providerKeys.length === 0) {
++    return null;
++  }
++
++  return (
++    <SettingForm title={t("setting.accountLinking", { ns: "application" })} noContainer lgWidth={12}>
++      {providerKeys.map((key) => {
++        const binding = bindings.find((b) => b.provider === key);
++        const isQQ = key === "qq";
++        return (
++          <SettingListItem
++            key={key}
++            icon={isQQ ? (props) => <QQIcon {...props} /> : (props) => <LinkIcon {...props} />}
++            iconColor={isQQ ? theme.palette.error.main : theme.palette.primary.main}
++            settingTitle={resolveProviderName(key)}
++            settingDescription={
++              binding ? (
++                <Trans
++                  i18nKey="setting.linkedAt"
++                  ns="application"
++                  components={[<TimeBadge key="linkedAt" datetime={binding.linked_at} variant="inherit" />]}
++                />
++              ) : (
++                t("setting.notLinked", { ns: "application" })
++              )
++            }
++            settingAction={
++              binding ? (
++                <LoadingButton
++                  size="small"
++                  variant="outlined"
++                  loading={unlinkingProvider === key}
++                  onClick={() => onUnlink(key)}
++                >
++                  {t("vas.unlink", { ns: "dashboard" })}
++                </LoadingButton>
++              ) : (
++                <LoadingButton
++                  size="small"
++                  variant="contained"
++                  loading={linkingProvider === key}
++                  onClick={() => onLink(key)}
++                >
++                  {t("vas.connect", { ns: "dashboard" })}
++                </LoadingButton>
++              )
++            }
++          />
++        );
++      })}
++    </SettingForm>
++  );
++};
++
++export default AccountLinkingSetting;
+\ No newline at end of file
+diff --git a/src/component/Pages/Setting/ProfileSetting.tsx b/src/component/Pages/Setting/ProfileSetting.tsx
+index 62d646f..26e2df3 100644
+--- a/src/component/Pages/Setting/ProfileSetting.tsx
++++ b/src/component/Pages/Setting/ProfileSetting.tsx
+@@ -10,6 +10,7 @@ import SessionManager from "../../../session";
+ import { DefaultButton, DenseFilledTextField } from "../../Common/StyledComponents.tsx";
+ import TimeBadge from "../../Common/TimeBadge.tsx";
+ import CaretDown from "../../Icons/CaretDown.tsx";
++import AccountLinkingSetting from "./AccountLinkingSetting.tsx";
+ import AvatarSetting from "./AvatarSetting.tsx";
+ import ProfileSettingPopover, { useProfileSettingSummary } from "./ProfileSettingPopover.tsx";
+ import SettingForm from "./SettingForm.tsx";
+@@ -155,6 +156,8 @@ const ProfileSetting = ({ setting, setSetting }: ProfileSettingProps) => {
+                 />
+               </SettingForm>
+             </Grid2>
++
++            <AccountLinkingSetting setting={setting} setSetting={setSetting} />
+           </Stack>
+         </Grid2>
+       </Grid2>
+diff --git a/src/component/Pages/Shop.tsx b/src/component/Pages/Shop.tsx
+new file mode 100644
+index 0000000..d2034ae
+--- /dev/null
++++ b/src/component/Pages/Shop.tsx
+@@ -0,0 +1,137 @@
++import { useCallback, useEffect, useState } from "react";
++import { Box, Container, Grid2, Paper, Stack, Tab, Tabs, Typography } from "@mui/material";
++import { useSnackbar } from "notistack";
++import { useTranslation } from "react-i18next";
++import { getVasConfig, sendPurchaseVasProduct, VasProduct, VasShopConfig } from "../../api/vas.ts";
++import { useAppDispatch } from "../../redux/hooks.ts";
++import { sizeToString } from "../../util/index.ts";
++import PageContainer from "./PageContainer.tsx";
++import PageHeader from "./PageHeader.tsx";
++import CreditSetting from "./Setting/CreditSetting.tsx";
++import Nothing from "../Common/Nothing.tsx";
++import { SecondaryLoadingButton } from "../Common/StyledComponents.tsx";
++
++const Shop = () => {
++  const { t } = useTranslation();
++  const dispatch = useAppDispatch();
++  const { enqueueSnackbar } = useSnackbar();
++  const [config, setConfig] = useState<VasShopConfig | null>(null);
++  const [loading, setLoading] = useState(false);
++  const [tab, setTab] = useState(0);
++  const [purchasing, setPurchasing] = useState<string | null>(null);
++
++  const refresh = useCallback(() => {
++    setLoading(true);
++    dispatch(getVasConfig())
++      .then((res) => setConfig(res))
++      .catch((e: any) => enqueueSnackbar(e?.message ?? String(e), { variant: "error" }))
++      .finally(() => setLoading(false));
++  }, [dispatch, enqueueSnackbar]);
++
++  useEffect(() => {
++    refresh();
++  }, [refresh]);
++
++  const purchase = async (kind: "storage" | "group", product: VasProduct) => {
++    const key = `${kind}:${product.id}`;
++    setPurchasing(key);
++    try {
++      const res = await dispatch(sendPurchaseVasProduct(kind, product.id));
++      enqueueSnackbar(
++        t("vas.purchaseSuccess", {
++          defaultValue: "Purchase complete. New balance: {{credit}} credits.",
++          credit: res.credit,
++        }),
++        { variant: "success" },
++      );
++    } catch (e: any) {
++      enqueueSnackbar(e?.message ?? String(e), { variant: "error" });
++    } finally {
++      setPurchasing(null);
++    }
++  };
++
++  const renderProducts = (kind: "storage" | "group", products: VasProduct[]) => (
++    <Grid2 container spacing={1.5}>
++      {products.map((product) => {
++        const key = `${kind}:${product.id}`;
++        return (
++          <Grid2 key={product.id} size={{ xs: 12, sm: 6, md: 4 }}>
++            <Paper variant="outlined" sx={{ p: 2, height: "100%" }}>
++              <Stack spacing={1} sx={{ height: "100%" }}>
++                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
++                  {product.name}
++                </Typography>
++                {product.description && (
++                  <Typography variant="body2" color="text.secondary">
++                    {product.description}
++                  </Typography>
++                )}
++                <Typography variant="body2" color="text.secondary">
++                  {kind === "storage" && product.size != null ? sizeToString(product.size) : null}
++                  {kind === "group" && product.duration != null
++                    ? t("vas.durationDays", {
++                        defaultValue: "Valid for {{days}} days",
++                        days: product.duration,
++                      })
++                    : null}
++                </Typography>
++                <Box sx={{ flexGrow: 1 }} />
++                <Stack direction="row" alignItems="center" justifyContent="space-between">
++                  <Typography variant="subtitle2">
++                    {t("vas.productPrice", {
++                      defaultValue: "{{price}} credits",
++                      price: product.price,
++                    })}
++                  </Typography>
++                  <SecondaryLoadingButton
++                    size="small"
++                    variant="contained"
++                    loading={purchasing === key}
++                    disabled={purchasing != null}
++                    onClick={() => purchase(kind, product)}
++                  >
++                    {t("vas.buyNow", { defaultValue: "Buy" })}
++                  </SecondaryLoadingButton>
++                </Stack>
++              </Stack>
++            </Paper>
++          </Grid2>
++        );
++      })}
++      {products.length === 0 && (
++        <Box sx={{ width: "100%", textAlign: "center" }}>
++          <Nothing size={0.8} top={63} primary={t("application:setting.listEmpty")} />
++        </Box>
++      )}
++    </Grid2>
++  );
++
++  return (
++    <PageContainer>
++      <Container maxWidth="lg">
++        <PageHeader
++          onRefresh={refresh}
++          loading={loading}
++          title={t("application:navbar.shop")}
++        />
++
++        <Tabs
++          value={tab}
++          onChange={(_, value) => setTab(value)}
++          sx={{ borderBottom: 1, borderColor: "divider", mb: 2 }}
++        >
++          <Tab label={t("vas.storageProducts", { defaultValue: "Storage" })} />
++          <Tab label={t("vas.groupProducts", { defaultValue: "Groups" })} />
++          <Tab label={t("vas.creditsTab", { defaultValue: "Credits" })} />
++        </Tabs>
++
++        {tab === 0 && renderProducts("storage", config?.storage_products ?? [])}
++        {tab === 1 && renderProducts("group", config?.group_products ?? [])}
++        {tab === 2 && <CreditSetting />}
++      </Container>
++    </PageContainer>
++  );
++};
++
++export default Shop;
+diff --git a/src/redux/globalStateSlice.ts b/src/redux/globalStateSlice.ts
+index e6bad3d..6db73b2 100644
+--- a/src/redux/globalStateSlice.ts
++++ b/src/redux/globalStateSlice.ts
+@@ -138,6 +138,10 @@ export interface GlobalStateSlice {
+   tagsDialogOpen?: boolean;
+   tagsDialogFile?: FileResponse[];
+ 
++  // ACL (permissions) dialog
++  aclDialogOpen?: boolean;
++  aclDialogFile?: FileResponse[];
++
+   // Change icon dialog
+   changeIconDialogOpen?: boolean;
+   changeIconDialogFile?: FileResponse[];
+@@ -733,6 +737,13 @@ export const globalStateSlice = createSlice({
+     closeTagsDialog: (state) => {
+       state.tagsDialogOpen = false;
+     },
++    setAclDialog: (state, action: PayloadAction<{ open: boolean; file?: FileResponse[] }>) => {
++      state.aclDialogOpen = action.payload.open;
++      state.aclDialogFile = action.payload.file;
++    },
++    closeAclDialog: (state) => {
++      state.aclDialogOpen = false;
++    },
+     setChangeIconDialog: (state, action: PayloadAction<{ open: boolean; file?: FileResponse[] }>) => {
+       state.changeIconDialogOpen = action.payload.open;
+       state.changeIconDialogFile = action.payload.file;
+@@ -936,6 +947,8 @@ export const {
+   closeChangeIconDialog,
+   setTagsDialog,
+   closeTagsDialog,
++  setAclDialog,
++  closeAclDialog,
+   setPathSelectionDialog,
+   closePathSelectionDialog,
+   setDragging,
+diff --git a/src/router/index.tsx b/src/router/index.tsx
+index 6657fd6..e25ed4a 100644
+--- a/src/router/index.tsx
++++ b/src/router/index.tsx
+@@ -262,6 +262,13 @@ export const router = createBrowserRouter([
+               return { Component: ShareList };
+             },
+           },
++          {
++            path: "/shop",
++            async lazy() {
++              let { Shop } = await import("../component/Pages/Pages");
++              return { Component: Shop };
++            },
++          },
+           {
+             path: "/connect",
+             async lazy() {
