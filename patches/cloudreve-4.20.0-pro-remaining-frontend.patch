@@ -248,10 +248,20 @@ index 6e9403f..d230882 100644
    }
  }
 diff --git a/public/locales/en-US/dashboard.json b/public/locales/en-US/dashboard.json
-index 2ef3319..535f1e0 100644
+index 2ef3319..9eeabbc 100644
 --- a/public/locales/en-US/dashboard.json
 +++ b/public/locales/en-US/dashboard.json
-@@ -334,6 +334,12 @@
+@@ -112,6 +112,9 @@
+     "discordCommunity": "Discord community",
+     "telegram": "Telegram group",
+     "forum": "GitHub Discussions",
++    "changelog": "Changelog",
++    "changelogSubtitle": "Changes in this Cloudreve Pro build and its Pan extensions",
++    "viewChangelog": "View full changelog",
+     "buyPro": "Upgrade to Pro",
+     "publishedAt": "published at <0></0>",
+     "licenseExpireAt": "License expiration date",
+@@ -334,6 +337,12 @@
      "offsetPagination": "Offset pagination",
      "offsetPaginationDes": "Pagination navigation will be displayed at the bottom of the page; users can see the total number of pages and jump to a specific page. This method performs slightly worse for large file lists.",
      "defaultPaginationDes": "Cursor pagination will be forced to use when searching, regardless of the above settings.",
@@ -264,7 +274,7 @@ index 2ef3319..535f1e0 100644
      "publicResourceMaxAge": "Static resource cache max age (seconds)",
      "publicResourceMaxAgeDes": "The max age of cache for publicly accessible static resources (e.g. files, thumbnails and user profile pictures).",
      "cronDes": "{{des}} A correct <0>Cron syntax</0> is required here. Restarting Cloudreve is needed to take effect.",
-@@ -358,6 +364,8 @@
+@@ -358,6 +367,8 @@
      "logtoDirectSSOConnector": "Direct sign-in identifier",
      "ssoDisplayName": "Sign-in method name",
      "ssoDisplayNameDes": "Name of the sign-in method, displayed to users. Supports an i18next key; leave blank to use the default.",
@@ -273,7 +283,7 @@ index 2ef3319..535f1e0 100644
      "ssoSecretDes": "For security, the saved secret is not shown. Leave blank only while the App ID / Client ID stays the same; if you change the ID, re-enter the secret.",
      "ssoSecretKept": "Saved (re-enter after changing the ID)",
      "thirdPartySignIn": "Third-party sign-in",
-@@ -598,7 +606,7 @@
+@@ -598,7 +609,7 @@
      "currencyUnit": "Currency unit",
      "currencyUnitDes": "Minimum currency unit (e.g., 100 for dollars/cents).",
      "paymentProviders": "Payment providers",
@@ -282,7 +292,7 @@ index 2ef3319..535f1e0 100644
      "allowSellShares": "Allow selling shares",
      "allowSellSharesDes": "Allow users to publish paid share links.",
      "creditPriceRatioDes": "Percentage of share price paid to the share owner.",
-@@ -834,7 +842,10 @@
+@@ -834,7 +845,10 @@
      "ftsTikaExts": "Supported extensions",
      "ftsTikaExtsDes": "Comma-separated list of file extensions. Tika will process files of these types.",
      "ftsTikaMaxFileSize": "Maximum file size",
@@ -294,7 +304,7 @@ index 2ef3319..535f1e0 100644
    },
    "giftCodes": {
      "giftCodesSettings": "Gift Codes",
-@@ -1125,6 +1136,8 @@
+@@ -1125,6 +1139,8 @@
      "baiduSecretKeyKeepHint": "Leave empty to keep the saved SecretKey.",
      "baiduRoot": "Baidu root directory",
      "baiduRootDes": "Directory under /apps/<product> accessible to third-party apps. Default: /apps/cloudreve.",
@@ -303,7 +313,7 @@ index 2ef3319..535f1e0 100644
      "baiduConsole": "Baidu Netdisk Open Platform",
      "baiduAuthorize": "Authorize Baidu Netdisk",
      "baiduAuthDes": "Baidu third-party apps only have access to their own /apps/<product> directory. Sign in with the Baidu account that owns the app data.",
-@@ -1648,7 +1661,7 @@
+@@ -1648,7 +1664,7 @@
      "status": "Status",
      "createdAt": "Created at",
      "confirmDeleteOrder": "Are you sure you want to delete this payment order?",
@@ -312,7 +322,7 @@ index 2ef3319..535f1e0 100644
      "disableSubAddressEmail": "Disable sub-address email",
      "disableSubAddressEmailDes": "After enabled, email addresses containing <0>+</0> cannot be used for sign-up.",
      "confirmDelete": "Are you sure you want to delete these orders?",
-@@ -1669,11 +1682,14 @@
+@@ -1669,11 +1685,14 @@
      "filterEmailProviderRuleDes": "Separate multiple fields with a semi-colon comma.",
      "qqConnect": "QQ Connect",
      "qqConnectHint": "When creating the application, please fill in the callback URL: {{url}}.",
@@ -328,7 +338,7 @@ index 2ef3319..535f1e0 100644
      "appid": "APP ID",
      "appidDes": "The APP ID obtained from the application management page.",
      "appKey": "APP KEY",
-@@ -1684,7 +1700,6 @@
+@@ -1684,7 +1703,6 @@
      "storagePack": "Storage packs",
      "purchasableGroups": "Memberships",
      "giftCodes": "Gift codes",
@@ -336,7 +346,7 @@ index 2ef3319..535f1e0 100644
      "appID": "APP ID",
      "appIDDes": "APPID of payment application.",
      "rsaPrivate": "RSA application private key",
-@@ -1729,7 +1744,6 @@
+@@ -1729,7 +1747,6 @@
      "productName": "Product name",
      "qyt": "Qyt.",
      "code": "Code",
@@ -344,7 +354,7 @@ index 2ef3319..535f1e0 100644
      "invalidProduct": "Invalid product",
      "used": "Used",
      "notUsed": "Not used",
-@@ -1761,7 +1775,6 @@
+@@ -1761,7 +1778,6 @@
      "productQytDes": "For credit products, this is the number of points and other products are multiples of durations.",
      "freeDownload": "Download shared files for free",
      "freeDownloadDes": "After enabled, user can download paid shares for free.",
@@ -352,7 +362,7 @@ index 2ef3319..535f1e0 100644
      "markSuccessful": "Marked successfully.",
      "markAsResolved": "Mark as resolved",
      "reportedContent": "Reported content",
-@@ -1775,7 +1788,6 @@
+@@ -1775,7 +1791,6 @@
      "product": "Product",
      "paymentId": "Payment ID",
      "orderNumber": "Trade No.",
@@ -360,7 +370,7 @@ index 2ef3319..535f1e0 100644
      "paidBy": "Paid with",
      "orderOwner": "Created by",
      "unpaid": "Unpaid",
-@@ -1794,7 +1806,45 @@
+@@ -1794,7 +1809,45 @@
      "customPaymentEndpointDes": "URL to be requested when creating a payment order.",
      "appFeedback": "Feedback URL",
      "appForum": "User forum URL",
@@ -1257,10 +1267,20 @@ index cb58537..cd57452 100644
    }
  }
 diff --git a/public/locales/zh-CN/dashboard.json b/public/locales/zh-CN/dashboard.json
-index 6d01e86..7227fa9 100644
+index 6d01e86..3b79176 100644
 --- a/public/locales/zh-CN/dashboard.json
 +++ b/public/locales/zh-CN/dashboard.json
-@@ -334,6 +334,12 @@
+@@ -112,6 +112,9 @@
+     "discordCommunity": "Discord 社群",
+     "telegram": "Telegram 社群",
+     "forum": "社区论坛",
++    "changelog": "更新日志",
++    "changelogSubtitle": "本项目（Cloudreve Pro 破解版与 Pan 扩展）的实际变更记录",
++    "viewChangelog": "查看完整更新记录",
+     "buyPro": "升级到 Pro",
+     "publishedAt": "发表于 <0></0>",
+     "licenseExpireAt": "授权有效期",
+@@ -334,6 +337,12 @@
      "offsetPagination": "传统分页",
      "offsetPaginationDes": "页面底部会展示分页导航，用户可以看到总页数并跳转到某一页，在对于大量文件列表下性能较差。",
      "defaultPaginationDes": "无论上面设置如何，用户在搜索时会强制使用游标分页。",
@@ -1273,7 +1293,7 @@ index 6d01e86..7227fa9 100644
      "publicResourceMaxAge": "静态资源缓存有效期 (秒)",
      "publicResourceMaxAgeDes": "用于告知浏览器或 CDN 缓存静态资源的有效期，单位为秒。影响范围包括文件、缩略图和用户头像。",
      "cronDes": "{{des}}，此处需要填写正确的 <0>Cron 表达式</0>。重启 Cloudreve 后生效。",
-@@ -358,6 +364,8 @@
+@@ -358,6 +367,8 @@
      "logtoDirectSSOConnector": "直达登录标识",
      "ssoDisplayName": "登录方式名称",
      "ssoDisplayNameDes": "展示给用户的登录方式名称，支持 i18next 键值，留空使用默认名称。",
@@ -1282,7 +1302,7 @@ index 6d01e86..7227fa9 100644
      "ssoSecretDes": "出于安全考虑，已保存的密钥不会回显；仅当应用 ID / 客户端 ID 未变化时可留空保持原密钥，修改 ID 后必须重新填写密钥。",
      "ssoSecretKept": "已保存（修改 ID 后需重新填写）",
      "thirdPartySignIn": "第三方登录",
-@@ -598,7 +606,7 @@
+@@ -598,7 +609,7 @@
      "currencyUnit": "货币单位",
      "currencyUnitDes": "最小货币单位 (如美元 → 美分为 100)。",
      "paymentProviders": "支付提供商",
@@ -1291,7 +1311,7 @@ index 6d01e86..7227fa9 100644
      "allowSellShares": "允许出售分享链接",
      "allowSellSharesDes": "允许用户发布付费分享链接。",
      "creditPriceRatioDes": "分享链接被购买时，分享者获得的积分百分比。",
-@@ -834,7 +842,10 @@
+@@ -834,7 +845,10 @@
      "ftsTikaExts": "支持的扩展名",
      "ftsTikaExtsDes": "逗号分隔的文件扩展名列表，Tika 将处理这些类型的文件。",
      "ftsTikaMaxFileSize": "最大文件大小",
@@ -1303,7 +1323,7 @@ index 6d01e86..7227fa9 100644
    },
    "giftCodes": {
      "giftCodesSettings": "礼品码",
-@@ -1125,6 +1136,8 @@
+@@ -1125,6 +1139,8 @@
      "baiduSecretKeyKeepHint": "留空将保留已保存的 SecretKey。",
      "baiduRoot": "百度网盘根目录",
      "baiduRootDes": "第三方应用仅能访问 /apps/<产品名> 下的目录，默认 /apps/cloudreve。",
@@ -1312,7 +1332,7 @@ index 6d01e86..7227fa9 100644
      "baiduConsole": "百度网盘开放平台",
      "baiduAuthorize": "授权百度网盘",
      "baiduAuthDes": "百度第三方应用只能访问自己的 /apps/<产品名> 目录，请使用拥有该目录数据的百度账号登录授权。",
-@@ -1647,7 +1660,7 @@
+@@ -1647,7 +1663,7 @@
      "status": "状态",
      "createdAt": "创建时间",
      "confirmDeleteOrder": "确认要删除这条订单吗？",
@@ -1321,7 +1341,7 @@ index 6d01e86..7227fa9 100644
      "disableSubAddressEmail": "禁用子地址邮箱",
      "disableSubAddressEmailDes": "开启后，包含加号 <0>+</0> 的邮箱地址无法注册账户。",
      "confirmDelete": "确认要删除这些订单？",
-@@ -1668,11 +1681,14 @@
+@@ -1668,11 +1684,14 @@
      "filterEmailProviderRuleDes": "多个域请使用半角逗号 , 隔开。",
      "qqConnect": "QQ 互联",
      "qqConnectHint": "在 <0>QQ 互联开放平台</0> 创建应用时，回调地址请填写：{{url}}。",
@@ -1337,7 +1357,7 @@ index 6d01e86..7227fa9 100644
      "appid": "APP ID",
      "appidDes": "应用管理页面获取到的 APP ID。",
      "appKey": "APP KEY",
-@@ -1683,7 +1699,6 @@
+@@ -1683,7 +1702,6 @@
      "storagePack": "容量包",
      "purchasableGroups": "可购用户组",
      "giftCodes": "兑换码",
@@ -1345,7 +1365,7 @@ index 6d01e86..7227fa9 100644
      "appID": "APP ID",
      "appIDDes": "当面付应用的 APPID。",
      "rsaPrivate": "RSA 应用私钥",
-@@ -1728,7 +1743,6 @@
+@@ -1728,7 +1746,6 @@
      "productName": "商品名",
      "qyt": "数量",
      "code": "兑换码",
@@ -1353,7 +1373,7 @@ index 6d01e86..7227fa9 100644
      "invalidProduct": "已失效商品",
      "used": "已使用",
      "notUsed": "未使用",
-@@ -1760,7 +1774,6 @@
+@@ -1760,7 +1777,6 @@
      "productQytDes": "对于积分类商品，此处为积分数量，其他商品为时长倍数。",
      "freeDownload": "免积分下载分享",
      "freeDownloadDes": "开启后，用户可以免费下载需付积分的分享。",
@@ -1361,7 +1381,7 @@ index 6d01e86..7227fa9 100644
      "markSuccessful": "标记成功",
      "markAsResolved": "标记为已处理",
      "reportedContent": "举报对象",
-@@ -1776,7 +1789,6 @@
+@@ -1776,7 +1792,6 @@
      "orderNumber": "订单号",
      "paidBy": "支付方式",
      "orderOwner": "创建者",
@@ -1369,7 +1389,7 @@ index 6d01e86..7227fa9 100644
      "unpaid": "未支付",
      "paid": "已支付",
      "shareLink": "分享链接",
-@@ -1793,7 +1805,45 @@
+@@ -1793,7 +1808,45 @@
      "customPaymentEndpointDes": "创建支付订单时请求的接口 URL。",
      "appFeedback": "反馈页面 URL",
      "appForum": "用户论坛 URL",
@@ -1965,6 +1985,215 @@ index 9178821..e534edb 100644
          <SettingForm title={t("settings.maxPageSize")} lgWidth={5}>
            <FormControl>
              <DenseFilledTextField
+diff --git a/src/component/Admin/Home/Changelog.tsx b/src/component/Admin/Home/Changelog.tsx
+new file mode 100644
+index 0000000..5cfa1f8
+--- /dev/null
++++ b/src/component/Admin/Home/Changelog.tsx
+@@ -0,0 +1,143 @@
++import { Box, Chip, Divider, Link, List, ListItem, Stack, Typography } from "@mui/material";
++import { useTranslation } from "react-i18next";
++import OpenFilled from "../../Icons/OpenFilled.tsx";
++
++type LocalizedText = {
++  zh: string;
++  en: string;
++};
++
++type ChangelogEntry = {
++  date: string;
++  title: LocalizedText;
++  items: LocalizedText[];
++};
++
++const changelogEntries: ChangelogEntry[] = [
++  {
++    date: "2026-12-23",
++    title: { zh: "百度网盘直链模式", en: "Baidu Netdisk direct links" },
++    items: [
++      {
++        zh: "百度网盘存储策略支持可选的 baidu_direct 模式：文件由客户端从百度直链下载，不经过服务器中转，节省服务器带宽。",
++        en: "Baidu Netdisk storage policies support an optional baidu_direct mode: clients download from Baidu direct links without relaying through the server.",
++      },
++      {
++        zh: "直链模式默认关闭，可随时切回服务器代理；大文件直链需要客户端携带 pan.baidu.com 的 User-Agent。",
++        en: "Direct mode is off by default and can be switched back to server proxying at any time. Large files require the client to send the pan.baidu.com User-Agent.",
++      },
++    ],
++  },
++  {
++    date: "2026-12-23",
++    title: { zh: "文件 ACL、支付与 SSO 增强", en: "File ACL, payments, and SSO improvements" },
++    items: [
++      {
++        zh: "文件/目录独立 ACL 与协作者：按用户或用户组授予 read / write / manage，最近祖先生效，并支持「与我共享」列表。",
++        en: "Standalone file/folder ACLs and collaborators: grant read, write, or manage to users or groups with nearest-ancestor inheritance and a Shared with me view.",
++      },
++      {
++        zh: "新增支付宝、微信支付（APIv3）、Stripe 与自定义网关；积分商店、付费分享、访客举报及自动隐藏/封禁。",
++        en: "Added Alipay, WeChat Pay (APIv3), Stripe, and custom payment gateways, plus credit shop purchases, paid shares, visitor reports, and automatic hiding or blocking.",
++      },
++      {
++        zh: "QQ Connect 支持已有账号绑定/解绑；Logto 与 OpenID Connect 支持自动创建账号。",
++        en: "QQ Connect supports linking and unlinking existing accounts; Logto and OpenID Connect can automatically create accounts.",
++      },
++    ],
++  },
++  {
++    date: "2026-12-23",
++    title: { zh: "Pro 功能解锁与 Pan 扩展", en: "Pro feature unlocks and Pan extensions" },
++    items: [
++      {
++        zh: "解锁负载均衡存储策略、用户自定义属性、回执与超配额邮件模板。",
++        en: "Unlocked load-balance storage policies, custom user attributes, and receipt/over-quota email templates.",
++      },
++      {
++        zh: "整合百度网盘、多存储策略、活动日志、第三方 SSO、分享协同、积分/VAS 与可用性审计修复。",
++        en: "Integrated Baidu Netdisk, multiple storage policies, activity logs, third-party SSO, share collaboration, credits/VAS, and availability audit fixes.",
++      },
++    ],
++  },
++  {
++    date: "2026-12-22",
++    title: { zh: "Cloudreve Pro 4.20.0 基线", en: "Cloudreve Pro 4.20.0 baseline" },
++    items: [
++      {
++        zh: "基于 Cloudreve 4.20.0 并启用 Pro 功能，版本号 4.20.0-pro，支持本机构建、Docker 与 GHCR 部署。",
++        en: "Based on Cloudreve 4.20.0 with Pro features enabled, reporting version 4.20.0-pro and supporting local builds, Docker, and GHCR deployments.",
++      },
++      {
++        zh: "全部源码差异以 patches/ 补丁公开，可按文档复现构建。",
++        en: "All source differences are published as patches in patches/ and the build is reproducible from the documentation.",
++      },
++    ],
++  },
++];
++
++const Changelog = () => {
++  const { t, i18n } = useTranslation("dashboard");
++  const zh = i18n.language?.toLowerCase().startsWith("zh") ?? false;
++  const pick = (text: LocalizedText) => (zh ? text.zh : text.en);
++
++  return (
++    <>
++      <Stack
++        direction={{ xs: "column", sm: "row" }}
++        justifyContent="space-between"
++        alignItems={{ xs: "flex-start", sm: "center" }}
++        spacing={1}
++        useFlexGap
++      >
++        <Box>
++          <Typography variant="subtitle1" fontWeight={500}>
++            {t("summary.changelog")}
++          </Typography>
++          <Typography variant="caption" color="text.secondary">
++            {t("summary.changelogSubtitle")}
++          </Typography>
++        </Box>
++        <Link
++          href="https://github.com/mikus-loli/cloudreve-pro/commits/main"
++          target="_blank"
++          rel="noopener noreferrer"
++          underline="hover"
++          color="text.secondary"
++          sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, whiteSpace: "nowrap", fontSize: 13 }}
++        >
++          {t("summary.viewChangelog")}
++          <OpenFilled sx={{ fontSize: 14 }} />
++        </Link>
++      </Stack>
++      <Divider sx={{ mb: 2, mt: 1 }} />
++      <Stack spacing={2}>
++        {changelogEntries.map((entry, entryIndex) => (
++          <Box key={`${entry.date}-${entry.title.en}`}>
++            <Stack direction="row" spacing={1.25} alignItems="center" flexWrap="wrap" useFlexGap>
++              <Chip size="small" variant="outlined" label={entry.date} />
++              <Typography variant="subtitle2" fontWeight={600}>
++                {pick(entry.title)}
++              </Typography>
++            </Stack>
++            <List dense disablePadding sx={{ mt: 0.75 }}>
++              {entry.items.map((item, index) => (
++                <ListItem key={index} disableGutters sx={{ py: 0.25, alignItems: "flex-start" }}>
++                  <Typography component="span" variant="body2" color="text.secondary" sx={{ mr: 0.75, lineHeight: "20px" }}>
++                    •
++                  </Typography>
++                  <Typography variant="body2" color="text.secondary" sx={{ lineHeight: "20px" }}>
++                    {pick(item)}
++                  </Typography>
++                </ListItem>
++              ))}
++            </List>
++            {entryIndex < changelogEntries.length - 1 && <Divider sx={{ mt: 1.75 }} />}
++          </Box>
++        ))}
++      </Stack>
++    </>
++  );
++};
++
++export default Changelog;
+diff --git a/src/component/Admin/Home/Home.tsx b/src/component/Admin/Home/Home.tsx
+index f9ae8cc..fb7b510 100644
+--- a/src/component/Admin/Home/Home.tsx
++++ b/src/component/Admin/Home/Home.tsx
+@@ -1,4 +1,3 @@
+-import Giscus from "@giscus/react";
+ import { GitHub } from "@mui/icons-material";
+ import {
+   Avatar,
+@@ -18,9 +17,7 @@ import {
+ } from "@mui/material";
+ import { blue, green, red, yellow } from "@mui/material/colors";
+ import Grid from "@mui/material/Grid";
+-import { useTheme } from "@mui/material/styles";
+ import dayjs from "dayjs";
+-import i18next from "i18next";
+ import { useCallback, useEffect, useState } from "react";
+ import { Trans, useTranslation } from "react-i18next";
+ import { CSSTransition, SwitchTransition } from "react-transition-group";
+@@ -46,6 +43,7 @@ import PageHeader from "../../Pages/PageHeader.tsx";
+ import ProDialog from "../Common/ProDialog.tsx";
+ import SiteUrlWarning from "./SiteUrlWarning.tsx";
+ import CommentMultiple from "../../Icons/CommentMultiple.tsx";
++import Changelog from "./Changelog.tsx";
+ 
+ const StyledPaper = styled(Paper)(({ theme }) => ({
+   padding: theme.spacing(3),
+@@ -59,7 +57,6 @@ const StyledListItemIcon = styled(ListItemIcon)(() => ({
+ 
+ const Home = () => {
+   const { t } = useTranslation("dashboard");
+-  const theme = useTheme();
+   const dispatch = useAppDispatch();
+   const [summary, setSummary] = useState<HomepageSummary | undefined>();
+   const [chartLoading, setChartLoading] = useState(false);
+@@ -397,23 +394,7 @@ const Home = () => {
+           </Grid>
+           <Grid item xs={12} md={7} lg={8}>
+             <StyledPaper>
+-              <Typography variant={"subtitle1"} fontWeight={500}>
+-                公告
+-              </Typography>
+-              <Divider sx={{ mb: 2, mt: 1 }} />
+-              <Giscus
+-                id="comments"
+-                repo="cloudreve/cloudreve"
+-                repoId="MDEwOlJlcG9zaXRvcnkxMjAxNTYwNzY="
+-                mapping={"number"}
+-                term={i18next.language == "zh-CN" ? "2170" : "2169"}
+-                reactionsEnabled={"1"}
+-                emitMetadata={"0"}
+-                inputPosition={"bottom"}
+-                theme={theme.palette.mode === "dark" ? "dark" : "light"}
+-                lang={i18next.language == "zh-CN" ? "zh-CN" : "en"}
+-                loading={"lazy"}
+-              />
++              <Changelog />
+             </StyledPaper>
+           </Grid>
+         </Grid>
 diff --git a/src/component/Admin/Settings/UserSession/SSOSettings.tsx b/src/component/Admin/Settings/UserSession/SSOSettings.tsx
 index 8a1a66c..c6308fd 100644
 --- a/src/component/Admin/Settings/UserSession/SSOSettings.tsx

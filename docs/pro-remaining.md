@@ -132,13 +132,14 @@
 - 百度直链模式：`inventory/types` 的 `PolicySetting.BaiduDirect`、`pkg/filemanager/driver/handler.go` 的 `DirectSourceProvider`、`driver/baidu` 的直链解析/能力切换、`entitysource.ShouldInternalProxy` 直链放行及加密实体/回退测试。
 - SSO 绑定/解绑与 `auto_create` 见 [pro-sso.md](pro-sso.md)。
 
-前端补丁：[`patches/cloudreve-4.20.0-pro-remaining-frontend.patch`](../patches/cloudreve-4.20.0-pro-remaining-frontend.patch)（54 个文件，+2419/-118）。
+前端补丁：[`patches/cloudreve-4.20.0-pro-remaining-frontend.patch`](../patches/cloudreve-4.20.0-pro-remaining-frontend.patch)（56 个文件，+2570/-139）。
 
 - `src/component/FileManager/AclPanel.tsx`、`Dialogs/AclEditDialog.tsx`、`redux/globalStateSlice.ts`、`api/explorer.ts`：ACL 管理与 API。
 - `src/component/Common/VasPayDialog.tsx`、`VasReportDialog.tsx`、`VasShareBuyDialog.tsx`、`src/component/Pages/Shop.tsx`、`src/api/vas.ts`：商店、支付、举报与付费分享购买 UI。
 - `src/component/FileManager/Explorer/SingleFileView.tsx`、`src/component/Frame/NavBar/*`：分享页举报/购买入口与商店导航。
 - `src/component/Admin/FileSystem/Parameters/FileSystemSection.tsx`、`Admin/Settings/VAS/VAS.tsx`、`Admin/Settings/UserSession/SSOSettings.tsx`：后台设置项。
 - 百度直链开关：`src/api/dashboard.ts`（`baidu_direct`）、`EditStoragePolicy/FormSections/DownloadSection.tsx`、`Wizards/Baidu/BaiduWizard.tsx` 与中英文本地化文案。
+- 控制台更新日志：`src/component/Admin/Home/Changelog.tsx`、`Admin/Home/Home.tsx` 与中英文 `dashboard.json`。管理台首页不再嵌入官方 `cloudreve/cloudreve` Giscus Discussion（#2170/#2169），改为项目内置的双语更新记录，并链接到本仓库提交历史。
 - `public/locales/*`：新增文案（ACL 仅 en-US/zh-CN 有键，其余语言回退）。
 
 ## 构建与验证
@@ -149,9 +150,10 @@
 
 - 前端 `tsc --noEmit`：改动文件无新增错误（仓库存在上游历史类型错误）。
 - 后端 `go build ./...`、`gofmt -l` 通过。
-- 构建产物：二进制 `03949d2625d50b6ff9dbe10d7d0aca5d8302765d811bb5565cf5f9275fd1a052`（84,951,202 字节，`4.20.0-pro`）；内嵌 `assets.zip` `596004da5ce39f6f175bb10fad065de6f7f7d6eb651e916bdebbc740641aae92`（17,639,748 字节，788 个文件）。
+- 构建产物：二进制 `be398309ff9a1b13498102d323dc5de6b213daf9f300695f83a216ac5fef5e0b`（84,943,010 字节，`4.20.0-pro`）；内嵌 `assets.zip` `5a9b2517295b0110cc7ccd126041d390a1af3622a47f630f9b54d78d0bee2a38`（17,632,748 字节，787 个文件）。
 - 冒烟脚本 `scripts/smoke-batch2.py`（本机路径 `/root/workspace/cre-tools/smoke-batch2.py`）：35 项断言全部通过，覆盖 ACL 授权/继承/撤销/`shared_with_me`、支付网关（custom 回调/验签/幂等）、商店存储产品发放、付费分享下单与分成、匿名举报与自动隐藏/封禁、SSO 绑定/解绑/OIDC `auto_create`；用户组产品另经接口验证会设置 `GroupExpire` 并切换用户组。
 - 百度直链模式端到端（2026-12-23，5215 + 本地 mock 5299，脚本 `/root/workspace/cre-tools/baidu_direct_e2e.py`）：21 项断言全部通过。默认关闭时 `POST /file/url` 返回 Cloudreve 内部签名下载 URL；通过 `PUT /admin/policy/{id}` 开启 `settings.baidu_direct=true` 后返回 mock CDN 的 `Location`（不含 `access_token`），客户端带 Range 直取得 `206`；关闭后恢复内部签名 URL。测试用百度策略、临时组默认策略、上传文件均已删除/恢复（策略为 API 软删除）。`go test ./pkg/filemanager/driver/baidu ./pkg/filemanager/manager/entitysource` 通过，覆盖直链能力声明、重定向解析、源层代理放行与加密实体回退。
+- 控制台更新日志（2026-12-23）：重新构建并部署 5215 后，在中英文界面打开 `/admin/home`，均显示新的「更新日志/Changelog」区块与 4 条记录，页面无任何 `giscus.app` iframe 或官方公告内容切换。全新工作树从上游 `092c1f5` 按顺序应用全部 10 个前端补丁也通过。
 - 验证后已清理测试数据：`vas_config` 恢复为 `credit_enabled=false`、`storage_products/group_products=[]`、`providers` 仅保留 mock、举报自动处置开关关闭、`shared_with_me_acl=false`，并移除 smoke 测试分享/用户/礼品码、订单、举报记录及测试账号的积分/额外存储。
 
 ## 旧文档中的对应限制

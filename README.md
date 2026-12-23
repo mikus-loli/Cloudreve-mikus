@@ -24,6 +24,7 @@
 | 支付、商店与付费分享 | 支付宝/微信/Stripe/自定义网关下单验签回调、积分购买存储与用户组产品、付费分享匿名购买、访客举报与自动隐藏/封禁 | [Pro 剩余限制](docs/pro-remaining.md) |
 | 可用性审计 | 全功能 API/UI 回归修复：SSO 错误脱敏、VAS OAuth scope 与事务、金额/状态展示、可复现构建 | [可用性审计](docs/pro-audit.md) |
 | Pro 功能解锁 | 负载均衡存储策略（加权子策略 + 上传分派）、「用户」类型自定义属性、回执/超配额邮件模板——原装饰性 Pro 门禁变为完整功能 | [Pro 功能解锁](docs/pro-lb-email.md) |
+| 控制台更新日志 | 管理台首页显示本项目的中英文更新记录，替换上游 Giscus 公告 | [Pro 剩余限制](docs/pro-remaining.md) |
 | Docker 与 CI | 多阶段镜像、Compose、健康检查、GHCR 推送、Actions 自动构建 | [部署与运维](docs/deployment.md) |
 
 ## 截图
